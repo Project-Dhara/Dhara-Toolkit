@@ -15,7 +15,6 @@ import {
   applyStaleSuggestSelection,
   columnOffersClassificationSuggest,
   columnOffersLgdSuggest,
-  isIndustryColumn,
   isOccupationColumn,
   resolveSuggestStandards,
   rowMapped,
@@ -156,15 +155,12 @@ export default function Classify({
     const col = columnByName(colName)
     const probed = resolveSuggestStandards(col, usableStandards)
     if (probed.length === 1) return probed[0]
-    // Multi-candidate: no silent default — steward must pick.
+    // Multi-candidate (or several catalogues with no single probe winner): steward must pick.
     if (probed.length > 1) return null
     const list = usableStandards
     if (!list.length) return null
-    const byName = (re) => list.find((s) => re.test(String(s.name || '')))
-    if (isIndustryColumn(colName) && !isOccupationColumn(colName)) {
-      return byName(/nic\s*2025/i) || byName(/nic\s*2008/i) || byName(/nic/i) || list[0]
-    }
-    return byName(/nco/i) || list[0]
+    if (list.length > 1) return null
+    return list[0]
   }
 
   const standardIdForColumn = (colName) => {

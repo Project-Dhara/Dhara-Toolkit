@@ -1,6 +1,6 @@
 {
-  "source_leaf_count": 1295,
-  "unique_leaf_codes": 1295,
+  "source_leaf_count": 1302,
+  "unique_leaf_codes": 1302,
   "duplicate_leaf_codes": [],
   "missing_parent_nodes": [],
   "missing_titles": [],
@@ -10,8 +10,8 @@
   "leaf_node_mismatches": [],
   "source_count_discrepancy": {
     "expected": 1304,
-    "extracted": 1295,
-    "delta": -9
+    "extracted": 1302,
+    "delta": -2
   },
   "structural_errors": [],
   "warnings": [
@@ -28,7 +28,7 @@
     "Prefix mismatch class:9609 → subclass:96906 (parent_code still authoritative)",
     "Prefix mismatch class:9609 → subclass:96907 (parent_code still authoritative)",
     "Prefix mismatch class:9609 → subclass:96908 (parent_code still authoritative)",
-    "Source leaf count 1295 differs from published/expected 1304; not fabricating codes to reconcile."
+    "Source leaf count 1302 differs from published/expected 1304; not fabricating codes to reconcile."
   ],
   "structural_ok": true,
   "activation_blocked": false

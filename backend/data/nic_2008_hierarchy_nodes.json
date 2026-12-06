@@ -4393,6 +4393,38 @@
   },
   {
     "standard": "nic_2008",
+    "code": "17022",
+    "level": "subclass",
+    "title": "Manufacture of corrugated paper board containers",
+    "parent_code": "1702",
+    "parent_level": "class"
+  },
+  {
+    "standard": "nic_2008",
+    "code": "17023",
+    "level": "subclass",
+    "title": "Manufacture of card board boxes",
+    "parent_code": "1702",
+    "parent_level": "class"
+  },
+  {
+    "standard": "nic_2008",
+    "code": "17024",
+    "level": "subclass",
+    "title": "Manufacture of sacks and bags of paper",
+    "parent_code": "1702",
+    "parent_level": "class"
+  },
+  {
+    "standard": "nic_2008",
+    "code": "17029",
+    "level": "subclass",
+    "title": "Manufacture of other containers of paper and paperboard n.e.c.",
+    "parent_code": "1702",
+    "parent_level": "class"
+  },
+  {
+    "standard": "nic_2008",
     "code": "1709",
     "level": "class",
     "title": "Manufacture of other articles of paper and paperboard",
@@ -8521,6 +8553,14 @@
   },
   {
     "standard": "nic_2008",
+    "code": "32902",
+    "level": "subclass",
+    "title": "Manufacture of protective safety equipment (fire-resistant and protective safety clothing, linemen’s safety belts and other belts for occupational use, cork life preservers, plastics hard hats and other personal safety equipment of plastics, fire-fighting protection suits, metal safety headgear and other metal personal safety devices, gas masks etc.)",
+    "parent_code": "3290",
+    "parent_level": "class"
+  },
+  {
+    "standard": "nic_2008",
     "code": "32903",
     "level": "subclass",
     "title": "Manufacture of umbrellas, sun-umbrellas, walking sticks, seat-stick",
@@ -9804,6 +9844,14 @@
     "code": "45401",
     "level": "subclass",
     "title": "Wholesale or retail sale of new motorcycles, mopeds, scooters and three wheelers",
+    "parent_code": "4540",
+    "parent_level": "class"
+  },
+  {
+    "standard": "nic_2008",
+    "code": "45402",
+    "level": "subclass",
+    "title": "Wholesale or retail sale of parts and accessories of motorcycles, mopeds, scooters and three wheelers",
     "parent_code": "4540",
     "parent_level": "class"
   },
@@ -12613,6 +12661,30 @@
     "level": "subclass",
     "title": "Radio broadcasting",
     "parent_code": "6010",
+    "parent_level": "class"
+  },
+  {
+    "standard": "nic_2008",
+    "code": "602",
+    "level": "group",
+    "title": "Television programming and broadcasting activities",
+    "parent_code": "60",
+    "parent_level": "division"
+  },
+  {
+    "standard": "nic_2008",
+    "code": "6020",
+    "level": "class",
+    "title": "Television programming and broadcasting activities",
+    "parent_code": "602",
+    "parent_level": "group"
+  },
+  {
+    "standard": "nic_2008",
+    "code": "60200",
+    "level": "subclass",
+    "title": "Television programming and broadcasting activities",
+    "parent_code": "6020",
     "parent_level": "class"
   },
   {

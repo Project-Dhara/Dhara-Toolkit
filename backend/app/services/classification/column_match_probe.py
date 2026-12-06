@@ -36,14 +36,31 @@ from app.services.classification.standard_config import (
 
 _DATA_DIR = Path(__file__).resolve().parents[3] / "data"
 _CACHE_DIR = _DATA_DIR / "classify_probe_cache"
-# version → (rows, titles, exact, inverted, row_tokens)
+# version → (rows, titles, exact, inverted, row_tokens, levels)
 _TITLE_CACHE: Dict[str, Tuple[str, tuple]] = {}
 _TITLE_LOCK = threading.Lock()
 _RESULT_CACHE: Dict[str, Dict[str, Any]] = {}
 _RESULT_LOCK = threading.Lock()
 
-# Leaf-oriented Suggest: only leaf / target-level codes count as valid hits.
-_PROBE_LEAF_ONLY = True
+# Invalidate disk/memory probe caches when probe behaviour changes.
+_PROBE_SCHEMA = "probe_v4_levels_nco_cw_span"
+
+# Concordance CSV columns → canonical hierarchy level per standard family.
+# NIC uses the same CSV headers as NCO storage slots but maps to NIC levels.
+_NCO_LEVEL_COLUMNS: Tuple[Tuple[str, str, str], ...] = (
+    ("division", "Division_Code", "Division_Title"),
+    ("subdivision", "SubDivision_Code", "SubDivision_Title"),
+    ("group", "Group_Code", "Group_Title"),
+    ("family", "Family_Code", "Family_Title"),
+    ("occupation", "NCO_2015_Code", "Occupation_Title"),
+)
+_NIC_LEVEL_COLUMNS: Tuple[Tuple[str, str, str], ...] = (
+    ("section", "Division_Code", "Division_Title"),
+    ("division", "SubDivision_Code", "SubDivision_Title"),
+    ("group", "Group_Code", "Group_Title"),
+    ("class", "Family_Code", "Family_Title"),
+    ("subclass", "NIC_LEAF", "Occupation_Title"),  # NIC_LEAF resolved per standard
+)
 
 
 @dataclass
@@ -226,7 +243,6 @@ _LEAF_TITLE_COLUMNS = (
     "Industry_Title",
     "Title",
 )
-# Prefer standard-specific leaf code column when present.
 _CODE_COL_BY_STANDARD = {
     "nco_2015": "NCO_2015_Code",
     "nic_2008": "NIC_2008_Code",
@@ -235,55 +251,107 @@ _CODE_COL_BY_STANDARD = {
 
 
 def _empty_index() -> tuple:
-    return ([], [], {}, {}, [])
+    # rows: List[Tuple[level, code, title]]
+    return ([], [], {}, {}, [], [])
 
 
-def _cached_leaf_index(config: StandardHierarchyConfig) -> tuple:
-    """Return (rows, titles, exact, inverted, row_tokens) for a bundled standard."""
+def _level_column_specs(
+    config: StandardHierarchyConfig,
+) -> Tuple[Tuple[str, str, str], ...]:
+    """Return (canonical_level, code_header, title_header) specs for this standard."""
+    if config.id.startswith("nic_"):
+        leaf_code = _CODE_COL_BY_STANDARD.get(config.id, "NIC_2025_Code")
+        out: List[Tuple[str, str, str]] = []
+        for level, code_h, title_h in _NIC_LEVEL_COLUMNS:
+            if code_h == "NIC_LEAF":
+                out.append((level, leaf_code, title_h))
+            else:
+                out.append((level, code_h, title_h))
+        return tuple(out)
+    return _NCO_LEVEL_COLUMNS
+
+
+def _cached_hierarchy_index(config: StandardHierarchyConfig) -> tuple:
+    """Return (rows, titles, exact, inverted, row_tokens, levels) for all hierarchy levels.
+
+    ``rows`` entries are ``(level, code, title)`` with canonical level names.
+    """
     path = _concordance_path(config)
     if not path:
         return _empty_index()
-    version = _content_hash_for_config(config)
+    version = f"{_PROBE_SCHEMA}:{_content_hash_for_config(config)}"
     with _TITLE_LOCK:
         cached = _TITLE_CACHE.get(config.id)
         if cached and cached[0] == version:
             return cached[1]
 
-    rows: List[Tuple[str, str]] = []
+    rows: List[Tuple[str, str, str]] = []
+    seen: set = set()
     with path.open("r", encoding="utf-8-sig", newline="") as fh:
         reader = csv.DictReader(fh)
         fields = {(f or "").strip() for f in (reader.fieldnames or [])}
-        preferred = _CODE_COL_BY_STANDARD.get(config.id)
-        code_header = preferred if preferred in fields else next(
-            (c for c in _LEAF_CODE_COLUMNS if c in fields), None
-        )
-        title_header = next((c for c in _LEAF_TITLE_COLUMNS if c in fields), None)
-        if not code_header or not title_header:
+        specs = [
+            (level, code_h, title_h)
+            for level, code_h, title_h in _level_column_specs(config)
+            if code_h in fields and title_h in fields
+        ]
+        # Fallback: leaf-only if hierarchy columns missing.
+        if not specs:
+            preferred = _CODE_COL_BY_STANDARD.get(config.id)
+            code_header = preferred if preferred in fields else next(
+                (c for c in _LEAF_CODE_COLUMNS if c in fields), None
+            )
+            title_header = next((c for c in _LEAF_TITLE_COLUMNS if c in fields), None)
+            if code_header and title_header:
+                specs = [(config.leaf_level, code_header, title_header)]
+        if not specs:
             packed = _empty_index()
             with _TITLE_LOCK:
                 _TITLE_CACHE[config.id] = (version, packed)
             return packed
         for rec in reader:
-            code = str(rec.get(code_header) or "").strip()
-            title = str(rec.get(title_header) or "").strip()
-            if not code or not title:
-                continue
-            if not config.validate_code(config.leaf_level, code):
-                fmt = config.format_for(config.leaf_level)
-                if fmt is None or not fmt.matches(code):
+            for level, code_h, title_h in specs:
+                code = str(rec.get(code_h) or "").strip()
+                title = str(rec.get(title_h) or "").strip()
+                if not code or not title:
                     continue
-            rows.append((code, title))
+                # Accept only codes valid for this canonical level.
+                if not config.validate_code(level, code):
+                    fmt = config.format_for(level)
+                    if fmt is None or not fmt.matches(code):
+                        # Digit padding when concordance omitted leading zeros.
+                        if code.isdigit() and fmt is not None and fmt.digit_width:
+                            padded = code.zfill(fmt.digit_width)
+                            if config.validate_code(level, padded) or fmt.matches(padded):
+                                code = padded
+                            else:
+                                continue
+                        else:
+                            continue
+                key = (level, code, _norm_title(title))
+                if key in seen:
+                    continue
+                seen.add(key)
+                rows.append((level, code, title))
 
     titles, exact, inverted, row_tokens = _build_title_index(rows)
-    packed = (rows, titles, exact, inverted, row_tokens)
+    levels = [r[0] for r in rows]
+    packed = (rows, titles, exact, inverted, row_tokens, levels)
     with _TITLE_LOCK:
         _TITLE_CACHE[config.id] = (version, packed)
     return packed
 
 
-def _load_leaf_rows(config: StandardHierarchyConfig) -> List[Tuple[str, str]]:
-    """Load (code, title) leaf rows from bundled concordance — isolated, no Settings flip."""
-    return list(_cached_leaf_index(config)[0])
+def _cached_leaf_index(config: StandardHierarchyConfig) -> tuple:
+    """Compat wrapper returning leaf-only ``(code, title)`` rows for older callers."""
+    rows, _titles, _exact, _inverted, _row_tokens, _levels = _cached_hierarchy_index(config)
+    leaf_rows = [(c, t) for (lvl, c, t) in rows if lvl == config.leaf_level]
+    if not leaf_rows:
+        leaf_rows = [(c, t) for (_lvl, c, t) in rows]
+    titles2, exact2, inverted2, row_tokens2 = _build_title_index(
+        [(c, t) for (c, t) in leaf_rows]
+    )
+    return (leaf_rows, titles2, exact2, inverted2, row_tokens2)
 
 
 def _residual_profile(config: StandardHierarchyConfig) -> ResidualProfile:
@@ -296,8 +364,9 @@ def _is_valid_hit(
     code: str,
     title: str,
     config: StandardHierarchyConfig,
+    level: Optional[str] = None,
 ) -> bool:
-    """Valid hit: present leaf-format code; not residual / aggregate / status fallback."""
+    """Valid hit: code matches the given hierarchy level; not residual / aggregate."""
     profile = _residual_profile(config)
     if is_aggregate_label(label, profile):
         return False
@@ -305,11 +374,11 @@ def _is_valid_hit(
         return False
     if title_is_residual(title, profile):
         return False
-    if _PROBE_LEAF_ONLY:
-        if not config.validate_code(config.leaf_level, code):
-            fmt = config.format_for(config.leaf_level)
-            if fmt is None or not fmt.matches(code):
-                return False
+    check_level = level or config.leaf_level
+    if not config.validate_code(check_level, code):
+        fmt = config.format_for(check_level)
+        if fmt is None or not fmt.matches(code):
+            return False
     return True
 
 
@@ -318,14 +387,18 @@ def _token_set(text: str) -> set[str]:
 
 
 def _build_title_index(
-    rows: Sequence[Tuple[str, str]],
+    rows: Sequence[Tuple],
 ) -> Tuple[List[str], Dict[str, int], Dict[str, List[int]], List[set]]:
-    """Normalized titles, exact map, token→row inverted index, per-row tokens."""
+    """Normalized titles, exact map, token→row inverted index, per-row tokens.
+
+    ``rows`` may be ``(code, title)`` or ``(level, code, title)``.
+    """
     titles: List[str] = []
     exact: Dict[str, int] = {}
     inverted: Dict[str, List[int]] = {}
     row_tokens: List[set] = []
-    for i, (_, title) in enumerate(rows):
+    for i, row in enumerate(rows):
+        title = row[-1]
         tnorm = _norm_title(title)
         titles.append(tnorm)
         toks = _token_set(tnorm)
@@ -360,24 +433,24 @@ def _candidate_indices(
 
 def _best_keyword_match(
     label: str,
-    rows: Sequence[Tuple[str, str]],
+    rows: Sequence[Tuple[str, str, str]],
     titles: Sequence[str],
     exact: Dict[str, int],
     inverted: Dict[str, List[int]],
     row_tokens: Sequence[set],
     config: StandardHierarchyConfig,
     threshold: float,
-) -> Optional[Tuple[str, str, float]]:
-    """Keyword / fuzzy only — does not load embedding indexes."""
+) -> Optional[Tuple[str, str, str, float]]:
+    """Keyword / fuzzy only — returns (level, code, title, score) or None."""
     norm = _norm_title(label)
     if not norm or not rows:
         return None
     # Exact title hit.
     idx = exact.get(norm)
     if idx is not None:
-        code, title = rows[idx]
-        if _is_valid_hit(label, code, title, config):
-            return code, title, 1.0
+        level, code, title = rows[idx]
+        if _is_valid_hit(label, code, title, config, level=level):
+            return level, code, title, 1.0
 
     q_toks = _token_set(norm)
     candidates = _candidate_indices(norm, inverted, len(rows))
@@ -397,14 +470,14 @@ def _best_keyword_match(
         if found:
             _tnorm, score, local_idx = found[0], float(found[1]) / 100.0, int(found[2])
             hit_idx = candidates[local_idx]
-            code, title = rows[hit_idx]
-            if _is_valid_hit(label, code, title, config):
-                return code, title, score
+            level, code, title = rows[hit_idx]
+            if _is_valid_hit(label, code, title, config, level=level):
+                return level, code, title, score
         return None
     except Exception:
         pass
 
-    best: Optional[Tuple[str, str, float]] = None
+    best: Optional[Tuple[str, str, str, float]] = None
     for hit_idx in candidates:
         tnorm = titles[hit_idx]
         d_toks = row_tokens[hit_idx]
@@ -413,7 +486,6 @@ def _best_keyword_match(
         inter = len(q_toks & d_toks)
         if not inter:
             continue
-        # Token F1 as primary signal; light SequenceMatcher only on short strings.
         precision = inter / max(len(d_toks), 1)
         recall = inter / max(len(q_toks), 1)
         f1 = 2 * precision * recall / max(precision + recall, 1e-9)
@@ -422,12 +494,45 @@ def _best_keyword_match(
             score = max(score, _fuzzy(norm, tnorm))
         if score < threshold:
             continue
-        code, title = rows[hit_idx]
-        if not _is_valid_hit(label, code, title, config):
+        level, code, title = rows[hit_idx]
+        if not _is_valid_hit(label, code, title, config, level=level):
             continue
-        if best is None or score > best[2]:
-            best = (code, title, score)
+        if best is None or score > best[3]:
+            best = (level, code, title, score)
     return best
+
+
+def _nco_crosswalk_probe_outcome(label: str) -> Optional[str]:
+    """NCO seed crosswalk outcome for probe: ``hit``, ``skip``, or None (miss).
+
+    - exact / span / ambiguous → ``hit`` (matchable; span is not treated as leaf exact)
+    - not_an_occupation → ``skip`` (exclude from attempted)
+    - no rows → None (fall through to keyword)
+    """
+    try:
+        from app.services.classification.nco_matching import (
+            load_legacy_crosswalk,
+            normalize_occupation_value,
+        )
+        from app.services.classification.nco_pipeline import expand_abbreviations, normalize_text
+    except Exception:
+        return None
+    crosswalk = load_legacy_crosswalk()
+    if not crosswalk:
+        return None
+    raw_norm = normalize_occupation_value(label)
+    rows = crosswalk.get(raw_norm) or []
+    if not rows:
+        expanded = expand_abbreviations(normalize_text(label))
+        rows = crosswalk.get(normalize_occupation_value(expanded)) or []
+    if not rows:
+        return None
+    mapping_type = (rows[0].get("mapping_type") or "").lower()
+    target_level = (rows[0].get("target_level") or "").lower()
+    if mapping_type == "not_an_occupation" or target_level == "not_an_occupation":
+        return "skip"
+    # exact, span, or multi-candidate → matchable (Suggest treats span as reviewable).
+    return "hit"
 
 
 def probe_standard_keyword(
@@ -435,15 +540,24 @@ def probe_standard_keyword(
     config: StandardHierarchyConfig,
     path_name: str = "verify",
 ) -> PathStats:
-    rows, titles, exact, inverted, row_tokens = _cached_leaf_index(config)
+    rows, titles, exact, inverted, row_tokens, _levels = _cached_hierarchy_index(config)
     threshold = probe_knobs.probe_fuzzy_threshold()
     stats = PathStats(path=path_name)
     profile = _residual_profile(config)
+    use_crosswalk = config.id == "nco_2015"
     for label in sample:
         if is_aggregate_label(label, profile):
             continue
         if is_residual_input_label(label, profile) and profile.not_classifiable_on_residual_input:
             continue
+        if use_crosswalk:
+            cw = _nco_crosswalk_probe_outcome(label)
+            if cw == "skip":
+                continue
+            if cw == "hit":
+                stats.attempted += 1
+                stats.hits += 1
+                continue
         stats.attempted += 1
         hit = _best_keyword_match(
             label, rows, titles, exact, inverted, row_tokens, config, threshold,
@@ -465,6 +579,7 @@ def _configured_standards() -> List[StandardHierarchyConfig]:
 
 def _cache_key(sample: Sequence[str], standard_ids: Sequence[str]) -> str:
     parts = [
+        _PROBE_SCHEMA,
         sample_content_hash(sample),
         probe_knobs.knobs_fingerprint(),
         domain_stage_fingerprint(),

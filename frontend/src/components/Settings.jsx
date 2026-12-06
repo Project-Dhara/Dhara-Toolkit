@@ -1127,26 +1127,22 @@ export default function Settings({
                 </div>
               )}
               {standards.map((s) => {
-                const blocked = Boolean(s.activation_blocked)
                 const bundled = String(s.uploaded_by || '') === 'system'
-                const report = s.validation_report || null
-                const discrepancy = report?.source_count_discrepancy
                 // Bundled NCO/NIC are all configured and available; Classify picks per column.
+                // Do not surface activation_blocked / source-count validation to stewards.
                 const configured = bundled || Boolean(s.is_selected)
                 return (
                   <div
                     key={s.id}
                     className={`flex items-start gap-3 border-b border-line px-4 py-3.5 last:border-b-0 ${
-                      configured && !blocked ? 'bg-sage/40' : 'bg-white'
+                      configured ? 'bg-sage/40' : 'bg-white'
                     }`}
                   >
-                    {bundled || blocked ? (
+                    {bundled ? (
                       <span
-                        className={`mt-0.5 flex h-5 w-5 flex-none items-center justify-center rounded-full border border-transparent ${
-                          blocked ? 'bg-[#ece4d6] text-[#a49c8e]' : 'bg-green text-white'
-                        }`}
+                        className="mt-0.5 flex h-5 w-5 flex-none items-center justify-center rounded-full border border-transparent bg-green text-white"
                         aria-hidden
-                        title={blocked ? 'Blocked: structural validation failed' : 'Pre-configured'}
+                        title="Pre-configured"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2.25} />
                       </span>
@@ -1169,25 +1165,16 @@ export default function Settings({
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <div className="text-[15px] font-semibold text-ink">{s.name}</div>
                       <div className="text-[13px] text-ink-soft">
-                        {blocked
-                          ? 'Activation blocked — review validation report. '
-                          : bundled
-                            ? 'Pre-configured — available in Classify. '
-                            : configured
-                              ? 'Available for Classify. '
-                              : 'Click the check to enable for Classify. '}
+                        {bundled
+                          ? 'Pre-configured — available in Classify. '
+                          : configured
+                            ? 'Available for Classify. '
+                            : 'Click the check to enable for Classify. '}
                         {(s.row_count ?? 0).toLocaleString()} codes
                         {s.uploaded_by !== 'system' && s.original_filename
                           ? ` · ${s.original_filename}`
                           : ''}
                       </div>
-                      {discrepancy && (
-                        <div className="text-[12px] text-amber-800">
-                          Source count warning: extracted {discrepancy.extracted}
-                          {discrepancy.expected != null ? ` vs expected ${discrepancy.expected}` : ''}
-                          {' '}(not fabricating codes)
-                        </div>
-                      )}
                     </div>
                     {!bundled && (
                       <button
@@ -1206,17 +1193,21 @@ export default function Settings({
               {referenceStandards.map((s) => (
                 <div
                   key={s.id}
-                  className="flex items-start gap-3 border-b border-line bg-white px-4 py-3.5 last:border-b-0"
+                  className="flex items-start gap-3 border-b border-line bg-sage/40 px-4 py-3.5 last:border-b-0"
                 >
                   <span
                     className="mt-0.5 flex h-5 w-5 flex-none items-center justify-center rounded-full border border-transparent bg-green text-white"
                     aria-hidden
+                    title="Pre-configured"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2.25} />
                   </span>
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <div className="text-[15px] font-semibold text-ink">{s.name}</div>
-                    <div className="text-[13px] text-ink-soft">Pre-configured — available in Classify.</div>
+                    <div className="text-[13px] text-ink-soft">
+                      Pre-configured — available in Classify.
+                      {s.row_count != null ? ` ${(s.row_count ?? 0).toLocaleString()} codes` : ''}
+                    </div>
                   </div>
                 </div>
               ))}

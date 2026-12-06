@@ -62,7 +62,8 @@ export default function CodeListEditor({
   const classificationEligible = columnOffersClassificationSuggest(column.name, column)
   const probeStandards = resolveSuggestStandards(column, classificationStandards)
   const pickerStandards = probeStandards.length > 0 ? probeStandards : (classificationStandards || [])
-  const multiCandidates = probeStandards.length > 1
+  // Require an explicit pick whenever more than one catalogue is offered.
+  const needsCataloguePick = pickerStandards.length > 1
   const suggestLabel = `Suggest ${classificationStandardName || 'classification'} codes`
   const geography = !skipped && columnOffersLgdSuggest(column.name, codes)
   const showStandardPicker = classificationEligible && pickerStandards.length > 0
@@ -177,15 +178,26 @@ export default function CodeListEditor({
                 <label className="flex h-8 items-center gap-1.5 text-[12px] text-ink-soft">
                   <span className="sr-only">Classification standard</span>
                   <select
-                    className="h-8 max-w-[14rem] rounded-md border border-line bg-white px-2 text-[12.5px] font-semibold text-ink-soft focus:border-teal focus:outline-none"
+                    className={[
+                      'h-8 min-w-[14rem] w-[min(18rem,42vw)] max-w-[20rem] cursor-pointer appearance-none rounded-md border-2 bg-[length:12px] bg-[right_0.65rem_center] bg-no-repeat pl-3 pr-8 text-[12.5px] font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-teal/30 disabled:cursor-default disabled:opacity-60',
+                      // Prompt pick first: green highlight until a catalogue is chosen.
+                      !selectedStandardId
+                        ? 'border-green bg-sage/50 text-teal-deep shadow-[inset_0_0_0_1px_rgba(45,122,94,0.12)]'
+                        : 'border-teal/45 bg-white text-ink hover:border-teal',
+                    ].join(' ')}
+                    style={{
+                      backgroundImage:
+                        "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5' stroke='%232d7a5e' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\")",
+                    }}
                     value={selectedStandardId ?? ''}
                     disabled={ncoLoading || !onClassificationStandardChange}
                     onChange={(e) => onClassificationStandardChange?.(e.target.value)}
-                    title={multiCandidates
-                      ? 'Multiple catalogues match these values — pick one before Suggest'
+                    title={needsCataloguePick
+                      ? 'Pick a catalogue before Suggest'
                       : 'Choose NCO or NIC catalogue for this column'}
+                    aria-invalid={!selectedStandardId && needsCataloguePick ? true : undefined}
                   >
-                    {multiCandidates && (
+                    {needsCataloguePick && (
                       <option value="">Select catalogue…</option>
                     )}
                     {pickerStandards.map((s) => {
@@ -203,6 +215,11 @@ export default function CodeListEditor({
                 type="button"
                 className="h-8 rounded-md border-0 bg-teal px-3 text-[12.5px] font-semibold text-white transition-colors hover:enabled:bg-teal-dark disabled:cursor-default disabled:bg-[#ece4d6] disabled:text-[#a49c8e]"
                 disabled={ncoLoading || codes.length === 0 || (showStandardPicker && !selectedStandardId)}
+                title={
+                  showStandardPicker && !selectedStandardId
+                    ? 'Select a catalogue first'
+                    : undefined
+                }
                 onClick={onSuggestNco}
               >
                 {ncoLoading ? 'Matching…' : suggestLabel}

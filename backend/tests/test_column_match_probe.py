@@ -212,3 +212,94 @@ def test_stale_ineligible_selection_clears_suggestion_not_confirmed_codes():
     assert suggestion_source is None
     assert unconfirmed_matches == {}
     assert confirmed_codes[0]["code"] == "01111"
+
+
+_DEATH_TABLE_OCCUPATIONS = [
+    "PROFESSIONAL / TECHNICAL RELATED WORKERS",  # span crosswalk
+    "ADMINISTRATIVE, EXECUTIVE AND MANAGERIAL WORKERS",
+    "CLERICAL WORKERS",
+    "SALE WORKERS",
+    "SERVICE WORKERS",
+    "FARMERS / FISHERMEN / HUNTERS",
+    "PRODUCTION AND OTHER RELATED WORKERS",
+    "HOUSEWIFE / NON-WORKERS",  # not_an_occupation — skipped
+    "OTHERS",
+    "TOTAL",
+]
+
+
+@pytest.mark.skipif(
+    not os.path.isfile(
+        os.path.join(os.path.dirname(__file__), "..", "data", "nco_2015_concordance.csv")
+    )
+    or not os.path.isfile(
+        os.path.join(os.path.dirname(__file__), "..", "data", "nco_legacy_crosswalk.csv")
+    ),
+    reason="bundled NCO concordance/crosswalk missing",
+)
+def test_death_table_nco_probe_unlocks_under_defaults(monkeypatch):
+    """CRS major-group labels (incl. span) qualify NCO under default thresholds."""
+    monkeypatch.delenv("DHARA_CLASSIFY_PROBE_MIN_HIT_COUNT", raising=False)
+    monkeypatch.delenv("DHARA_CLASSIFY_PROBE_MIN_HIT_RATE", raising=False)
+    monkeypatch.delenv("DHARA_CLASSIFY_PROBE_FUZZY_THRESHOLD", raising=False)
+    monkeypatch.setenv("DHARA_CLASSIFY_PROBE_CACHE", "off")
+
+    from app.services.classification.column_match_probe import clear_probe_caches
+
+    clear_probe_caches()
+    result = probe_column_values(_DEATH_TABLE_OCCUPATIONS)
+    ids = {c["standard_id"] for c in result["suggest_candidates"]}
+    assert result["matchable"] is True
+    assert "nco_2015" in ids
+    nco = next(c for c in result["suggest_candidates"] if c["standard_id"] == "nco_2015")
+    assert nco["hits"] >= 3
+    assert nco["hit_rate"] >= 0.4
+
+
+@pytest.mark.skipif(
+    not os.path.isfile(
+        os.path.join(os.path.dirname(__file__), "..", "data", "nic_2008_concordance.csv")
+    ),
+    reason="bundled NIC concordance missing",
+)
+def test_nic_parent_titles_unlock_probe_under_defaults(monkeypatch):
+    """Section/division/class titles qualify NIC without requiring leaf-only strings."""
+    monkeypatch.delenv("DHARA_CLASSIFY_PROBE_MIN_HIT_COUNT", raising=False)
+    monkeypatch.delenv("DHARA_CLASSIFY_PROBE_MIN_HIT_RATE", raising=False)
+    monkeypatch.setenv("DHARA_CLASSIFY_PROBE_CACHE", "off")
+
+    from app.services.classification.column_match_probe import clear_probe_caches
+
+    clear_probe_caches()
+    values = [
+        "Agriculture, forestry and fishing",
+        "Crop and animal production, hunting and related service activities",
+        "Growing of non-perennial crops",
+        "Growing of cereals (except rice), leguminous crops and oil seeds",
+        "Growing of wheat",
+        "Growing of rice",
+        "Growing of sugarcane",
+        "TOTAL",
+    ]
+    result = probe_column_values(values)
+    ids = {c["standard_id"] for c in result["suggest_candidates"]}
+    assert result["matchable"] is True
+    assert "nic_2008" in ids or "nic_2025" in ids
+
+
+@pytest.mark.skipif(
+    not os.path.isfile(
+        os.path.join(os.path.dirname(__file__), "..", "data", "nco_legacy_crosswalk.csv")
+    ),
+    reason="bundled NCO crosswalk missing",
+)
+def test_residuals_alone_do_not_unlock_nco_probe(monkeypatch):
+    monkeypatch.setenv("DHARA_CLASSIFY_PROBE_CACHE", "off")
+    from app.services.classification.column_match_probe import clear_probe_caches
+
+    clear_probe_caches()
+    result = probe_column_values(
+        ["HOUSEWIFE / NON-WORKERS", "OTHERS", "TOTAL", "NOT STATED"]
+    )
+    nco = [c for c in result["suggest_candidates"] if c["standard_id"] == "nco_2015"]
+    assert nco == []

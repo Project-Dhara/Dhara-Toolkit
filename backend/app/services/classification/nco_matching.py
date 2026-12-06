@@ -557,6 +557,37 @@ def _registry_row_for(conn, level, code):
     return None
 
 
+def _canonical_level_for_standard(config, level: str) -> str:
+    """Map pipeline/storage slot names to the standard's canonical hierarchy level.
+
+    NCO and NIC share concordance/storage slot names in the matcher; remapping
+    is strictly standard-specific so NCO behaviour never receives NIC aliases.
+    """
+    level = (level or "").strip().lower()
+    if not level:
+        return level
+    sid = getattr(config, "id", "") or ""
+    if sid.startswith("nic_"):
+        # Storage slots → NIC canonical levels.
+        return {
+            "division": "section",
+            "subdivision": "division",
+            "family": "class",
+            "occupation": "subclass",
+            # Already-canonical NIC levels pass through.
+            "section": "section",
+            "group": "group",
+            "class": "class",
+            "subclass": "subclass",
+        }.get(level, level)
+    if sid == "nco_2015":
+        # Identity for NCO slots; legacy UI sometimes sent group meaning subdivision.
+        if level == "group":
+            return "subdivision"
+        return level
+    return level
+
+
 def validate_and_rebuild_hierarchy(result, conn=None):
     """Validate coded results via parent-linked hierarchy registry.
 
@@ -574,17 +605,9 @@ def validate_and_rebuild_hierarchy(result, conn=None):
         return result
     config = get_active_config()
     level = (result.get("level") or config.leaf_level).lower()
-    # Legacy NCO: UI sometimes sent level=group meaning subdivision.
-    if config.id == "nco_2015" and level == "group":
-        level = "subdivision"
-        result = dict(result)
-        result["level"] = level
-    # Map storage/leaf aliases for NIC when callers still say occupation.
-    if config.id.startswith("nic_") and level in ("occupation", "family"):
-        level = {
-            "occupation": "subclass",
-            "family": "class",
-        }.get(level, level)
+    canonical = _canonical_level_for_standard(config, level)
+    if canonical != level:
+        level = canonical
         result = dict(result)
         result["level"] = level
 

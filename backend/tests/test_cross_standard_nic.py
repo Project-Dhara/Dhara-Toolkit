@@ -169,3 +169,70 @@ def test_smoke_match_wheat_under_nic_2025_index():
             break
     assert hit is not None
     assert len(str(hit.get("nco_code") or hit.get("code") or "")) == 6
+
+
+def test_nic_suggest_returns_canonical_levels_for_parent_and_leaf_titles():
+    """Section/division/class/subclass titles → correct NIC level + standard_id."""
+    rows, nodes = _load_nic(NIC_2008)
+    _activate(NIC_2008, rows, nodes)
+    cases = [
+        (rows[0]["division_title"], "section", 1),  # letter section code
+        (rows[0]["subdivision_title"], "division", 2),
+        (rows[0]["family_title"], "class", 4),
+        (rows[0]["occupation_title"], "subclass", 5),
+    ]
+    for title, expect_level, code_len in cases:
+        result = matching.match_occupation(
+            conn=object(), occupation_text=title, extractor=None
+        )
+        assert result is not None, title
+        assert result.get("standard_id") == "nic_2008", title
+        assert result.get("level") == expect_level, (title, result.get("level"))
+        code = str(result.get("code") or "")
+        if expect_level == "section":
+            assert code.isalpha() and len(code) == 1
+        else:
+            assert code.isdigit() and len(code) == code_len
+
+
+def test_nco_slot_remap_unchanged_for_division_and_occupation():
+    """NIC remaps must not leak onto NCO — division/occupation stay NCO levels."""
+    concord = os.path.join(DATA, NCO_2015.concordance_filename)
+    if not os.path.isfile(concord):
+        pytest.skip("bundled NCO concordance missing")
+    rows = []
+    with open(concord, encoding="utf-8-sig", newline="") as f:
+        for r in csv.DictReader(f):
+            rows.append({
+                "nco_code": r["NCO_2015_Code"],
+                "occupation_title": r["Occupation_Title"],
+                "division_code": r["Division_Code"],
+                "division_title": r["Division_Title"],
+                "subdivision_code": r["SubDivision_Code"],
+                "subdivision_title": r["SubDivision_Title"],
+                "group_code": r["Group_Code"],
+                "group_title": r["Group_Title"],
+                "family_code": r["Family_Code"],
+                "family_title": r["Family_Title"],
+            })
+    matching.clear_codes_cache()
+    matching.set_active_config_key(NCO_2015.id)
+    matching._CODES_CACHE = rows  # noqa: SLF001
+    matching._HIERARCHY_REGISTRY = None
+
+    managers = matching.match_occupation(
+        conn=object(), occupation_text="Managers", extractor=None
+    )
+    assert managers is not None
+    assert managers.get("level") == "division"
+    assert managers.get("standard_id") == "nco_2015"
+    assert str(managers.get("code") or "").isdigit()
+
+    leaf = matching.match_occupation(
+        conn=object(),
+        occupation_text=rows[0]["occupation_title"],
+        extractor=None,
+    )
+    assert leaf is not None
+    assert leaf.get("level") == "occupation"
+    assert leaf.get("standard_id") == "nco_2015"
