@@ -18,6 +18,8 @@ from app.services.metadata.metadata_fill import (
     _guard_last_updated_fields,
     _looks_like_json_junk,
     _prefill_structural_metadata,
+    _promote_group_display_title,
+    _resolve_group_title_for_autofill,
     _sanitize_compact_prose_values,
     _self_hosted_metadata_workers,
     mark_metadata_warmed,
@@ -92,6 +94,48 @@ def _blank_group(*, title="Births", table_title="Births by age"):
             },
         }],
     }
+
+
+def test_autofill_prefers_table_title_over_untitled_dataset_id_label():
+    """Single-table skip-grouping: Untitled (id) must not beat a real table title."""
+    group = {
+        "file_name": "Untitled (DDI_DEL_DES_STAT_00001)",
+        "name": "Untitled (DDI_DEL_DES_STAT_00001)",
+        "metadata": {"title": ""},
+        "matched_tables": [{
+            "table": {
+                "title": "Industry-wise Break-up of Factories",
+                "table_id": "DDI_DEL_DES_STAT_00001",
+                "dataset_id": "DDI_DEL_DES_STAT_00001",
+            },
+        }],
+    }
+    resolved = _resolve_group_title_for_autofill(group["metadata"], group)
+    assert resolved == "Industry-wise Break-up of Factories"
+    promoted = _promote_group_display_title(group)
+    assert promoted == "Industry-wise Break-up of Factories"
+    assert group["file_name"] == "Industry-wise Break-up of Factories"
+    assert group["metadata"]["title"] == "Industry-wise Break-up of Factories"
+    # Dataset id remains on the table row — not forced into the group title.
+    assert group["matched_tables"][0]["table"]["dataset_id"] == "DDI_DEL_DES_STAT_00001"
+
+
+def test_autofill_keeps_untitled_when_table_has_no_title():
+    group = {
+        "file_name": "Untitled (DDI_DEL_DES_STAT_00002)",
+        "metadata": {},
+        "matched_tables": [{
+            "table": {
+                "title": "",
+                "table_id": "DDI_DEL_DES_STAT_00002",
+                "dataset_id": "DDI_DEL_DES_STAT_00002",
+            },
+        }],
+    }
+    resolved = _resolve_group_title_for_autofill({}, group)
+    assert resolved.startswith("Untitled (")
+    _promote_group_display_title(group)
+    assert group["file_name"].startswith("Untitled (")
 
 
 def test_last_updated_stripped_without_explicit_evidence():

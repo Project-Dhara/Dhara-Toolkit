@@ -1059,17 +1059,21 @@ _LEVEL_REASON = {
 }
 
 
+# Steward pick list size for medium/low review (primary + runners-up).
+_REVIEW_ALT_LIMIT = 5
+
+
 def _mixed_alternatives(items, chosen, limit=4):
     alts = []
     seen = set()
     if chosen is not None:
-        seen.add((chosen.get("level"), chosen.get("code")))
+        seen.add((chosen.get("level"), str(chosen.get("code") or "")))
     for item in sorted(items, key=lambda it: it["score"], reverse=True):
-        key = (item["level"], item["code"])
+        key = (item["level"], str(item.get("code") or ""))
         if key in seen:
             continue
         seen.add(key)
-        row = item["doc"].get("row") or {}
+        row = (item.get("doc") or {}).get("row") or {}
         alts.append({
             "level": item["level"],
             "code": item["code"],
@@ -1087,6 +1091,132 @@ def _mixed_alternatives(items, chosen, limit=4):
         if len(alts) >= limit:
             break
     return alts
+
+
+def _primary_pick_from_result(result: dict) -> dict | None:
+    code = str(result.get("code") or result.get("nco_code") or "").strip()
+    if not code:
+        return None
+    return {
+        "level": result.get("level"),
+        "code": code,
+        "title": result.get("title") or result.get("occupation_title"),
+        "score": result.get("score"),
+        "family_code": result.get("family_code"),
+        "family_title": result.get("family_title"),
+        "group_code": result.get("group_code"),
+        "group_title": result.get("group_title"),
+        "subdivision_code": result.get("subdivision_code"),
+        "subdivision_title": result.get("subdivision_title"),
+        "division_code": result.get("division_code"),
+        "division_title": result.get("division_title"),
+    }
+
+
+def finalize_review_pick_list(
+    result: dict | None,
+    scored_pool: list | None = None,
+    *,
+    limit: int = _REVIEW_ALT_LIMIT,
+) -> dict | None:
+    """Attach multi-pick ``candidates`` for medium/low review matches.
+
+    High-confidence exact / alias / auto_fill results are unchanged. When the
+    steward must review (medium/low, needs_review), runners-up from retrieval
+    are exposed as ``candidates`` + ``ambiguous`` so the Suggest UI shows chips
+    (same pattern as curated span crosswalk picks). Works for NCO and NIC.
+    """
+    if not result or not isinstance(result, dict):
+        return result
+    if result.get("status") == "not_an_occupation":
+        return result
+    # Curated span / already multi — leave alone.
+    existing = [c for c in (result.get("candidates") or []) if str(c.get("code") or "").strip()]
+    if result.get("ambiguous") and len(existing) > 1:
+        return result
+    # Do not alter high-confidence auto paths.
+    if result.get("auto_fill") and result.get("confidence") == "high":
+        return result
+    if result.get("status") in ("exact_match", "alias_match"):
+        return result
+    if result.get("status") == "auto_matched" and result.get("confidence") == "high":
+        return result
+    reviewable = (
+        result.get("needs_manual_review")
+        or result.get("status") in ("needs_review", "unmatched")
+        or result.get("confidence") in ("medium", "low")
+    )
+    if not reviewable:
+        return result
+
+    out = dict(result)
+    chosen = {
+        "level": out.get("level"),
+        "code": out.get("code") or out.get("nco_code"),
+    }
+    alts = list(out.get("alternatives") or [])
+    if scored_pool:
+        filled = _mixed_alternatives(scored_pool, chosen, limit=limit)
+        if len(alts) < min(2, limit):
+            alts = filled
+        else:
+            seen = {str(a.get("code") or "") for a in alts}
+            for item in filled:
+                code = str(item.get("code") or "")
+                if not code or code in seen:
+                    continue
+                alts.append(item)
+                seen.add(code)
+                if len(alts) >= limit:
+                    break
+        out["alternatives"] = alts
+
+    picks: list = []
+    seen_codes: set = set()
+
+    def _push(item: dict | None) -> None:
+        if not item:
+            return
+        code = str(item.get("code") or "").strip()
+        if not code or code in seen_codes:
+            return
+        seen_codes.add(code)
+        picks.append({
+            "level": item.get("level"),
+            "code": code,
+            "title": item.get("title"),
+            "score": item.get("score"),
+            "family_code": item.get("family_code"),
+            "family_title": item.get("family_title"),
+            "group_code": item.get("group_code"),
+            "group_title": item.get("group_title"),
+            "subdivision_code": item.get("subdivision_code"),
+            "subdivision_title": item.get("subdivision_title"),
+            "division_code": item.get("division_code"),
+            "division_title": item.get("division_title"),
+        })
+
+    _push(_primary_pick_from_result(out))
+    for item in out.get("alternatives") or []:
+        _push(item)
+    for item in existing:
+        _push(item)
+
+    if len(picks) <= 1:
+        if picks:
+            out["candidates"] = picks
+        return out
+
+    out["candidates"] = picks
+    out["alternatives"] = picks[1:]
+    out["ambiguous"] = True
+    out["needs_manual_review"] = True
+    out["auto_fill"] = False
+    if out.get("status") not in ("needs_review", "unmatched"):
+        out["status"] = "needs_review"
+    if out.get("confidence") == "high":
+        out["confidence"] = "medium"
+    return out
 
 
 def _score_pool(
@@ -1776,6 +1906,7 @@ def classify_occupation(text, index, context=None):
         normalized=normalized,
         source_value=source_value,
     )
+    scored_pool = list(occupation_scored) + list(hierarchy_scored)
     # Medium/low confidence: refresh hierarchy from parents of the top
     # occupations and embedding neighbours, then decide again.
     if (
@@ -1820,6 +1951,7 @@ def classify_occupation(text, index, context=None):
                 )
             ):
                 result = reviewed
+                scored_pool = list(occupation_scored) + list(refreshed)
             elif reviewed and result.get("status") in ("needs_review", "unmatched"):
                 # Keep the first choice, but surface refreshed hierarchy alternatives.
                 merged = _mixed_alternatives(
@@ -1828,12 +1960,16 @@ def classify_occupation(text, index, context=None):
                         "level": result.get("level"),
                         "code": result.get("code"),
                     },
+                    limit=_REVIEW_ALT_LIMIT,
                 )
                 result = dict(result)
                 result["alternatives"] = merged
                 if result.get("status") == "needs_review":
                     result["needs_llm"] = True
-    return result
+                scored_pool = list(occupation_scored) + list(refreshed)
+    # Medium/low review: expose primary + runners-up as multi-pick chips
+    # (retrieval path; does not depend on deleted legacy crosswalk).
+    return finalize_review_pick_list(result, scored_pool=scored_pool)
 
 
 def rank_occupation(text, index, context=None):

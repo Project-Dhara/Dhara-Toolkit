@@ -146,7 +146,23 @@ def test_non_occupation_does_not_block_content_titles():
     assert not matching.is_non_occupation_status("Homemaker Services Supervisor")
 
 
+def test_legacy_crosswalk_disabled_by_default_for_matcher_eval():
+    """Clones and default runs must not apply curated crosswalk seed hits."""
+    assert matching.LEGACY_NCO_CROSSWALK_ENABLED is False
+    matching.clear_crosswalk_cache()
+    assert matching.load_legacy_crosswalk() == {}
+
+
 def test_legacy_crosswalk_sales_and_service(monkeypatch):
+    crosswalk_path = os.path.join(
+        os.path.dirname(os.path.dirname(__file__)),
+        "data",
+        "nco_legacy_crosswalk.csv",
+    )
+    if not os.path.isfile(crosswalk_path):
+        pytest.skip("nco_legacy_crosswalk.csv not present; span seed path optional")
+
+    monkeypatch.setattr(matching, "LEGACY_NCO_CROSSWALK_ENABLED", True)
     matching.clear_crosswalk_cache()
     monkeypatch.setattr(matching, "_load_all_codes", lambda conn: _load_concordance_rows())
 
@@ -182,7 +198,9 @@ def test_legacy_crosswalk_sales_and_service(monkeypatch):
     assert {c["code"] for c in prof["candidates"]} == {"2", "3"}
 
 
-def test_alias_conflict_does_not_overwrite():
+def test_alias_conflict_does_not_overwrite(monkeypatch):
+    # Exercise persist logic with steward aliases temporarily enabled.
+    monkeypatch.setattr(aliases_mod, "STEWARD_VALUE_ALIASES_ENABLED", True)
     store = {}
 
     class FakeCursor:
@@ -196,8 +214,17 @@ def test_alias_conflict_does_not_overwrite():
                 norm = params[0]
                 row = store.get(norm)
                 self._last = [row] if row else []
+            elif "nco_steward_alias_counter" in sql_l:
+                # Steward counter bump has no alias-row params.
+                self.rowcount = 1
+                self._last = None
             elif sql_l.startswith("insert"):
-                norm, level, code, title, source, version = params
+                if not params or len(params) < 5:
+                    self.rowcount = 1
+                    self._last = None
+                    return
+                norm, level, code, title, source = params[:5]
+                version = params[5] if len(params) > 5 else None
                 store[norm] = {
                     "normalized_value": norm,
                     "level": level,
@@ -287,3 +314,84 @@ def test_hierarchy_validate_rebuilds_from_registry():
     assert fixed["division_code"] == sample["division_code"]
     assert fixed["division_title"] == sample["division_title"]
     assert fixed["family_code"] == sample["family_code"]
+
+
+def test_alias_is_authoritative_rejects_demoted_hierarchy():
+    assert matching._alias_is_authoritative({
+        "status": "alias_match",
+        "confidence": "high",
+        "auto_fill": True,
+        "needs_manual_review": False,
+        "code": "2521",
+    })
+    assert not matching._alias_is_authoritative({
+        "status": "needs_review",
+        "confidence": "low",
+        "auto_fill": False,
+        "needs_manual_review": True,
+        "code": "2521",
+        "level": "division",
+        "reason": "Hierarchy validation failed: code not found in the active registry.",
+    })
+
+
+def test_steward_value_aliases_disabled_for_matcher_eval():
+    """Default: steward Verify memory is off so Suggest always hits the pipeline."""
+    assert aliases_mod.STEWARD_VALUE_ALIASES_ENABLED is False
+    assert aliases_mod.lookup_nco_alias(object(), "network administrator") is None
+    out = aliases_mod.upsert_nco_aliases(
+        object(),
+        [{"value": "Network Administrator", "code": "2523.0100", "level": "occupation"}],
+        source="steward",
+    )
+    assert out["saved"] == 0
+    assert out.get("disabled") is True
+
+
+def test_demoted_division_alias_falls_through_to_retrieval(monkeypatch):
+    """Poisoned aliases stored as division must not block multi-pick retrieval."""
+    monkeypatch.setattr(aliases_mod, "STEWARD_VALUE_ALIASES_ENABLED", True)
+    rows = _load_concordance_rows()
+    matching.clear_codes_cache()
+    matching.clear_crosswalk_cache()
+    matching._CODES_CACHE = rows
+    matching._HIERARCHY_REGISTRY = None
+
+    bad_alias = {
+        "normalized_value": "network administrator",
+        "level": "division",
+        "code": "2521",
+        "title": "Database designers and Administrators",
+        "source": "steward",
+    }
+
+    monkeypatch.setattr(matching, "_lookup_alias", lambda conn, text: bad_alias)
+    monkeypatch.setattr(matching, "load_legacy_crosswalk", lambda: {})
+
+    class Conn:
+        pass
+
+    out = matching.match_occupation(conn=Conn(), occupation_text="Network Administrator", extractor=None)
+    assert out is not None
+    # Must not keep the poisoned division alias as the sole answer.
+    assert not (
+        out.get("source") == "alias"
+        and out.get("level") == "division"
+        and out.get("code") == "2521"
+        and not (out.get("candidates") or out.get("alternatives"))
+    )
+    # Retrieval path should expose at least one real suggestion; prefer multi-pick.
+    assert out.get("code") or (out.get("candidates") or out.get("alternatives"))
+    if out.get("confidence") in ("medium", "low") or out.get("needs_manual_review"):
+        cands = out.get("candidates") or []
+        alts = out.get("alternatives") or []
+        if alts or len(cands) > 1:
+            assert out.get("ambiguous") is True
+            assert len(cands) > 1
+
+
+def test_nco_group_level_is_not_rewritten_to_subdivision():
+    config = matching.get_active_config()
+    if getattr(config, "id", "") != "nco_2015":
+        pytest.skip("active standard is not nco_2015")
+    assert matching._canonical_level_for_standard(config, "group") == "group"

@@ -146,9 +146,15 @@ def extract_title_place_names(titles: Iterable[Any]) -> List[str]:
 
 
 def title_place_names_from_dataset_titles(conn, metadata_id: str) -> List[str]:
-    """Load linked dataset titles for a metadata group and extract place names."""
+    """Load linked dataset titles (+ group title/geography) and extract place names.
+
+    Marriage stacks sometimes lose the ``Report — District`` suffix on stored
+    dataset titles after grouping; group ``geography`` / ``title`` still carry
+    Delhi area short forms and must surface in Classify Suggest LGD.
+    """
     if not metadata_id:
         return []
+    titles: List[Any] = []
     with conn.cursor() as cur:
         cur.execute(
             """
@@ -158,5 +164,30 @@ def title_place_names_from_dataset_titles(conn, metadata_id: str) -> List[str]:
             """,
             (metadata_id,),
         )
-        titles = [r[0] for r in cur.fetchall()]
+        titles.extend(r[0] for r in cur.fetchall())
+        try:
+            cur.execute(
+                """
+                SELECT title, geography
+                  FROM metadata_groups
+                 WHERE metadata_id = %s
+                """,
+                (metadata_id,),
+            )
+            row = cur.fetchone()
+        except Exception:
+            row = None
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+        if row:
+            group_title, geography = row[0], row[1]
+            if group_title:
+                titles.append(group_title)
+            if geography:
+                for part in str(geography).split(","):
+                    part = part.strip()
+                    if part:
+                        titles.append(part)
     return extract_title_place_names(titles)

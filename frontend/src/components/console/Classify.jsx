@@ -754,16 +754,25 @@ export default function Classify({
       const matches = ncoMatchesByCol[entry.sourceName] || {}
       const aliases = (rows || []).map((row) => {
         const m = matches[row.value]
-        const level = m?.level || 'division'
+        const code = String(row.code || '').trim()
+        // Prefer the level of the candidate that matches the saved code.
+        // Never default to ``division`` — that poisoned alias memory with
+        // family/group/occupation codes stored under the wrong level.
+        const pool = []
+        if (m?.code) pool.push(m)
+        for (const c of (m?.candidates || [])) pool.push(c)
+        for (const c of (m?.alternatives || [])) pool.push(c)
+        const hit = pool.find((c) => String(c?.code || '').trim() === code && c?.level)
+        const level = hit?.level || (m?.code && String(m.code).trim() === code ? m.level : null)
         return {
           value: row.value,
-          code: String(row.code || '').trim(),
-          title: String(row.definition || m?.title || '').trim() || null,
+          code,
+          title: String(row.definition || hit?.title || m?.title || '').trim() || null,
           level,
           ambiguous: Boolean(m?.ambiguous),
         }
       }).filter((a) => {
-        if (!a.value || !a.code) return false
+        if (!a.value || !a.code || !a.level) return false
         if (a.ambiguous) return false
         // Only persist real NCO digit codes — never identity label→label maps.
         if (!/^\d{1,4}(?:\.\d+)*$/.test(a.code)) return false
@@ -1474,21 +1483,38 @@ export default function Classify({
       : (candidate.name_english != null && candidate.name_english !== ''
         ? String(candidate.name_english)
         : '')
+    const currentRow = (columnCodes[targetCol] || []).find((row) => row.value === value)
+    const alreadyPicked = String(currentRow?.code || '').trim() === code
     setColumnCodes((prev) => {
       const rows = prev[targetCol] || []
       return {
         ...prev,
-        [targetCol]: rows.map((row) => (
-          row.value === value
-            ? { ...row, code, definition: title || row.definition }
-            : row
-        )),
+        [targetCol]: rows.map((row) => {
+          if (row.value !== value) return row
+          if (alreadyPicked) {
+            return { ...row, code: '', definition: '' }
+          }
+          return { ...row, code, definition: title || row.definition }
+        }),
       }
     })
     setLgdMatchesByCol((prev) => {
       const colMatches = { ...(prev[targetCol] || {}) }
       const existing = colMatches[value]
       if (!existing) return prev
+      if (alreadyPicked) {
+        colMatches[value] = {
+          ...existing,
+          code: null,
+          lgd_code: null,
+          chosen: false,
+          ambiguous: true,
+          auto_fill: false,
+          needs_manual_review: true,
+          confidence: existing.confidence === 'high' ? 'medium' : existing.confidence,
+        }
+        return { ...prev, [targetCol]: colMatches }
+      }
       colMatches[value] = {
         ...existing,
         code,
@@ -1509,6 +1535,40 @@ export default function Classify({
     })
   }
 
+  const clearNcoPick = (value) => {
+    const targetCol = selectedCol
+    if (!targetCol || value == null || value === '') return
+    setColumnCodes((prev) => {
+      const rows = prev[targetCol] || []
+      let changed = false
+      const nextRows = rows.map((row) => {
+        if (row.value !== value) return row
+        if (!String(row.code || '').trim() || String(row.code).trim() === '-') return row
+        changed = true
+        return { ...row, code: '', definition: '' }
+      })
+      if (!changed) return prev
+      return { ...prev, [targetCol]: nextRows }
+    })
+    setNcoMatchesByCol((prev) => {
+      const colMatches = { ...(prev[targetCol] || {}) }
+      const existing = colMatches[value]
+      if (!existing) return prev
+      colMatches[value] = {
+        ...existing,
+        chosen: false,
+        status: existing.status === 'steward_pick' ? 'needs_review' : existing.status,
+        auto_fill: false,
+        needs_manual_review: true,
+        ambiguous: Boolean(
+          (existing.candidates && existing.candidates.length > 1)
+          || (existing.alternatives && existing.alternatives.length > 0),
+        ),
+      }
+      return { ...prev, [targetCol]: colMatches }
+    })
+  }
+
   const confirmNcoPicks = (picks) => {
     const targetCol = selectedCol
     if (!targetCol || !picks || typeof picks !== 'object') return
@@ -1522,7 +1582,8 @@ export default function Classify({
       const title = candidate.title != null && candidate.title !== ''
         ? String(candidate.title)
         : ''
-      const level = candidate.level || 'division'
+      const level = candidate.level || null
+      if (!level) continue
       applied.set(value, {
         code,
         title,
@@ -1766,7 +1827,8 @@ export default function Classify({
   const selectHarmoniseEntry = (id) => setOpenRule(id)
   const toggleHarmoniseSkip = (id) => setRuleState((prev) => ({ ...prev, [id]: prev[id] === 'skip' ? undefined : 'skip' }))
   const verifyAndSaveHarmoniseEntry = (entry, rows) => {
-    persistHarmoniseEntry(entry, rows, { learnAliases: true })
+    // Matcher eval/tune: do not persist steward NCO value aliases.
+    persistHarmoniseEntry(entry, rows, { learnAliases: false })
     setAliasVerified((prev) => {
       const next = { ...prev, [entry.id]: true }
       // Club verify covers every related table in one action.
@@ -1785,6 +1847,10 @@ export default function Classify({
 
   const cardClass = 'overflow-hidden rounded-[10px] border border-line bg-white'
   const showClassifyBody = canOpenHarmonisation
+  // Title-place LGD offer must not require pre-existing classification columns —
+  // marriage stacks often have District places in titles only; Suggest LGD
+  // creates the District column.
+  const showTitlePlacesBanner = !loading && !loadError && titlePlacesNeedSuggest
   const onClassificationPage = phase === 'classification'
   const onHarmonisationPage = phase === 'harmonisation'
 
@@ -1844,11 +1910,11 @@ export default function Classify({
         <div className={`${cardClass} p-[18px]`}>Couldn't load classifications: {loadError}</div>
       )}
 
-      {!loading && !loadError && classifiedColumns.length === 0 && (
+      {!loading && !loadError && classifiedColumns.length === 0 && !showTitlePlacesBanner && (
         <div className={`${cardClass} p-[18px]`}>No classification columns found for this dataset.</div>
       )}
 
-      {onClassificationPage && showClassifyBody && titlePlacesNeedSuggest && (
+      {onClassificationPage && showTitlePlacesBanner && (
         <div className="rounded-lg border border-line bg-[#FBF9F4] px-4 py-3.5">
           <p className="m-0 text-[13.5px] leading-snug text-ink">
             Found these place names in table titles:{' '}
@@ -1925,6 +1991,7 @@ export default function Classify({
               onSuggestLgd={suggestLgdCodes}
               onPickLgdCandidate={pickLgdCandidate}
               onConfirmNcoPicks={confirmNcoPicks}
+              onClearNcoPick={clearNcoPick}
               onNcoPreviewClose={closeNcoPreview}
               onCodeFieldChange={setCodeField}
               onSave={saveColumnCodes}

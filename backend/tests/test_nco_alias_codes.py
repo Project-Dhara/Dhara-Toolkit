@@ -71,6 +71,10 @@ def test_poisoned_alias_is_rejected():
 
 def test_match_skips_poisoned_alias(monkeypatch):
     """A bad alias row must not short-circuit matching with a text code."""
+    monkeypatch.setattr(
+        "app.services.classification.nco_aliases.STEWARD_VALUE_ALIASES_ENABLED",
+        True,
+    )
     poisoned = {
         "normalized_value": "clerical workers",
         "level": "division",

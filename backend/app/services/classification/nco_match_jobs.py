@@ -31,7 +31,9 @@ _DONE_REUSE_SEC = 120.0  # fingerprint attach reuse
 _DONE_FETCH_SEC = 900.0  # 15 min hard DELETE of done
 _ERROR_RETENTION_SEC = 300.0  # 5 min
 _HEARTBEAT_STALE_SEC = 120.0
-_PIPELINE_VERSION = "nco-match-v2"
+# Bump when match payload shape / review multi-pick behaviour changes so
+# desktop fingerprint reuse does not return stale results without candidates.
+_PIPELINE_VERSION = "nco-match-v3-review-picks"
 
 
 def client_max_wait_sec() -> float:

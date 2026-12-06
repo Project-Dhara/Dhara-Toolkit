@@ -47,6 +47,7 @@ export default function CodeListEditor({
   onSuggestLgd,
   onPickLgdCandidate,
   onConfirmNcoPicks,
+  onClearNcoPick,
   onNcoPreviewClose,
   onCodeFieldChange,
   onSave,
@@ -200,14 +201,9 @@ export default function CodeListEditor({
                     {needsCataloguePick && (
                       <option value="">Select classification code</option>
                     )}
-                    {pickerStandards.map((s) => {
-                      const rate = s.hit_rate != null
-                        ? ` (${Math.round(Number(s.hit_rate) * 100)}%)`
-                        : ''
-                      return (
-                        <option key={s.id} value={s.id}>{s.name}{rate}</option>
-                      )
-                    })}
+                    {pickerStandards.map((s) => (
+                      <option key={s.id} value={s.id}>{s.name}</option>
+                    ))}
                   </select>
                 </label>
               )}
@@ -420,6 +416,7 @@ export default function CodeListEditor({
             onNcoPreviewClose?.()
             onConfirmNcoPicks?.(picks)
           }}
+          onClearPick={onClearNcoPick}
           onStopWaiting={onStopWaitingNco}
           showStopWaiting={Boolean(ncoLoading && onStopWaitingNco)}
         />

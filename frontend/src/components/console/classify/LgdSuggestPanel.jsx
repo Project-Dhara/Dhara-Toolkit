@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 
@@ -25,6 +25,24 @@ function candidateList(match) {
   return out
 }
 
+function isRowFilled(row) {
+  const code = String(row?.code || '').trim()
+  return Boolean(code && code !== '-')
+}
+
+function sortUnconfirmedFirst(rows) {
+  if (!Array.isArray(rows)) return []
+  return rows
+    .map((row, index) => ({ row, index }))
+    .sort((a, b) => {
+      const aDone = isRowFilled(a.row)
+      const bDone = isRowFilled(b.row)
+      if (aDone !== bDone) return aDone ? 1 : -1
+      return a.index - b.index
+    })
+    .map(({ row }) => row)
+}
+
 /** Modal preview of LGD suggestions (same fields as lgd_explorer result cards). */
 export default function LgdSuggestPanel({
   open,
@@ -43,6 +61,8 @@ export default function LgdSuggestPanel({
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [open, onClose])
+
+  const displayRows = useMemo(() => sortUnconfirmedFirst(codes), [codes])
 
   if (!open || typeof document === 'undefined') return null
 
@@ -95,12 +115,14 @@ export default function LgdSuggestPanel({
                   </tr>
                 </thead>
                 <tbody>
-                  {codes.map((row) => {
+                  {displayRows.map((row) => {
                     const m = lgdMatches[row.value]
                     const notFound = !m
-                    const ambiguous = Boolean(m?.ambiguous) && (m?.candidate_count > 1 || candidateList(m).length > 1)
                     const candidates = candidateList(m)
-                    const selectedCode = String(row.code || m?.lgd_code || m?.code || '').trim()
+                    const multiPick = candidates.length > 1
+                    const ambiguous = multiPick && (Boolean(m?.ambiguous) || !String(row.code || '').trim())
+                    // Highlight steward pick from the row only so click-again can clear.
+                    const selectedCode = String(row.code || '').trim()
                     return (
                       <tr
                         className={ambiguous ? 'bg-[#fff6e4]' : (notFound ? 'bg-[#f7f3ea]' : 'bg-white')}
@@ -123,24 +145,24 @@ export default function LgdSuggestPanel({
                           {m ? String(m.entity_type || m.level || '').replaceAll('_', ' ') : '—'}
                         </td>
                         <td className="border-b border-[#f1ebdf] px-3 py-2.5 align-top text-[13px] font-semibold tabular-nums text-ink">
-                          {notFound ? '-' : (selectedCode || m.lgd_code || m.code || '—')}
+                          {notFound ? '-' : (selectedCode || (!multiPick ? (m.lgd_code || m.code) : '') || '—')}
                         </td>
                         <td className="border-b border-[#f1ebdf] px-3 py-2.5 align-top">
                           <div className="text-[13px] font-semibold leading-snug text-ink break-words">
-                            {notFound ? '-' : (m.name_english || m.title || '—')}
+                            {notFound ? '-' : (selectedCode ? (m.name_english || m.title || '—') : (multiPick ? 'Choose a candidate' : (m.name_english || m.title || '—')))}
                           </div>
-                          {m?.hierarchy && !ambiguous && (
+                          {m?.hierarchy && !multiPick && (
                             <div className="mt-1 text-[12px] leading-snug text-ink-soft break-words">
                               {m.hierarchy}
                             </div>
                           )}
-                          {m && !ambiguous && (
+                          {m && !multiPick && (
                             <div className="mt-0.5 text-[11.5px] leading-snug text-ink-soft">
                               {m.kind || m.confidence}
                               {m.auto_fill ? ' · auto-filled' : ' · review before using'}
                             </div>
                           )}
-                          {ambiguous && (
+                          {multiPick && (
                             <div className="mt-2 flex flex-col gap-1.5">
                               {candidates.map((c) => {
                                 const code = String(c.code || c.lgd_code || '').trim()
@@ -155,6 +177,7 @@ export default function LgdSuggestPanel({
                                         : 'border-[#e6d7a8] bg-white hover:border-teal/50 hover:bg-sage/40'
                                     }`}
                                     onClick={() => onPickCandidate?.(row.value, c)}
+                                    title={picked ? 'Click again to unselect' : undefined}
                                   >
                                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                                       <span className="text-[13px] font-semibold tabular-nums text-ink">

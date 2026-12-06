@@ -474,6 +474,7 @@ async def save_nco_aliases(
     """Learn occupation → NCO mappings from steward Verify in Classify.
 
     Never silently overwrites a different existing code; conflicts are returned.
+    When steward value aliases are disabled for matcher eval, writes are no-ops.
     """
     aliases = body.aliases
     if not isinstance(aliases, list):

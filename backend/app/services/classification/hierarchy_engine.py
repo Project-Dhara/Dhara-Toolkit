@@ -302,7 +302,7 @@ def validate_and_rebuild(
     # Preserve score/status fields from result already copied via envelope filter above.
     for k in (
         "status", "score", "confidence", "auto_fill", "needs_manual_review",
-        "reason", "source", "alternatives", "signals",
+        "reason", "source", "alternatives", "candidates", "ambiguous", "signals",
     ):
         if k in result and k not in out:
             out[k] = result[k]

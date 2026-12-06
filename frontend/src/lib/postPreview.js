@@ -227,12 +227,19 @@ export function ensureTablesGroupedForContinue(matchResult) {
   for (const u of leftover) {
     const table = u?.table
     if (!table) continue
-    const name = String(table.title || table.table_id || table.id || 'Untitled table').trim()
-      || 'Untitled table'
+    const tableTitle = String(table.title || '').trim()
+    // Prefer a real table title for the group; only fall back to
+    // Untitled (id) when the table has no title. Dataset ids stay on the row.
+    const idLabel = String(table.dataset_id || table.unique_dataset_id || table.table_id || table.id || '').trim()
+    const name = tableTitle
+      || (idLabel ? `Untitled (${idLabel})` : 'Untitled table')
     groups.push({
       workbook_index: groups.length,
       file_name: name,
-      metadata: { ...EMPTY_GROUP_METADATA },
+      metadata: {
+        ...EMPTY_GROUP_METADATA,
+        ...(tableTitle ? { title: tableTitle } : {}),
+      },
       concepts: [],
       classifications: {},
       matched_tables: [{
@@ -361,6 +368,16 @@ function applyMetadataPatches(groups, metaPatches, indexMap = null) {
     if (patch.file_name) next.file_name = patch.file_name
     if (patch.filled && patch.metadata) {
       next.metadata = { ...(g.metadata || {}), ...patch.metadata }
+    }
+    // If autofill resolved a real title but left an Untitled file_name, prefer title.
+    const resolvedTitle = String(next.metadata?.title || '').trim()
+    const fileName = String(next.file_name || '').trim()
+    if (
+      resolvedTitle
+      && !/^untitled(?:\s|\(|$)/i.test(resolvedTitle)
+      && (!fileName || /^untitled(?:\s|\(|$)/i.test(fileName))
+    ) {
+      next.file_name = resolvedTitle
     }
     if (patch.concept_metadata && Object.keys(patch.concept_metadata).length) {
       next.concept_metadata = { ...(g.concept_metadata || {}), ...patch.concept_metadata }

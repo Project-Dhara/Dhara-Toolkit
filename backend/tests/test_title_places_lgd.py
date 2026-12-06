@@ -24,6 +24,20 @@ def test_extract_places_from_marriage_report_titles():
     assert "All Districts" not in places
 
 
+def test_extract_places_from_geography_tokens_and_bare_titles():
+    """Group geography / bare district titles still yield Suggest LGD places."""
+    titles = [
+        "Act Wise Marriage Registration Report",  # base title, no suffix
+        "South East",
+        "South West",
+        "West",
+        "Urban",  # not a Delhi short form
+    ]
+    places = extract_title_place_names(titles)
+    assert places == ["South East", "South West", "West"]
+    assert "Urban" not in places
+
+
 def test_short_title_only_district():
     assert extract_title_place_names(["West", "East"]) == ["West", "East"]
 

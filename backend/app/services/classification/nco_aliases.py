@@ -12,6 +12,11 @@ NCO_2015_CSV_PATH = os.path.join(
 
 DEFAULT_NCO_VERSION = "2015"
 
+# Eval / tune the matcher: do not short-circuit on or persist steward value
+# aliases from Classify Verify. Exact titles, enrichment index aliases, and
+# retrieval scoring are unchanged. Flip to True to restore steward memory.
+STEWARD_VALUE_ALIASES_ENABLED = False
+
 # Labels that span multiple NCO nodes — never auto-learn into single-code aliases.
 _AMBIGUOUS_LEGACY_NORMS = frozenset({
     "professional technical related workers",
@@ -39,6 +44,8 @@ def seed_nco_2015(conn, csv_path=NCO_2015_CSV_PATH):
 
 def lookup_nco_alias(conn, normalized_value: str):
     """Return a learned alias row dict or None."""
+    if not STEWARD_VALUE_ALIASES_ENABLED:
+        return None
     if not normalized_value:
         return None
     with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
@@ -172,6 +179,15 @@ def upsert_nco_aliases(conn, aliases: list, source: str = "steward", nco_version
             "conflicts": [],
             "rejected_ambiguous": [],
         }
+    # Matcher eval mode: ignore steward Verify writes so memory cannot skew runs.
+    if source == "steward" and not STEWARD_VALUE_ALIASES_ENABLED:
+        return {
+            "saved": 0,
+            "skipped": len(aliases),
+            "conflicts": [],
+            "rejected_ambiguous": [],
+            "disabled": True,
+        }
 
     version = (nco_version or DEFAULT_NCO_VERSION).strip() or DEFAULT_NCO_VERSION
     with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
@@ -191,10 +207,19 @@ def upsert_nco_aliases(conn, aliases: list, source: str = "steward", nco_version
                 continue
             if not looks_like_nco_code(code):
                 continue
-            if not is_usable_nco_alias({"code": code}, raw):
+            if not is_usable_nco_alias({"code": code, "level": level}, raw):
                 continue
-            if level == "group":
-                level = "subdivision"
+            # Reject (level, code) pairs that do not exist in the active registry
+            # so we do not re-poison memory with ``division`` for family/group codes.
+            # If the registry is unavailable, keep steward saves (offline / tests).
+            try:
+                from app.services.classification.nco_matching import get_hierarchy_registry
+                registry = get_hierarchy_registry(conn)
+                if registry is not None and registry.nodes and registry.get(level, code) is None:
+                    skipped += 1
+                    continue
+            except Exception:
+                pass
             # Do not auto-learn generic/span-class labels in 0.1.0.
             if norm in _AMBIGUOUS_LEGACY_NORMS or a.get("ambiguous"):
                 rejected_ambiguous.append({
@@ -237,30 +262,32 @@ def upsert_nco_aliases(conn, aliases: list, source: str = "steward", nco_version
                 })
                 continue
             if existing and str(existing.get("code") or "").strip() == code:
-                # Idempotent metadata refresh only.
+                # Idempotent refresh — also correct a wrong stored level.
                 try:
                     cur.execute(
                         """
                         UPDATE nco_value_aliases
-                           SET title = COALESCE(%s, title),
+                           SET level = %s,
+                               title = COALESCE(%s, title),
                                source = %s,
                                nco_version = %s,
                                updated_at = NOW()
                          WHERE normalized_value = %s
                         """,
-                        (title, source, version, norm),
+                        (level, title, source, version, norm),
                     )
                 except Exception:
                     conn.rollback()
                     cur.execute(
                         """
                         UPDATE nco_value_aliases
-                           SET title = COALESCE(%s, title),
+                           SET level = %s,
+                               title = COALESCE(%s, title),
                                source = %s,
                                updated_at = NOW()
                          WHERE normalized_value = %s
                         """,
-                        (title, source, norm),
+                        (level, title, source, norm),
                     )
                 skipped += 1
                 continue
