@@ -9,9 +9,12 @@ const TONE_CLASSES = {
   error: 'border-coral/30 bg-error-bg text-coral',
 }
 
-export default function Badge({ tone = 'ok', children, className = '' }) {
+export default function Badge({ tone = 'ok', children, className = '', title }) {
   return (
-    <span className={`inline-flex h-7 items-center whitespace-nowrap rounded-full border px-2.5 text-[11.5px] font-semibold leading-none tracking-tight transition-all duration-dhara ease-dhara ${TONE_CLASSES[tone]} ${className}`}>
+    <span
+      title={title}
+      className={`inline-flex h-7 items-center whitespace-nowrap rounded-full border px-2.5 text-[11.5px] font-semibold leading-none tracking-tight transition-all duration-dhara ease-dhara ${TONE_CLASSES[tone]} ${className}`}
+    >
       {children}
     </span>
   )

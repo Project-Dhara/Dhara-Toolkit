@@ -1,21 +1,16 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Check, ChevronDown, Copy, Download, FileText, Loader2, Plug, Tags, Terminal } from 'lucide-react'
+import { Check, ChevronDown, Copy, Download, FileText, Loader2, Tags } from 'lucide-react'
 import { getToken } from '../../lib/auth'
 import { downloadCatalogueGroupZip } from '../../lib/catalogueDownload'
 import { useApp } from '../../context/AppContext'
-import { publicApiDatasetsUrl, publicMcpUrl } from '../../lib/publicUrls'
+import { publicMcpUrl } from '../../lib/publicUrls'
 
 const MCP_TOOLS = ['search_datasets', 'get_table', 'get_metadata']
-const TOOL_DESCS = {
-  search_datasets: 'Find releases by keyword, geography or time period.',
-  get_table: 'Return rows of a published table, with optional filters.',
-  get_metadata: 'Return the metadata record for a release.',
-}
 
-const TABS = ['summary', 'metadata', 'api', 'mcp']
-const TAB_ICONS = { summary: FileText, metadata: Tags, api: Terminal, mcp: Plug }
+const TABS = ['summary', 'metadata']
+const TAB_ICONS = { summary: FileText, metadata: Tags }
 
 /** Conventional catalogue list sorts — replaces the long classification-facet filter. */
 const SORT_OPTIONS = [
@@ -185,24 +180,6 @@ function MetaCard({ label, value, wide }) {
   )
 }
 
-function EndpointCard({ label, url, copied, copyLabel, onCopy, hint, children }) {
-  return (
-    <div className="flex flex-col gap-3">
-      {hint && <p className="m-0 text-sm leading-relaxed text-ink-soft">{hint}</p>}
-      <div className={`${metaCardClass} col-span-2 gap-2.5 border-l-[3px] border-l-teal-deep`}>
-        <div className={metaCardLabelClass}>{label}</div>
-        <div className="flex min-w-0 items-center gap-2.5">
-          <code className="min-w-0 flex-1 break-all rounded-md bg-white/70 px-2.5 py-1.5 font-mono text-[12.5px] leading-snug text-teal-deep">{url}</code>
-          <button type="button" className={copyBtnClass} onClick={onCopy}>
-            {copied === copyLabel ? (<><Check className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden /> Copied</>) : (<><Copy className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /> Copy</>)}
-          </button>
-        </div>
-      </div>
-      {children}
-    </div>
-  )
-}
-
 async function downloadGroupZip(metadataId, title, setDownloading) {
   setDownloading(true)
   try {
@@ -214,7 +191,7 @@ async function downloadGroupZip(metadataId, title, setDownloading) {
   }
 }
 
-export default function Catalogue({ hasKey, onGoSettings }) {
+export default function Catalogue() {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState(DEFAULT_SORT)
   const [selId, setSelId] = useState(null)
@@ -264,15 +241,7 @@ export default function Catalogue({ hasKey, onGoSettings }) {
     setTimeout(() => setCopied(null), 1500)
   }
 
-  const apiUrl = sel ? publicApiDatasetsUrl(sel.id) : ''
   const mcpUrl = publicMcpUrl()
-  const mcpClientSnippet = `{
-  "mcpServers": {
-    "dhara-catalogue": {
-      "url": "${mcpUrl}"
-    }
-  }
-}`
 
   return (
     <div className="cat-screen flex flex-1 min-h-0 flex-col gap-3.5 overflow-hidden">
@@ -290,9 +259,14 @@ export default function Catalogue({ hasKey, onGoSettings }) {
 
       {mcpOpen && (
         <div className="selection-invert flex items-center gap-4 rounded-xl bg-gradient-to-br from-teal-deep to-[#0c2f2d] px-5 py-4 ring-1 ring-inset ring-white/[.06]">
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <div className="text-[15px] font-semibold text-cream">Catalogue MCP endpoint</div>
-            <div className="font-mono text-xs text-[#a8bdb3]">{mcpUrl}</div>
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <div className="text-[15px] font-semibold text-cream">MCP endpoint</div>
+            <div className="rounded-lg border border-line bg-white px-3 py-2 font-mono text-[14px] leading-snug text-ink break-all">
+              {mcpUrl}
+            </div>
+            <div className="text-[13.5px] leading-snug text-[#e8f0e8]">
+              Connect AI tools to query your full published catalogue.
+            </div>
           </div>
           <div className="flex flex-wrap gap-1.5">
             {MCP_TOOLS.map((t) => <span className="rounded-full bg-white/[.12] px-2.5 py-[5px] text-xs text-cream ring-1 ring-inset ring-white/10" key={t}>{t}</span>)}
@@ -423,7 +397,7 @@ export default function Catalogue({ hasKey, onGoSettings }) {
               </div>
             </div>
 
-            <div className="flex items-center gap-1 px-[22px] pt-2.5" role="tablist" aria-label="Catalogue views">
+            <div className="flex items-stretch gap-1 px-[22px] pt-2.5" role="tablist" aria-label="Catalogue views">
               {TABS.map((t) => {
                 const TabIcon = TAB_ICONS[t]
                 return (
@@ -431,7 +405,7 @@ export default function Catalogue({ hasKey, onGoSettings }) {
                     key={t}
                     role="tab"
                     aria-selected={tab === t}
-                    className={`dhara-tab flex cursor-pointer items-center gap-1.5 rounded-t-lg border-b-2 px-3 py-2 text-[13.5px] font-semibold ${
+                    className={`dhara-tab flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-t-lg border-b-2 px-3 py-2 text-[13.5px] font-semibold ${
                       tab === t
                         ? 'border-teal-deep bg-teal-deep text-cream'
                         : 'border-transparent text-ink-soft hover:bg-sage hover:text-teal-deep'
@@ -452,14 +426,6 @@ export default function Catalogue({ hasKey, onGoSettings }) {
                 <div className={`dhara-tab-panel ${metaCardClass} col-span-2`}>
                   <div className={metaCardLabelClass}>AI summary</div>
                   <div className="text-[15px] leading-relaxed text-ink [text-wrap:pretty]">{sel.summary}</div>
-                  {!hasKey && (
-                    <button
-                      className="mt-2 flex h-9 items-center self-start rounded-full border border-teal bg-white px-3.5 text-[13px] font-semibold text-teal transition-colors hover:bg-sage"
-                      onClick={onGoSettings}
-                    >
-                      Add model key
-                    </button>
-                  )}
                 </div>
               )}
 
@@ -557,62 +523,6 @@ export default function Catalogue({ hasKey, onGoSettings }) {
                 </div>
               )}
 
-              {tab === 'api' && (
-                <div className="flex flex-col gap-3.5">
-                  <EndpointCard
-                    label="Release tables endpoint"
-                    url={apiUrl}
-                    copied={copied}
-                    copyLabel="api"
-                    onCopy={() => copy('api', apiUrl)}
-                    hint="List tables that belong to this published group. Requires the same Bearer JWT as Console login."
-                  >
-                    <div className={`${tagListClass} pt-0`}>
-                      <span className={tagChipClass}>GET</span>
-                      <span className={tagChipClass}>JSON</span>
-                      <span className={tagChipClass}>metadata_id</span>
-                    </div>
-                    <div className="selection-invert flex flex-col gap-2 rounded-lg bg-gradient-to-br from-teal-deep to-[#0c2f2d] px-4 py-3.5 ring-1 ring-inset ring-white/[.06]">
-                      <div className="text-[11px] uppercase tracking-wide text-[#7d9891]">Example</div>
-                      <div className="break-all font-mono text-[12.5px] leading-relaxed text-[#e8f0e8]">
-                        <span className="text-[#8fbcae]">curl -H</span>{' '}
-                        <span className="text-[#e8f0e8]">"Authorization: Bearer $TOKEN"</span>{' '}
-                        <span className="text-[#f2d788]">"{apiUrl}"</span>
-                      </div>
-                    </div>
-                  </EndpointCard>
-                </div>
-              )}
-
-              {tab === 'mcp' && (
-                <div className="flex flex-col gap-3.5">
-                  <EndpointCard
-                    label="MCP endpoint"
-                    url={mcpUrl}
-                    copied={copied}
-                    copyLabel="mcp2"
-                    onCopy={() => copy('mcp2', mcpUrl)}
-                    hint="Paste this URL into any MCP-capable agent (Cursor, Claude, etc.). Published catalogue reads are open by default."
-                  >
-                    <div className="grid grid-cols-1 gap-2.5">
-                      {MCP_TOOLS.map((t) => (
-                        <div className={metaCardClass} key={t}>
-                          <div className={metaCardLabelClass}>Tool</div>
-                          <div className="font-mono text-sm font-semibold text-teal">{t}</div>
-                          <div className="text-[13.5px] leading-snug text-ink">{TOOL_DESCS[t]}</div>
-                        </div>
-                      ))}
-                    </div>
-                    <div className={`${metaCardClass} col-span-2 gap-2.5 border-l-[3px] border-l-teal-deep`}>
-                      <div className={metaCardLabelClass}>Client config</div>
-                      <pre className="m-0 overflow-x-auto whitespace-pre-wrap break-all rounded-md bg-white/70 px-2.5 py-2 font-mono text-[11.5px] leading-snug text-teal-deep">{mcpClientSnippet}</pre>
-                      <button type="button" className={`${copyBtnClass} self-start`} onClick={() => copy('mcp-config', mcpClientSnippet)}>
-                        {copied === 'mcp-config' ? (<><Check className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden /> Copied</>) : (<><Copy className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /> Copy config</>)}
-                      </button>
-                    </div>
-                  </EndpointCard>
-                </div>
-              )}
             </div>
           </div>
         )}

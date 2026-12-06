@@ -882,7 +882,7 @@ export default function PdfReview({ jobId, filename, onDone }) {
       .filter((id) => (filterCounts[id] ?? 0) > 0)
       .map((id) => ({
         id,
-        label: id === 'needs_review' ? 'Review needed' : 'No review needed',
+        label: id === 'needs_review' ? 'Review needed' : 'No issues found',
       })),
     ...(filterCounts.reviewed > 0 ? [{ id: 'reviewed', label: 'Reviewed' }] : []),
     // DEV-ONLY: isolate tables that went through the LLM classification
@@ -992,7 +992,6 @@ export default function PdfReview({ jobId, filename, onDone }) {
       <div className="text-[12.5px] text-ink-soft">
         Showing {pageStart + 1}–{pageEnd} of {filteredCount}
         {activeFilter !== 'all' || searchQuery ? ' (filtered)' : ''}
-        {' · '}{TABLES_PER_PAGE} per page
       </div>
       <div className="flex items-center gap-2">
         <button
@@ -1209,8 +1208,7 @@ export default function PdfReview({ jobId, filename, onDone }) {
               </div>
             ) : (
               <p className="m-0 px-0.5 text-[11.5px] leading-snug text-ink-soft">
-                Tip: jump to a page with <span className="font-medium text-ink">15</span>, <span className="font-medium text-ink">p15</span>, or <span className="font-medium text-ink">page 15</span>
-                {' '}· or use <span className="font-medium text-ink">Search with AI</span> for natural language
+                Type a page number to jump to it, for example 15. Or search in plain words.
               </p>
             )}
           </div>
