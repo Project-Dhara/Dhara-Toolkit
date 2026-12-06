@@ -23,6 +23,8 @@ function candidateList(match) {
       code: match.code,
       level: match.level,
       title: match.title,
+      standard_id: match.standard_id,
+      ancestors: match.ancestors,
       division_code: match.division_code,
       division_title: match.division_title,
       subdivision_code: match.subdivision_code,
@@ -79,7 +81,7 @@ function seedPendingFromCodes(codes, ncoMatches) {
   return next
 }
 
-/** Modal preview of NCO 2015 suggestions for the active occupation column. */
+/** Modal preview of classification suggestions for the active column. */
 export default function NcoSuggestPanel({
   open,
   onClose,
@@ -98,7 +100,9 @@ export default function NcoSuggestPanel({
   onConfirmPicks,
   onStopWaiting,
   showStopWaiting = false,
+  classificationStandardName = 'classification',
 }) {
+  const standardName = String(classificationStandardName || '').trim() || 'classification'
   const [pendingByValue, setPendingByValue] = useState({})
 
   const matchesKey = useMemo(() => {
@@ -131,18 +135,18 @@ export default function NcoSuggestPanel({
   const stageCopy = (() => {
     const stage = String(ncoStage || '').trim()
     if (stage === 'loading_model') return 'Loading embedding model…'
-    if (stage === 'preparing_index') return 'Preparing NCO index…'
+    if (stage === 'preparing_index') return `Preparing ${standardName} index…`
     if (stage === 'matching') {
       const done = ncoProgress?.done
       const total = ncoProgress?.total
       if (total != null && done != null) {
-        return `Matching occupations… (${done}/${total})`
+        return `Matching values… (${done}/${total})`
       }
-      return 'Matching occupations…'
+      return 'Matching values…'
     }
     if (stage === 'queued') return 'Queued — waiting for the processing service…'
     if (ncoWaitingMessage) return ncoWaitingMessage
-    return 'Matching occupation values to NCO 2015…'
+    return `Matching values to ${standardName}…`
   })()
 
   if (!open || typeof document === 'undefined') return null
@@ -161,11 +165,11 @@ export default function NcoSuggestPanel({
         <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
           <div className="min-w-0">
             <h2 id="nco-preview-title" className="m-0 text-[16px] font-bold text-ink">
-              NCO 2015 code suggestion
+              {standardName} code suggestion
             </h2>
             <p className="m-0 mt-1 max-w-[40rem] text-[13px] leading-snug text-ink-soft">
               {needsStandard
-                ? 'Occupation matching needs a classification standard selected in Settings. Or fill definitions with AI without NCO codes.'
+                ? 'Matching needs a classification standard selected in Settings. Or fill definitions with AI without classification codes.'
                 : 'Compare each option’s hierarchy, pick one per highlighted row, then Confirm to fill Code and Definition.'}
             </p>
           </div>
@@ -260,7 +264,7 @@ export default function NcoSuggestPanel({
                           {row.value}
                           {needsPick && (
                             <div className="mt-1 text-[11px] font-semibold uppercase tracking-wide text-[#9a6700]">
-                              Multiple NCO codes — pick one
+                              Multiple {standardName} codes — pick one
                             </div>
                           )}
                           {multiCandidates && resolved && (
@@ -413,7 +417,7 @@ export default function NcoSuggestPanel({
           )}
           {!ncoLoading && !ncoMatches && !needsStandard && !ncoError && (
             <div className="text-[13px] text-ink-soft">
-              Run Suggest NCO codes to generate a preview.
+              {`Run Suggest ${standardName} codes to generate a preview.`}
             </div>
           )}
         </div>

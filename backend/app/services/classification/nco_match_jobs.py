@@ -598,6 +598,7 @@ def run_nco_match_payload(job: dict) -> Tuple[dict, dict]:
     from app.services.ingestion.wizard.extractor import TableExtractor
     from app.services.standards.classification_standards import (
         ensure_selected_loaded as ensure_classification_standard_loaded,
+        load_standard_for_matching as load_classification_standard_for_matching,
     )
 
     timings: Dict[str, float] = {}
@@ -652,9 +653,16 @@ def run_nco_match_payload(job: dict) -> Tuple[dict, dict]:
 
     t0 = time.perf_counter()
     _stage("preparing_index", done=0, total=len(values))
+    job_standard_id = request.get("standard_id")
     with session_scope() as session:
         conn = dbapi_connection(session)
-        ensure_classification_standard_loaded(conn)
+        if job_standard_id is not None:
+            try:
+                load_classification_standard_for_matching(conn, int(job_standard_id))
+            except (TypeError, ValueError) as exc:
+                raise ValueError(str(exc) or "Invalid classification standard") from exc
+        else:
+            ensure_classification_standard_loaded(conn)
         timings["index_prepare_sec"] = round(time.perf_counter() - t0, 3)
         logger.info("NCO stage index_prepare took %.3fs", timings["index_prepare_sec"])
         _stage("matching", done=0, total=len(values))
@@ -722,7 +730,11 @@ def claim_and_run_one_nco_job() -> bool:
                     session,
                     job_id,
                     status="error",
-                    error="worker max runtime exceeded",
+                    # Safe client message (same contract as unexpected match failures).
+                    error=(
+                        "Matching timed out in the worker. "
+                        "Try again, or check server logs for details."
+                    ),
                 )
         else:
             with session_scope() as session:
@@ -735,13 +747,30 @@ def claim_and_run_one_nco_job() -> bool:
                 elapsed,
             )
     except Exception as e:
-        logger.exception("NCO match job %s failed", job_id)
+        from app.services.classification.match_errors import (
+            client_match_error_message,
+            log_match_failure,
+        )
+
+        req = claimed.get("request") if isinstance(claimed, dict) else None
+        std_id = None
+        if isinstance(req, dict):
+            std_id = req.get("standard_id")
+        log_match_failure(
+            e,
+            standard_id=std_id,
+            job_id=str(job_id),
+            owner=str(claimed.get("owner") or "") if isinstance(claimed, dict) else None,
+            stage="matching",
+            where="match-nco-job",
+        )
+        safe_error = client_match_error_message(e)
         with session_scope() as session:
             finish_job(
                 session,
                 job_id,
                 status="error",
-                error=str(e).strip() or e.__class__.__name__,
+                error=safe_error,
             )
     finally:
         write_worker_status("idle")

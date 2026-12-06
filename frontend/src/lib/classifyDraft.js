@@ -68,5 +68,13 @@ export function overlayClassifyDraft(serverState, draft, metadataIds) {
     skippedColumns: skippedFromDraft.length
       ? skippedFromDraft
       : (serverState.skippedColumns || []),
+    columnStandardId: {
+      ...(serverState.columnStandardId || {}),
+      ...(draft.columnStandardId || {}),
+    },
+    suggestionSourceStandardId: {
+      ...(serverState.suggestionSourceStandardId || {}),
+      ...(draft.suggestionSourceStandardId || {}),
+    },
   }
 }

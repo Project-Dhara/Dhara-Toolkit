@@ -5,8 +5,10 @@ from app.services.classification.classifications import (
     _classifications_from_table_data,
     _collapse_near_duplicate_dimensions,
     _filter_classification_dict,
+    _filter_columns_to_suggest_chips,
     _looks_like_index_or_toc_table,
     _looks_like_non_classification_column_name,
+    _offers_classify_chip,
 )
 
 
@@ -58,6 +60,10 @@ def test_serial_and_contents_column_names_excluded():
     assert _looks_like_non_classification_column_name("Page No.")
     assert not _looks_like_non_classification_column_name("District")
     assert not _looks_like_non_classification_column_name("Sex")
+    # Values-based keep: description/caption headers are not name-denied.
+    assert not _looks_like_non_classification_column_name("Description")
+    assert not _looks_like_non_classification_column_name("Caption")
+    assert not _looks_like_non_classification_column_name("Industry Description")
 
 
 def test_placeholder_and_numeric_column_names_excluded():
@@ -334,3 +340,63 @@ def test_keeps_many_organisations_and_state_codebook():
     assert "organisation" in keys
     assert "state" in keys
     assert len(dims[[k for k in dims if k.lower() == "organisation"][0]]) == 40
+
+
+def test_suggest_only_chips_drop_sex_and_age_keep_occupation():
+    """Classify API filter: Sex/Age with no matchable probe → no chip; Occupation stays."""
+    sex = {
+        "name": "Sex",
+        "codes": [
+            {"code": "", "value": "Male", "definition": None},
+            {"code": "", "value": "Female", "definition": None},
+        ],
+        "matchable": False,
+        "suggest_candidates": [],
+    }
+    age = {
+        "name": "AGE_(Years)",
+        "codes": [
+            {"code": "", "value": "0-4", "definition": None},
+            {"code": "", "value": "5-9", "definition": None},
+            {"code": "", "value": "10-14", "definition": None},
+        ],
+        "matchable": False,
+        "suggest_candidates": [],
+    }
+    occupation = {
+        "name": "OCCUPATION",
+        "codes": [
+            {"code": "", "value": "CLERICAL WORKERS", "definition": None},
+            {"code": "", "value": "SERVICE WORKERS", "definition": None},
+        ],
+        "matchable": False,
+        "suggest_candidates": [],
+    }
+    matchable_nic = {
+        "name": "Industry",
+        "codes": [
+            {"code": "", "value": "Growing of wheat", "definition": None},
+            {"code": "", "value": "Growing of rice", "definition": None},
+        ],
+        "matchable": True,
+        "suggest_candidates": [{"standard_id": "nic_2008", "name": "NIC 2008"}],
+    }
+    district = {
+        "name": "District",
+        "codes": [
+            {"code": "", "value": "North", "definition": None},
+            {"code": "", "value": "South", "definition": None},
+        ],
+        "matchable": False,
+        "suggest_candidates": [],
+    }
+    assert not _offers_classify_chip(sex)
+    assert not _offers_classify_chip(age)
+    assert _offers_classify_chip(occupation)
+    assert _offers_classify_chip(matchable_nic)
+    assert _offers_classify_chip(district)  # LGD geography header
+    filtered = _filter_columns_to_suggest_chips(
+        [sex, age, occupation, matchable_nic, district]
+    )
+    names = {c["name"] for c in filtered}
+    assert names == {"OCCUPATION", "Industry", "District"}

@@ -187,11 +187,25 @@ def _is_occupation_column(name: str) -> bool:
     return not any(t in _OCCUPATION_ID_TOKENS for t in tokens)
 
 
+def _is_industry_column(name: str) -> bool:
+    raw = str(name or "")
+    if not raw or _is_occupation_column(raw):
+        return False
+    if re.search(r"\bnic\b", raw, re.IGNORECASE):
+        return True
+    if re.search(r"industr", raw, re.IGNORECASE):
+        return True
+    if re.search(r"economic[\s_-]*activ", raw, re.IGNORECASE):
+        return True
+    tokens = [t for t in re.split(r"[^a-z0-9]+", raw.lower()) if t]
+    return any(t in {"industry", "industries", "activity", "activities", "nic"} for t in tokens)
+
+
 def _is_lgd_column(name: str) -> bool:
     raw = str(name or "").strip()
     if not raw:
         return False
-    if _is_occupation_column(raw):
+    if _is_occupation_column(raw) or _is_industry_column(raw):
         return False
     if re.search(r"lgd", raw, re.IGNORECASE):
         return True
@@ -209,10 +223,25 @@ def _is_lgd_column(name: str) -> bool:
     return True
 
 
+def _active_classification_headers() -> tuple[str, str]:
+    """Headers from the selected standard config; NCO literals preserved by config."""
+    try:
+        from app.services.classification.nco_matching import get_active_config
+
+        cfg = get_active_config()
+        return cfg.header_code, cfg.header_definition
+    except Exception:
+        return NCO_CODE_HEADER, NCO_DEF_HEADER
+
+
+def _is_classification_column(name: str) -> bool:
+    return _is_occupation_column(name) or _is_industry_column(name)
+
+
 # Integrated standards: (predicate, code_header, def_header). Order matters —
-# first match wins. Future standards (e.g. NIC) add one entry here.
+# first match wins. Classification headers resolve from the active standard.
 STANDARD_COLUMN_HEADERS: tuple[tuple[Any, str, str], ...] = (
-    (_is_occupation_column, NCO_CODE_HEADER, NCO_DEF_HEADER),
+    (_is_classification_column, NCO_CODE_HEADER, NCO_DEF_HEADER),
     (_is_lgd_column, LGD_CODE_HEADER, LGD_DEF_HEADER),
 )
 
@@ -220,6 +249,8 @@ STANDARD_COLUMN_HEADERS: tuple[tuple[Any, str, str], ...] = (
 def _standard_headers_for(col: str) -> Optional[tuple[str, str]]:
     for predicate, code_hdr, def_hdr in STANDARD_COLUMN_HEADERS:
         if predicate(col):
+            if predicate is _is_classification_column or predicate == _is_classification_column:
+                return _active_classification_headers()
             return code_hdr, def_hdr
     return None
 

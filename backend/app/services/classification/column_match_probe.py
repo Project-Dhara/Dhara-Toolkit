@@ -1,0 +1,632 @@
+"""Values-based Classify match probe: stratified sample + domain + verify-all merge.
+
+Domain embeddings prioritize; keyword/fuzzy verification always runs when
+``DHARA_CLASSIFY_DOMAIN_VERIFY_ALL`` is on (default). Thresholds apply per path
+before whole-path pick. Never mixes path stats. Never flips Settings selection.
+"""
+from __future__ import annotations
+
+import csv
+import hashlib
+import json
+import os
+import threading
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+from app.services.classification import probe_knobs
+from app.services.classification.domain_prototypes import (
+    domain_config_version,
+    domain_stage_fingerprint,
+    score_domains,
+)
+from app.services.classification.residual_profiles import (
+    is_aggregate_label,
+    is_residual_input_label,
+    title_is_residual,
+)
+from app.services.classification.standard_config import (
+    ResidualProfile,
+    StandardHierarchyConfig,
+    all_bundled_configs,
+    get_config,
+)
+
+_DATA_DIR = Path(__file__).resolve().parents[3] / "data"
+_CACHE_DIR = _DATA_DIR / "classify_probe_cache"
+# version → (rows, titles, exact, inverted, row_tokens)
+_TITLE_CACHE: Dict[str, Tuple[str, tuple]] = {}
+_TITLE_LOCK = threading.Lock()
+_RESULT_CACHE: Dict[str, Dict[str, Any]] = {}
+_RESULT_LOCK = threading.Lock()
+
+# Leaf-oriented Suggest: only leaf / target-level codes count as valid hits.
+_PROBE_LEAF_ONLY = True
+
+
+@dataclass
+class PathStats:
+    hits: int = 0
+    attempted: int = 0
+    hit_rate: float = 0.0
+    path: str = ""  # "domain" | "verify"
+
+    def refresh_rate(self) -> None:
+        self.hit_rate = (self.hits / self.attempted) if self.attempted else 0.0
+
+
+@dataclass
+class StandardProbeResult:
+    standard_id: str
+    display_name: str
+    hits: int
+    attempted: int
+    hit_rate: float
+    qualifies: bool
+    path: str
+    domain_path: Optional[PathStats] = None
+    verify_path: Optional[PathStats] = None
+
+
+def stratified_sample(values: Sequence[str], sample_size: Optional[int] = None) -> List[str]:
+    """Normalize → drop empties → dedupe → stable sort → evenly spaced sample."""
+    size = sample_size if sample_size is not None else probe_knobs.probe_sample_size()
+    seen = set()
+    uniq: List[str] = []
+    for raw in values or []:
+        s = str(raw or "").strip()
+        if not s:
+            continue
+        key = s.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        uniq.append(s)
+    uniq.sort(key=lambda x: x.lower())
+    n = len(uniq)
+    if n <= size:
+        return list(uniq)
+    # Evenly spaced indices across sorted list (not first N lex values).
+    if size == 1:
+        return [uniq[n // 2]]
+    out = []
+    for i in range(size):
+        idx = int(round(i * (n - 1) / (size - 1)))
+        out.append(uniq[idx])
+    # Dedupe while preserving order (rounding can collide on tiny n/size gaps).
+    seen_idx = set()
+    final = []
+    for v in out:
+        k = v.lower()
+        if k in seen_idx:
+            continue
+        seen_idx.add(k)
+        final.append(v)
+    return final
+
+
+def sample_content_hash(sample: Sequence[str]) -> str:
+    payload = "\n".join(s.lower() for s in sample)
+    return hashlib.sha1(payload.encode("utf-8")).hexdigest()
+
+
+def path_qualifies(stats: Optional[PathStats], min_hits: int, min_rate: float) -> bool:
+    if stats is None or stats.attempted <= 0:
+        return False
+    stats.refresh_rate()
+    return stats.hits >= min_hits and stats.hit_rate >= min_rate
+
+
+def merge_standard_paths(
+    standard_id: str,
+    display_name: str,
+    domain_path: Optional[PathStats],
+    verify_path: Optional[PathStats],
+    min_hits: Optional[int] = None,
+    min_rate: Optional[float] = None,
+) -> StandardProbeResult:
+    """Threshold each path independently; keep if either qualifies; both → whole-path pick."""
+    hc = min_hits if min_hits is not None else probe_knobs.probe_min_hit_count()
+    hr = min_rate if min_rate is not None else probe_knobs.probe_min_hit_rate()
+    d_ok = path_qualifies(domain_path, hc, hr)
+    v_ok = path_qualifies(verify_path, hc, hr)
+
+    chosen: Optional[PathStats] = None
+    if d_ok and v_ok:
+        assert domain_path is not None and verify_path is not None
+        domain_path.refresh_rate()
+        verify_path.refresh_rate()
+        # Whole-path by higher hit_rate then hits — never mix maxes across paths.
+        if (domain_path.hit_rate, domain_path.hits) >= (verify_path.hit_rate, verify_path.hits):
+            chosen = domain_path
+        else:
+            chosen = verify_path
+    elif d_ok:
+        chosen = domain_path
+    elif v_ok:
+        chosen = verify_path
+
+    if chosen is None:
+        # Prefer verify stats for display when neither qualifies.
+        fallback = verify_path or domain_path or PathStats(path="none")
+        fallback.refresh_rate()
+        return StandardProbeResult(
+            standard_id=standard_id,
+            display_name=display_name,
+            hits=fallback.hits,
+            attempted=fallback.attempted,
+            hit_rate=fallback.hit_rate,
+            qualifies=False,
+            path=fallback.path or "none",
+            domain_path=domain_path,
+            verify_path=verify_path,
+        )
+
+    chosen.refresh_rate()
+    return StandardProbeResult(
+        standard_id=standard_id,
+        display_name=display_name,
+        hits=chosen.hits,
+        attempted=chosen.attempted,
+        hit_rate=chosen.hit_rate,
+        qualifies=True,
+        path=chosen.path,
+        domain_path=domain_path,
+        verify_path=verify_path,
+    )
+
+
+def _fuzzy(a: str, b: str) -> float:
+    if not a or not b:
+        return 0.0
+    if a == b:
+        return 1.0
+    try:
+        from rapidfuzz import fuzz
+        return float(fuzz.WRatio(a, b)) / 100.0
+    except Exception:
+        from difflib import SequenceMatcher
+        seq = SequenceMatcher(None, a, b).ratio()
+        sa = " ".join(sorted(a.split()))
+        sb = " ".join(sorted(b.split()))
+        return max(seq, SequenceMatcher(None, sa, sb).ratio())
+
+
+def _norm_title(text: str) -> str:
+    return " ".join(str(text or "").lower().split())
+
+
+def _concordance_path(config: StandardHierarchyConfig) -> Optional[Path]:
+    name = config.concordance_filename
+    if not name:
+        return None
+    path = _DATA_DIR / name
+    return path if path.is_file() else None
+
+
+def _content_hash_for_config(config: StandardHierarchyConfig) -> str:
+    path = _concordance_path(config)
+    if not path:
+        return f"{config.id}:missing"
+    st = path.stat()
+    raw = f"{config.id}|{path.name}|{st.st_size}|{int(st.st_mtime)}"
+    return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16]
+
+
+_LEAF_CODE_COLUMNS = (
+    "NCO_2015_Code",
+    "NIC_2008_Code",
+    "NIC_2025_Code",
+    "Code",
+)
+_LEAF_TITLE_COLUMNS = (
+    "Occupation_Title",
+    "Industry_Title",
+    "Title",
+)
+# Prefer standard-specific leaf code column when present.
+_CODE_COL_BY_STANDARD = {
+    "nco_2015": "NCO_2015_Code",
+    "nic_2008": "NIC_2008_Code",
+    "nic_2025": "NIC_2025_Code",
+}
+
+
+def _empty_index() -> tuple:
+    return ([], [], {}, {}, [])
+
+
+def _cached_leaf_index(config: StandardHierarchyConfig) -> tuple:
+    """Return (rows, titles, exact, inverted, row_tokens) for a bundled standard."""
+    path = _concordance_path(config)
+    if not path:
+        return _empty_index()
+    version = _content_hash_for_config(config)
+    with _TITLE_LOCK:
+        cached = _TITLE_CACHE.get(config.id)
+        if cached and cached[0] == version:
+            return cached[1]
+
+    rows: List[Tuple[str, str]] = []
+    with path.open("r", encoding="utf-8-sig", newline="") as fh:
+        reader = csv.DictReader(fh)
+        fields = {(f or "").strip() for f in (reader.fieldnames or [])}
+        preferred = _CODE_COL_BY_STANDARD.get(config.id)
+        code_header = preferred if preferred in fields else next(
+            (c for c in _LEAF_CODE_COLUMNS if c in fields), None
+        )
+        title_header = next((c for c in _LEAF_TITLE_COLUMNS if c in fields), None)
+        if not code_header or not title_header:
+            packed = _empty_index()
+            with _TITLE_LOCK:
+                _TITLE_CACHE[config.id] = (version, packed)
+            return packed
+        for rec in reader:
+            code = str(rec.get(code_header) or "").strip()
+            title = str(rec.get(title_header) or "").strip()
+            if not code or not title:
+                continue
+            if not config.validate_code(config.leaf_level, code):
+                fmt = config.format_for(config.leaf_level)
+                if fmt is None or not fmt.matches(code):
+                    continue
+            rows.append((code, title))
+
+    titles, exact, inverted, row_tokens = _build_title_index(rows)
+    packed = (rows, titles, exact, inverted, row_tokens)
+    with _TITLE_LOCK:
+        _TITLE_CACHE[config.id] = (version, packed)
+    return packed
+
+
+def _load_leaf_rows(config: StandardHierarchyConfig) -> List[Tuple[str, str]]:
+    """Load (code, title) leaf rows from bundled concordance — isolated, no Settings flip."""
+    return list(_cached_leaf_index(config)[0])
+
+
+def _residual_profile(config: StandardHierarchyConfig) -> ResidualProfile:
+    from app.services.classification.residual_profiles import get_residual_profile
+    return get_residual_profile(config)
+
+
+def _is_valid_hit(
+    label: str,
+    code: str,
+    title: str,
+    config: StandardHierarchyConfig,
+) -> bool:
+    """Valid hit: present leaf-format code; not residual / aggregate / status fallback."""
+    profile = _residual_profile(config)
+    if is_aggregate_label(label, profile):
+        return False
+    if is_residual_input_label(label, profile) and profile.not_classifiable_on_residual_input:
+        return False
+    if title_is_residual(title, profile):
+        return False
+    if _PROBE_LEAF_ONLY:
+        if not config.validate_code(config.leaf_level, code):
+            fmt = config.format_for(config.leaf_level)
+            if fmt is None or not fmt.matches(code):
+                return False
+    return True
+
+
+def _token_set(text: str) -> set[str]:
+    return {t for t in str(text or "").lower().split() if t}
+
+
+def _build_title_index(
+    rows: Sequence[Tuple[str, str]],
+) -> Tuple[List[str], Dict[str, int], Dict[str, List[int]], List[set]]:
+    """Normalized titles, exact map, token→row inverted index, per-row tokens."""
+    titles: List[str] = []
+    exact: Dict[str, int] = {}
+    inverted: Dict[str, List[int]] = {}
+    row_tokens: List[set] = []
+    for i, (_, title) in enumerate(rows):
+        tnorm = _norm_title(title)
+        titles.append(tnorm)
+        toks = _token_set(tnorm)
+        row_tokens.append(toks)
+        if tnorm and tnorm not in exact:
+            exact[tnorm] = i
+        for tok in toks:
+            inverted.setdefault(tok, []).append(i)
+    return titles, exact, inverted, row_tokens
+
+
+def _candidate_indices(
+    norm: str,
+    inverted: Dict[str, List[int]],
+    row_count: int,
+    limit: int = 80,
+) -> List[int]:
+    toks = _token_set(norm)
+    if not toks:
+        return []
+    scores: Dict[int, int] = {}
+    # Prefer rarer tokens first.
+    ordered = sorted(toks, key=lambda t: len(inverted.get(t) or []), reverse=False)
+    for tok in ordered[:8]:
+        for idx in inverted.get(tok) or []:
+            scores[idx] = scores.get(idx, 0) + 1
+    if not scores:
+        return []
+    ranked = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))
+    return [i for i, _ in ranked[:limit]]
+
+
+def _best_keyword_match(
+    label: str,
+    rows: Sequence[Tuple[str, str]],
+    titles: Sequence[str],
+    exact: Dict[str, int],
+    inverted: Dict[str, List[int]],
+    row_tokens: Sequence[set],
+    config: StandardHierarchyConfig,
+    threshold: float,
+) -> Optional[Tuple[str, str, float]]:
+    """Keyword / fuzzy only — does not load embedding indexes."""
+    norm = _norm_title(label)
+    if not norm or not rows:
+        return None
+    # Exact title hit.
+    idx = exact.get(norm)
+    if idx is not None:
+        code, title = rows[idx]
+        if _is_valid_hit(label, code, title, config):
+            return code, title, 1.0
+
+    q_toks = _token_set(norm)
+    candidates = _candidate_indices(norm, inverted, len(rows))
+    if not candidates:
+        return None
+
+    # Prefer rapidfuzz over candidate subset when available.
+    try:
+        from rapidfuzz import fuzz, process
+        subset = [titles[i] for i in candidates]
+        found = process.extractOne(
+            norm,
+            subset,
+            scorer=fuzz.WRatio,
+            score_cutoff=int(threshold * 100),
+        )
+        if found:
+            _tnorm, score, local_idx = found[0], float(found[1]) / 100.0, int(found[2])
+            hit_idx = candidates[local_idx]
+            code, title = rows[hit_idx]
+            if _is_valid_hit(label, code, title, config):
+                return code, title, score
+        return None
+    except Exception:
+        pass
+
+    best: Optional[Tuple[str, str, float]] = None
+    for hit_idx in candidates:
+        tnorm = titles[hit_idx]
+        d_toks = row_tokens[hit_idx]
+        if not d_toks:
+            continue
+        inter = len(q_toks & d_toks)
+        if not inter:
+            continue
+        # Token F1 as primary signal; light SequenceMatcher only on short strings.
+        precision = inter / max(len(d_toks), 1)
+        recall = inter / max(len(q_toks), 1)
+        f1 = 2 * precision * recall / max(precision + recall, 1e-9)
+        score = f1
+        if f1 >= 0.55 and len(norm) <= 64 and len(tnorm) <= 96:
+            score = max(score, _fuzzy(norm, tnorm))
+        if score < threshold:
+            continue
+        code, title = rows[hit_idx]
+        if not _is_valid_hit(label, code, title, config):
+            continue
+        if best is None or score > best[2]:
+            best = (code, title, score)
+    return best
+
+
+def probe_standard_keyword(
+    sample: Sequence[str],
+    config: StandardHierarchyConfig,
+    path_name: str = "verify",
+) -> PathStats:
+    rows, titles, exact, inverted, row_tokens = _cached_leaf_index(config)
+    threshold = probe_knobs.probe_fuzzy_threshold()
+    stats = PathStats(path=path_name)
+    profile = _residual_profile(config)
+    for label in sample:
+        if is_aggregate_label(label, profile):
+            continue
+        if is_residual_input_label(label, profile) and profile.not_classifiable_on_residual_input:
+            continue
+        stats.attempted += 1
+        hit = _best_keyword_match(
+            label, rows, titles, exact, inverted, row_tokens, config, threshold,
+        )
+        if hit is not None:
+            stats.hits += 1
+    stats.refresh_rate()
+    return stats
+
+
+def _configured_standards() -> List[StandardHierarchyConfig]:
+    """Bundled standards with concordance on disk (isolated; Settings is_selected unused)."""
+    out = []
+    for cfg in all_bundled_configs():
+        if _concordance_path(cfg):
+            out.append(cfg)
+    return out
+
+
+def _cache_key(sample: Sequence[str], standard_ids: Sequence[str]) -> str:
+    parts = [
+        sample_content_hash(sample),
+        probe_knobs.knobs_fingerprint(),
+        domain_stage_fingerprint(),
+        domain_config_version(),
+        ",".join(sorted(standard_ids)),
+    ]
+    for sid in sorted(standard_ids):
+        cfg = get_config(sid)
+        if cfg:
+            parts.append(_content_hash_for_config(cfg))
+    return hashlib.sha1("|".join(parts).encode("utf-8")).hexdigest()
+
+
+def _read_disk_cache(key: str) -> Optional[Dict[str, Any]]:
+    if not probe_knobs.probe_cache_enabled():
+        return None
+    path = _CACHE_DIR / f"{key}.json"
+    if not path.is_file():
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+
+
+def _write_disk_cache(key: str, payload: Dict[str, Any]) -> None:
+    if not probe_knobs.probe_cache_enabled():
+        return
+    try:
+        _CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        path = _CACHE_DIR / f"{key}.json"
+        path.write_text(json.dumps(payload), encoding="utf-8")
+    except Exception:
+        pass
+
+
+def probe_column_values(values: Sequence[str]) -> Dict[str, Any]:
+    """Run domain (optional) + verify-all keyword merge for a column's values.
+
+    Returns dict with suggest_candidates, matchable, domain_key, domain_confidence,
+    selected_standard_id (auto when exactly one qualifier), sample_hash.
+    """
+    sample = stratified_sample(values)
+    configs = _configured_standards()
+    if not sample or not configs:
+        return {
+            "matchable": False,
+            "suggest_candidates": [],
+            "domain_key": None,
+            "domain_confidence": "inconclusive",
+            "selected_standard_id": None,
+            "sample_hash": sample_content_hash(sample) if sample else "",
+            "auto_selected": False,
+        }
+
+    std_ids = [c.id for c in configs]
+    key = _cache_key(sample, std_ids)
+    with _RESULT_LOCK:
+        mem = _RESULT_CACHE.get(key)
+    if mem:
+        return mem
+    disk = _read_disk_cache(key)
+    if disk:
+        with _RESULT_LOCK:
+            _RESULT_CACHE[key] = disk
+        return disk
+
+    domain = score_domains(sample)
+    domain_stats: Dict[str, PathStats] = {}
+    verify_stats: Dict[str, PathStats] = {}
+
+    # 1) Optional strong-domain catalogue probe (keyword/fuzzy; no embed index rebuild).
+    if domain.confidence == "strong" and domain.candidate_standard_ids:
+        for sid in domain.candidate_standard_ids:
+            cfg = get_config(sid)
+            if cfg is None or cfg.id not in {c.id for c in configs}:
+                continue
+            domain_stats[cfg.id] = probe_standard_keyword(sample, cfg, path_name="domain")
+
+    # 2) Mandatory lightweight verification of all standards (default on),
+    #    or weak/inconclusive → verify-all via domain fallback.
+    run_verify = (
+        probe_knobs.domain_verify_all_enabled()
+        or domain.confidence != "strong"
+        or probe_knobs.domain_fallback_enabled()
+    )
+    if domain.confidence != "strong":
+        run_verify = True  # weak / inconclusive: verify-all only path
+    if run_verify:
+        for cfg in configs:
+            verify_stats[cfg.id] = probe_standard_keyword(sample, cfg, path_name="verify")
+
+    merged: List[StandardProbeResult] = []
+    for cfg in configs:
+        result = merge_standard_paths(
+            standard_id=cfg.id,
+            display_name=cfg.display_name,
+            domain_path=domain_stats.get(cfg.id),
+            verify_path=verify_stats.get(cfg.id),
+        )
+        merged.append(result)
+
+    qualifiers = [r for r in merged if r.qualifies]
+    qualifiers.sort(key=lambda r: (-r.hit_rate, -r.hits, r.display_name))
+
+    candidates = [
+        {
+            "standard_id": r.standard_id,
+            "name": r.display_name,
+            "hits": r.hits,
+            "attempted": r.attempted,
+            "hit_rate": round(r.hit_rate, 4),
+            "path": r.path,
+        }
+        for r in qualifiers
+    ]
+
+    auto_id = candidates[0]["standard_id"] if len(candidates) == 1 else None
+    payload = {
+        "matchable": bool(candidates),
+        "suggest_candidates": candidates,
+        "domain_key": domain.domain_key,
+        "domain_confidence": domain.confidence,
+        "domain_scores": domain.scores,
+        "selected_standard_id": auto_id,
+        "auto_selected": auto_id is not None,
+        "sample_hash": sample_content_hash(sample),
+        "probed_at": time.time(),
+        "all_results": [
+            {
+                "standard_id": r.standard_id,
+                "name": r.display_name,
+                "qualifies": r.qualifies,
+                "hits": r.hits,
+                "attempted": r.attempted,
+                "hit_rate": round(r.hit_rate, 4),
+                "path": r.path,
+            }
+            for r in merged
+        ],
+    }
+    with _RESULT_LOCK:
+        _RESULT_CACHE[key] = payload
+    _write_disk_cache(key, payload)
+    return payload
+
+
+def clear_probe_caches() -> None:
+    with _RESULT_LOCK:
+        _RESULT_CACHE.clear()
+    with _TITLE_LOCK:
+        _TITLE_CACHE.clear()
+
+
+def probe_result_to_suggest_meta(probe: Dict[str, Any]) -> Dict[str, Any]:
+    """Slim fields attached to Classify column payloads."""
+    return {
+        "matchable": bool(probe.get("matchable")),
+        "suggest_candidates": list(probe.get("suggest_candidates") or []),
+        "domain_key": probe.get("domain_key"),
+        "domain_confidence": probe.get("domain_confidence"),
+        "selected_standard_id": probe.get("selected_standard_id"),
+        "auto_selected": bool(probe.get("auto_selected")),
+        "sample_hash": probe.get("sample_hash") or "",
+    }

@@ -15,16 +15,98 @@ from typing import Optional
 _CODES_CACHE = None
 _NODES_CACHE = None
 _EMBED_CACHE = None  # list of vectors aligned with _NODES_CACHE
+_HIERARCHY_REGISTRY = None
+_ACTIVE_CONFIG_KEY = "nco_2015"
 
 
 def clear_codes_cache():
     """Drop in-memory indexes after Settings reloads nco_2015_codes."""
-    global _CODES_CACHE, _NODES_CACHE, _EMBED_CACHE
+    global _CODES_CACHE, _NODES_CACHE, _EMBED_CACHE, _HIERARCHY_REGISTRY
     _CODES_CACHE = None
     _NODES_CACHE = None
     _EMBED_CACHE = None
+    _HIERARCHY_REGISTRY = None
     from app.services.classification.nco_pipeline import clear_index_cache
     clear_index_cache()
+
+
+def set_active_config_key(config_key: str | None) -> None:
+    """Pin which StandardHierarchyConfig the active working set uses."""
+    global _ACTIVE_CONFIG_KEY, _HIERARCHY_REGISTRY
+    from app.services.classification.standard_config import NCO_2015, get_config
+
+    cfg = get_config(config_key) or NCO_2015
+    _ACTIVE_CONFIG_KEY = cfg.id
+    _HIERARCHY_REGISTRY = None
+
+
+def get_active_config():
+    from app.services.classification.standard_config import NCO_2015, get_config
+
+    return get_config(_ACTIVE_CONFIG_KEY) or NCO_2015
+
+
+def get_hierarchy_registry(conn=None):
+    """Lazy-build parent-linked registry for the active standard from leaf rows."""
+    global _HIERARCHY_REGISTRY
+    if _HIERARCHY_REGISTRY is not None:
+        return _HIERARCHY_REGISTRY
+    from app.services.classification.hierarchy_engine import (
+        build_registry,
+        derive_nco_nodes_from_leaves,
+    )
+    from app.services.classification.standard_config import NIC_2008, NIC_2025
+
+    config = get_active_config()
+    rows = _load_all_codes(conn) or []
+    if config.id in (NIC_2008.id, NIC_2025.id):
+        nodes = _derive_nic_nodes_from_storage_rows(rows, config.id)
+    else:
+        nodes = derive_nco_nodes_from_leaves(rows, standard_id=config.id)
+    _HIERARCHY_REGISTRY = build_registry(nodes, config, standard_id=config.id)
+    return _HIERARCHY_REGISTRY
+
+
+def _derive_nic_nodes_from_storage_rows(rows, standard_id: str):
+    """Rebuild NIC semantic nodes from NCO-slot storage columns."""
+    from app.services.classification.hierarchy_engine import HierarchyNode
+
+    nodes = {}
+
+    def put(level, code, title, parent_level=None, parent_code=None):
+        code = str(code or "").strip()
+        title = str(title or "").strip()
+        if not code or not title:
+            return
+        key = (level, code)
+        if key not in nodes:
+            nodes[key] = HierarchyNode(
+                standard_id=standard_id,
+                code=code,
+                level=level,
+                title=title,
+                parent_code=str(parent_code).strip() if parent_code else None,
+                parent_level=parent_level,
+            )
+
+    for row in rows:
+        # Storage slots: division=section, subdivision=division, family=class, nco_code=subclass
+        sec_c = str(row.get("division_code") or "").strip()
+        sec_t = str(row.get("division_title") or "").strip()
+        div_c = str(row.get("subdivision_code") or "").strip()
+        div_t = str(row.get("subdivision_title") or "").strip()
+        grp_c = str(row.get("group_code") or "").strip()
+        grp_t = str(row.get("group_title") or "").strip()
+        cls_c = str(row.get("family_code") or "").strip()
+        cls_t = str(row.get("family_title") or "").strip()
+        leaf_c = str(row.get("nco_code") or "").strip()
+        leaf_t = str(row.get("occupation_title") or "").strip()
+        put("section", sec_c, sec_t)
+        put("division", div_c, div_t, "section", sec_c)
+        put("group", grp_c, grp_t, "division", div_c)
+        put("class", cls_c, cls_t, "group", grp_c)
+        put("subclass", leaf_c, leaf_t, "class", cls_c)
+    return list(nodes.values())
 
 _STOP = frozenset({
     "a", "an", "and", "the", "of", "or", "etc", "other", "not", "elsewhere",
@@ -257,9 +339,21 @@ def is_non_occupation_aggregate(text) -> bool:
 
 
 def looks_like_nco_code(code) -> bool:
-    """True for real NCO codes (``2``, ``24``, ``2411``, ``2.1.0100``), not labels."""
+    """True for real classification codes under the active standard config.
+
+    Defaults to NCO digit/dot rules when the active config is NCO 2015.
+    """
     s = str(code or "").strip()
-    return bool(s and _NCO_CODE_RE.match(s))
+    if not s:
+        return False
+    try:
+        config = get_active_config()
+        if config.looks_like_code(s):
+            return True
+    except Exception:
+        pass
+    # Fallback preserves historical NCO digit/dot recognition for aliases/tests.
+    return bool(_NCO_CODE_RE.match(s))
 
 
 def is_usable_nco_alias(alias_row, occupation_text=None) -> bool:
@@ -277,7 +371,7 @@ def is_usable_nco_alias(alias_row, occupation_text=None) -> bool:
 
 def _load_all_codes(conn):
     """Load active classification rows from Postgres (bundled NCO or Settings upload)."""
-    global _CODES_CACHE, _NODES_CACHE, _EMBED_CACHE
+    global _CODES_CACHE, _NODES_CACHE, _EMBED_CACHE, _HIERARCHY_REGISTRY
     if _CODES_CACHE is not None:
         return _CODES_CACHE
     try:
@@ -296,6 +390,8 @@ def _load_all_codes(conn):
         _CODES_CACHE = []
     _NODES_CACHE = None
     _EMBED_CACHE = None
+    # Leaf reload invalidates derived parent-linked registry.
+    _HIERARCHY_REGISTRY = None
     return _CODES_CACHE
 
 
@@ -462,10 +558,12 @@ def _registry_row_for(conn, level, code):
 
 
 def validate_and_rebuild_hierarchy(result, conn=None):
-    """Validate coded results against the registry and rebuild parent fields.
+    """Validate coded results via parent-linked hierarchy registry.
 
-    Prefix checks are diagnostics only. Authoritative parent links come from
-    ``nco_2015_codes``. On failure: demote to needs_review, clear auto_fill.
+    Authoritative parents come from explicit parent_code walks. Optional prefix
+    checks run only on the active standard's configured numeric nest edges.
+    Returns a legacy NCO-shaped shim at the boundary so existing callers/tests
+    keep working; engine-internal payload is standard-neutral.
     """
     if not result or not isinstance(result, dict):
         return result
@@ -474,74 +572,96 @@ def validate_and_rebuild_hierarchy(result, conn=None):
     code = str(result.get("code") or result.get("nco_code") or "").strip()
     if not code:
         return result
-    level = (result.get("level") or "occupation").lower()
-    if level == "group":
+    config = get_active_config()
+    level = (result.get("level") or config.leaf_level).lower()
+    # Legacy NCO: UI sometimes sent level=group meaning subdivision.
+    if config.id == "nco_2015" and level == "group":
         level = "subdivision"
         result = dict(result)
         result["level"] = level
+    # Map storage/leaf aliases for NIC when callers still say occupation.
+    if config.id.startswith("nic_") and level in ("occupation", "family"):
+        level = {
+            "occupation": "subclass",
+            "family": "class",
+        }.get(level, level)
+        result = dict(result)
+        result["level"] = level
 
-    row = _registry_row_for(conn, level, code) if conn is not None else None
-    if row is None and conn is not None:
-        out = dict(result)
-        out["status"] = "needs_review"
-        out["auto_fill"] = False
-        out["needs_manual_review"] = True
-        out["confidence"] = "low"
-        out["reason"] = (
-            (out.get("reason") or "")
-            + " Hierarchy validation failed: code not found in the active NCO registry."
-        ).strip()
-        return out
+    from app.services.classification.hierarchy_engine import (
+        nco_shim_from_payload,
+        validate_and_rebuild,
+    )
 
-    if row is not None:
-        out = dict(result)
-        out["division_code"] = row.get("division_code")
-        out["division_title"] = row.get("division_title")
-        if level in ("subdivision", "family", "occupation"):
-            out["subdivision_code"] = row.get("subdivision_code")
-            out["subdivision_title"] = row.get("subdivision_title")
-            out["group_code"] = row.get("group_code")
-            out["group_title"] = row.get("group_title")
-        if level in ("family", "occupation"):
-            out["family_code"] = row.get("family_code")
-            out["family_title"] = row.get("family_title")
-        if level == "occupation":
-            out["nco_code"] = row.get("nco_code")
-            out["occupation_code"] = row.get("nco_code")
-            out["occupation_title"] = row.get("occupation_title")
-            out["title"] = row.get("occupation_title") or out.get("title")
-        elif level == "family":
-            out["title"] = row.get("family_title") or out.get("title")
-        elif level == "subdivision":
-            out["title"] = row.get("subdivision_title") or out.get("title")
-        elif level == "division":
-            out["title"] = row.get("division_title") or out.get("title")
+    try:
+        registry = get_hierarchy_registry(conn)
+    except Exception:
+        registry = None
 
-        # Cheap prefix diagnostics after registry rebuild.
-        div = str(out.get("division_code") or "")
-        sub = str(out.get("subdivision_code") or "")
-        fam = str(out.get("family_code") or "")
-        grp = str(out.get("group_code") or "")
-        ok = True
-        if sub and div and not sub.startswith(div):
-            ok = False
-        if grp and sub and not grp.startswith(sub):
-            ok = False
-        if fam and grp and not fam.startswith(grp):
-            ok = False
-        if fam and sub and not fam.startswith(sub):
-            ok = False
-        if not ok:
+    if registry is None or not registry.nodes:
+        # Fall back to denormalized row fill (pre-registry / empty DB).
+        row = _registry_row_for(conn, level if level != "subclass" else "occupation", code) if conn is not None else None
+        if row is None and conn is not None:
+            out = dict(result)
             out["status"] = "needs_review"
             out["auto_fill"] = False
             out["needs_manual_review"] = True
-            out["confidence"] = "medium"
+            out["confidence"] = "low"
             out["reason"] = (
                 (out.get("reason") or "")
-                + " Hierarchy validation failed: parent codes are inconsistent."
+                + " Hierarchy validation failed: code not found in the active NCO registry."
             ).strip()
-        return out
-    return result
+            return out
+        if row is not None:
+            out = dict(result)
+            out["division_code"] = row.get("division_code")
+            out["division_title"] = row.get("division_title")
+            if level in ("subdivision", "family", "occupation", "division", "group", "class", "subclass", "section"):
+                out["subdivision_code"] = row.get("subdivision_code")
+                out["subdivision_title"] = row.get("subdivision_title")
+                out["group_code"] = row.get("group_code")
+                out["group_title"] = row.get("group_title")
+            if level in ("family", "occupation", "class", "subclass"):
+                out["family_code"] = row.get("family_code")
+                out["family_title"] = row.get("family_title")
+            if level in ("occupation", "subclass"):
+                out["nco_code"] = row.get("nco_code")
+                out["occupation_code"] = row.get("nco_code")
+                out["occupation_title"] = row.get("occupation_title")
+                out["title"] = row.get("occupation_title") or out.get("title")
+                out["code"] = row.get("nco_code") or code
+            return out
+        return result
+
+    # Ensure code/level on result for the engine.
+    engine_in = dict(result)
+    engine_in["code"] = code
+    engine_in["level"] = level
+    rebuilt = validate_and_rebuild(engine_in, registry)
+    if rebuilt is None:
+        return result
+    # Boundary shim for NCO-compatible consumers (tests, legacy UI fields).
+    if config.id == "nco_2015":
+        return nco_shim_from_payload(rebuilt)
+    # NIC: also provide storage-slot aliases for confirm UI that still reads nco_code.
+    out = dict(rebuilt)
+    out["nco_code"] = out.get("code")
+    out["occupation_code"] = out.get("code")
+    out["occupation_title"] = out.get("title")
+    by_level = {a["level"]: a for a in (out.get("ancestors") or [])}
+    if "section" in by_level:
+        out["division_code"] = by_level["section"]["code"]
+        out["division_title"] = by_level["section"]["title"]
+    if "division" in by_level:
+        out["subdivision_code"] = by_level["division"]["code"]
+        out["subdivision_title"] = by_level["division"]["title"]
+    if "group" in by_level:
+        out["group_code"] = by_level["group"]["code"]
+        out["group_title"] = by_level["group"]["title"]
+    if "class" in by_level:
+        out["family_code"] = by_level["class"]["code"]
+        out["family_title"] = by_level["class"]["title"]
+    return out
 
 
 def _llm_confirm(extractor, occupation_text, result, conn=None):

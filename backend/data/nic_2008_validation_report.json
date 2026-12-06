@@ -1,0 +1,35 @@
+{
+  "source_leaf_count": 1295,
+  "unique_leaf_codes": 1295,
+  "duplicate_leaf_codes": [],
+  "missing_parent_nodes": [],
+  "missing_titles": [],
+  "invalid_code_formats": [],
+  "unreachable_nodes": [],
+  "duplicate_nodes": [],
+  "leaf_node_mismatches": [],
+  "source_count_discrepancy": {
+    "expected": 1304,
+    "extracted": 1295,
+    "delta": -9
+  },
+  "structural_errors": [],
+  "warnings": [
+    "Prefix mismatch class:2030 → subclass:20203 (parent_code still authoritative)",
+    "Prefix mismatch class:6201 → subclass:62020 (parent_code still authoritative)",
+    "Prefix mismatch class:6311 → subclass:63121 (parent_code still authoritative)",
+    "Prefix mismatch class:6311 → subclass:63122 (parent_code still authoritative)",
+    "Prefix mismatch class:6520 → subclass:65020 (parent_code still authoritative)",
+    "Prefix mismatch class:8423 → subclass:88230 (parent_code still authoritative)",
+    "Prefix mismatch class:8549 → subclass:95494 (parent_code still authoritative)",
+    "Prefix mismatch class:9609 → subclass:96903 (parent_code still authoritative)",
+    "Prefix mismatch class:9609 → subclass:96904 (parent_code still authoritative)",
+    "Prefix mismatch class:9609 → subclass:96905 (parent_code still authoritative)",
+    "Prefix mismatch class:9609 → subclass:96906 (parent_code still authoritative)",
+    "Prefix mismatch class:9609 → subclass:96907 (parent_code still authoritative)",
+    "Prefix mismatch class:9609 → subclass:96908 (parent_code still authoritative)",
+    "Source leaf count 1295 differs from published/expected 1304; not fabricating codes to reconcile."
+  ],
+  "structural_ok": true,
+  "activation_blocked": false
+}

@@ -1112,8 +1112,9 @@ export default function Settings({
         {activeTab === 'classification' && (
           <>
             <div className="-mt-2.5 text-sm text-ink-soft">
-              NCO 2015 and LGD codes are pre-configured from the backend. You can upload more
-              CSVs and select which standard Classify should use for suggestions.
+              NCO 2015, NIC 2008, NIC 2025, and LGD codes are all pre-configured from the backend.
+              In Classify, pick which standard to use per column when suggesting codes. You can
+              still upload more CSVs below.
             </div>
 
             <div className="flex flex-col overflow-hidden rounded-lg border border-line bg-white">
@@ -1126,46 +1127,78 @@ export default function Settings({
                 </div>
               )}
               {standards.map((s) => {
-                const selected = Boolean(s.is_selected)
+                const blocked = Boolean(s.activation_blocked)
+                const bundled = String(s.uploaded_by || '') === 'system'
+                const report = s.validation_report || null
+                const discrepancy = report?.source_count_discrepancy
+                // Bundled NCO/NIC are all configured and available; Classify picks per column.
+                const configured = bundled || Boolean(s.is_selected)
                 return (
                   <div
                     key={s.id}
                     className={`flex items-start gap-3 border-b border-line px-4 py-3.5 last:border-b-0 ${
-                      selected ? 'bg-sage/40' : 'bg-white'
+                      configured && !blocked ? 'bg-sage/40' : 'bg-white'
                     }`}
                   >
-                    <button
-                      type="button"
-                      className={`mt-0.5 flex h-5 w-5 flex-none items-center justify-center rounded-full border transition-colors disabled:cursor-default ${
-                        selected
-                          ? 'border-transparent bg-green text-white'
-                          : 'border-line bg-white text-transparent hover:border-teal'
-                      }`}
-                      aria-pressed={selected}
-                      aria-label={selected ? `${s.name} selected` : `Use ${s.name} for classification`}
-                      disabled={standardsBusy || selected}
-                      onClick={() => selectStandard(s.id)}
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2.25} />
-                    </button>
+                    {bundled || blocked ? (
+                      <span
+                        className={`mt-0.5 flex h-5 w-5 flex-none items-center justify-center rounded-full border border-transparent ${
+                          blocked ? 'bg-[#ece4d6] text-[#a49c8e]' : 'bg-green text-white'
+                        }`}
+                        aria-hidden
+                        title={blocked ? 'Blocked: structural validation failed' : 'Pre-configured'}
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2.25} />
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        className={`mt-0.5 flex h-5 w-5 flex-none items-center justify-center rounded-full border transition-colors disabled:cursor-default ${
+                          configured
+                            ? 'border-transparent bg-green text-white'
+                            : 'border-line bg-white text-transparent hover:border-teal'
+                        }`}
+                        aria-pressed={configured}
+                        aria-label={configured ? `${s.name} available` : `Enable ${s.name}`}
+                        disabled={standardsBusy || configured}
+                        onClick={() => selectStandard(s.id)}
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2.25} />
+                      </button>
+                    )}
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <div className="text-[15px] font-semibold text-ink">{s.name}</div>
                       <div className="text-[13px] text-ink-soft">
-                        {selected ? 'Selected for classification. ' : 'Click the check to use this for classification. '}
+                        {blocked
+                          ? 'Activation blocked — review validation report. '
+                          : bundled
+                            ? 'Pre-configured — available in Classify. '
+                            : configured
+                              ? 'Available for Classify. '
+                              : 'Click the check to enable for Classify. '}
                         {(s.row_count ?? 0).toLocaleString()} codes
                         {s.uploaded_by !== 'system' && s.original_filename
                           ? ` · ${s.original_filename}`
                           : ''}
                       </div>
+                      {discrepancy && (
+                        <div className="text-[12px] text-amber-800">
+                          Source count warning: extracted {discrepancy.extracted}
+                          {discrepancy.expected != null ? ` vs expected ${discrepancy.expected}` : ''}
+                          {' '}(not fabricating codes)
+                        </div>
+                      )}
                     </div>
-                    <button
-                      type="button"
-                      className="flex-none rounded-md border border-line px-2.5 py-1 text-xs font-semibold text-ink-soft transition-colors hover:border-coral hover:text-coral disabled:opacity-45"
-                      disabled={standardsBusy}
-                      onClick={() => removeStandard(s.id)}
-                    >
-                      Remove
-                    </button>
+                    {!bundled && (
+                      <button
+                        type="button"
+                        className="flex-none rounded-md border border-line px-2.5 py-1 text-xs font-semibold text-ink-soft transition-colors hover:border-coral hover:text-coral disabled:opacity-45"
+                        disabled={standardsBusy}
+                        onClick={() => removeStandard(s.id)}
+                      >
+                        Remove
+                      </button>
+                    )}
                   </div>
                 )
               })}
@@ -1183,7 +1216,7 @@ export default function Settings({
                   </span>
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <div className="text-[15px] font-semibold text-ink">{s.name}</div>
-                    <div className="text-[13px] text-ink-soft">Selected for classification.</div>
+                    <div className="text-[13px] text-ink-soft">Pre-configured — available in Classify.</div>
                   </div>
                 </div>
               ))}

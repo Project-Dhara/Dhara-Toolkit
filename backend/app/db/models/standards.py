@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, Text, UniqueConstraint, func
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -38,6 +39,30 @@ class ClassificationStandard(Base):
     created_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+    config_key: Mapped[str | None] = mapped_column(Text)
+    validation_report: Mapped[dict | None] = mapped_column(JSONB)
+    activation_blocked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+
+class ClassificationStandardHierarchyNode(Base):
+    __tablename__ = "classification_standard_hierarchy_nodes"
+    __table_args__ = (
+        UniqueConstraint(
+            "standard_id", "level", "code", name="uq_standard_hierarchy_node"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    standard_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("classification_standards.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    level: Mapped[str] = mapped_column(Text, nullable=False)
+    code: Mapped[str] = mapped_column(Text, nullable=False)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    parent_level: Mapped[str | None] = mapped_column(Text)
+    parent_code: Mapped[str | None] = mapped_column(Text)
 
 
 class ClassificationStandardCode(Base):

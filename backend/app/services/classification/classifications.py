@@ -7,11 +7,13 @@ _SERIAL_NAME_HINTS = (
     "sl no", "sl.no", "sl_no", "s.no", "s_no", "serial", "sr no", "sr.no",
     "sr_no", "row no", "row_no", "row#", "#",
 )
-# TOC / index / free-text columns that should never become Classify chips.
+# TOC / index columns that should never become Classify chips.
+# Values-based keep decides free-text vs catalogue match — do not deny
+# description/caption headers by name alone.
 _NON_CLASSIFICATION_NAME_HINTS = (
     "contents", "content", "page no", "page_no", "page no.", "pageno",
     "page number", "chapter", "particulars", "remarks", "remark", "notes",
-    "note", "description", "list of tables", "table of contents",
+    "note", "list of tables", "table of contents",
 )
 # Row / record identifiers — never classification dimensions.
 _IDENTIFIER_COMPACT_NAMES = frozenset({
@@ -255,17 +257,41 @@ def _is_occupation_name(name):
     return not any(tok in _OCCUPATION_ID_TOKENS for tok in tokens)
 
 
+def _probe_column_values(values: list) -> dict:
+    """Run values-based match probe; never raises into rebuild paths."""
+    try:
+        from app.services.classification.column_match_probe import (
+            probe_column_values,
+            probe_result_to_suggest_meta,
+        )
+        texts = _value_texts(values)
+        return probe_result_to_suggest_meta(probe_column_values(texts))
+    except Exception as exc:
+        print(f"[classify-probe] probe failed: {exc}")
+        return {
+            "matchable": False,
+            "suggest_candidates": [],
+            "domain_key": None,
+            "domain_confidence": "inconclusive",
+            "selected_standard_id": None,
+            "auto_selected": False,
+            "sample_hash": "",
+        }
+
+
 def _is_categorical_column(
     name: str,
     values: list,
     n_non_empty: int,
     n_label: int | None = None,
+    *,
+    allow_probe_rescue: bool = True,
 ) -> bool:
     """Keep categorical dimensions via value shape; name deny-list is a safety net.
 
     Value-based confidence (primary):
       - mostly non-numeric labels
-      - not long free-text
+      - not long free-text (unless match-probe finds a qualifying catalogue)
       - not near-unique id/code tokens (works even if column is renamed)
       - absolute distinct cap so runaway sets are dropped
     Occupation/job columns are always kept when they have a real value list
@@ -285,7 +311,14 @@ def _is_categorical_column(
     if _is_occupation_name(name):
         return True
 
-    if _values_look_like_free_text(values, n_non_empty):
+    free_text = _values_look_like_free_text(values, n_non_empty)
+    if free_text:
+        # Free-text alone must not drop industry / activity columns that
+        # match a configured catalogue (NIC/NCO). Deny-list still applies above.
+        if allow_probe_rescue:
+            meta = _probe_column_values(values)
+            if meta.get("matchable"):
+                return True
         return False
 
     n_unique = len(values)
@@ -468,12 +501,12 @@ def get_metadata_group_classifications(conn, metadata_id):
         norm = _normalize_classification_values(codes)
         if not norm:
             continue
-        columns.append({
+        columns.append(_enrich_column_with_probe({
             "name": name,
             "concept": name,
             "note": "",
             "codes": norm,
-        })
+        }))
     if not columns:
         # Last resort: rebuild from linked dataset rows (SQL / no workbook).
         try:
@@ -490,13 +523,127 @@ def get_metadata_group_classifications(conn, metadata_id):
         for name, codes in rebuilt.items():
             norm = _normalize_classification_values(codes)
             if norm:
-                columns.append({
+                columns.append(_enrich_column_with_probe({
                     "name": name,
                     "concept": name,
                     "note": "",
                     "codes": norm,
-                })
-    return columns
+                }))
+    # Suggest-only chips: drop Sex/Age/etc. with no catalogue/LGD/occupation path.
+    return _filter_columns_to_suggest_chips(columns)
+
+
+def _enrich_column_with_probe(column: dict) -> dict:
+    """Attach matchable / suggest_candidates / domain metadata from values probe."""
+    if not isinstance(column, dict):
+        return column
+    codes = column.get("codes") or []
+    meta = _probe_column_values(codes)
+    column = {**column, **meta}
+    return column
+
+
+# Geography / LGD chip eligibility (mirrors frontend classifyColumns LGD heuristics).
+_LGD_ID_TOKENS = frozenset({"id", "code", "number", "no", "num", "key"})
+_LGD_NAME_RE = re.compile(
+    r"(?:^|_)(?:state|district|sub[_\s-]?districts?|tehsils?|taluks?|blocks?|"
+    r"villages?|wards?|local[_\s-]?bod(?:y|ies)|municipalit(?:y|ies)|"
+    r"corporations?|cantonments?|panchayats?|lgd)(?:_|$)",
+    re.I,
+)
+_LGD_VALUE_PHRASE_RE = re.compile(
+    r"\b(?:local\s*bod(?:y|ies)|municipal(?:ity|ities)?|corporations?|councils?|"
+    r"panchayats?|cantonments?|wards?|districts?|tehsils?|taluks?|villages?|"
+    r"sub[-\s]?districts?)\b",
+    re.I,
+)
+_LGD_VALUE_COMPACT_ABBREVS = frozenset({
+    "mcd", "ndmc", "edmc", "sdmc", "dmc", "ncmc", "mcg", "ulb",
+})
+
+
+def _is_lgd_column_name(name: str) -> bool:
+    raw = str(name or "").strip()
+    if not raw or _is_occupation_name(raw):
+        return False
+    if re.search(r"lgd", raw, re.I):
+        return True
+    underscored = raw.replace(" ", "_")
+    if not _LGD_NAME_RE.search(raw) and not _LGD_NAME_RE.search(underscored):
+        return False
+    tokens = re.findall(r"[a-z0-9]+", raw.lower())
+    if len(tokens) <= 2 and any(t in _LGD_ID_TOKENS for t in tokens):
+        geo = any(
+            re.fullmatch(
+                r"state|district|subdistrict|tehsil|taluk|block|village|ward|"
+                r"municipality|corporation|cantonment|panchayat|lgd",
+                t,
+            )
+            or t in {"local", "body", "bodies"}
+            for t in tokens
+        )
+        if geo and any(t in _LGD_ID_TOKENS for t in tokens):
+            return False
+    return True
+
+
+def _values_look_like_lgd(codes) -> bool:
+    distinct = []
+    seen = set()
+    for row in codes or []:
+        if isinstance(row, dict):
+            v = str(row.get("value") or "").strip()
+        else:
+            v = str(row or "").strip()
+        if not v:
+            continue
+        key = v.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        distinct.append(v)
+    if not distinct:
+        return False
+    hits = 0
+    for value in distinct:
+        if _LGD_VALUE_PHRASE_RE.search(value):
+            hits += 1
+            continue
+        compact = re.sub(r"[^a-z0-9]+", "", value.lower())
+        if compact and compact in _LGD_VALUE_COMPACT_ABBREVS:
+            hits += 1
+    if hits >= 2:
+        return True
+    if len(distinct) >= 3 and hits / len(distinct) >= 0.4:
+        return True
+    return False
+
+
+def _offers_classify_chip(column: dict) -> bool:
+    """Suggest-only chips: catalogue matchable, occupation (manual NCO), or LGD.
+
+    Plan flowchart qual→none→No chip for Sex/Age/etc. that cannot Suggest.
+    Occupation/job headers stay for manual coding even when probe fails.
+    """
+    if not isinstance(column, dict):
+        return False
+    if column.get("matchable") is True:
+        return True
+    cands = column.get("suggest_candidates")
+    if isinstance(cands, list) and len(cands) > 0:
+        return True
+    name = column.get("name") or ""
+    codes = column.get("codes") or []
+    if _is_occupation_name(name):
+        return True
+    if _is_lgd_column_name(name) or _values_look_like_lgd(codes):
+        return True
+    return False
+
+
+def _filter_columns_to_suggest_chips(columns: list) -> list:
+    """Drop Classify chips with no Suggest path (NCO/NIC matchable, occupation, LGD)."""
+    return [c for c in (columns or []) if _offers_classify_chip(c)]
 
 
 def get_definition_facts(conn, metadata_id):

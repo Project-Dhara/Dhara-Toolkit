@@ -1,7 +1,13 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { columnOffersLgdSuggest, isOccupationColumn, relatedAliasCount } from '../../../lib/classifyColumns'
+import {
+  columnOffersClassificationSuggest,
+  columnOffersLgdSuggest,
+  isOccupationColumn,
+  relatedAliasCount,
+  resolveSuggestStandards,
+} from '../../../lib/classifyColumns'
 import NcoSuggestPanel from './NcoSuggestPanel'
 import LgdSuggestPanel from './LgdSuggestPanel'
 
@@ -47,9 +53,19 @@ export default function CodeListEditor({
   highlightIncomplete = false,
   ncoNeedsStandard = false,
   onGoNcoSettings,
+  classificationStandardName = 'NCO 2015',
+  classificationStandards = [],
+  selectedStandardId = null,
+  onClassificationStandardChange,
 }) {
   const occupation = isOccupationColumn(column.name)
+  const classificationEligible = columnOffersClassificationSuggest(column.name, column)
+  const probeStandards = resolveSuggestStandards(column, classificationStandards)
+  const pickerStandards = probeStandards.length > 0 ? probeStandards : (classificationStandards || [])
+  const multiCandidates = probeStandards.length > 1
+  const suggestLabel = `Suggest ${classificationStandardName || 'classification'} codes`
   const geography = !skipped && columnOffersLgdSuggest(column.name, codes)
+  const showStandardPicker = classificationEligible && pickerStandards.length > 0
   const panelKey = `${column._metadataId || ''}:${column.name}`
   const [previewOpen, setPreviewOpen] = useState(false)
   const wasNcoLoading = useRef(false)
@@ -79,7 +95,7 @@ export default function CodeListEditor({
     `Filled: ${counts.filled}, Not filled: ${counts.notFilled}`
   )
 
-  const canPreview = occupation
+  const canPreview = classificationEligible
     ? Boolean(ncoMatches || ncoNeedsStandard || ncoError || ncoLoading || ncoPanelOpen)
     : geography
       ? Boolean(lgdMatches || lgdError || lgdLoading || lgdPanelOpen)
@@ -88,7 +104,7 @@ export default function CodeListEditor({
   // Open on Suggest start/finish / needs Settings — never reopen solely because
   // Confirm updated ncoMatches while the steward already closed the modal.
   useEffect(() => {
-    if (!occupation) return
+    if (!classificationEligible) return
     if (ncoNeedsStandard) {
       previewDismissedRef.current = false
       setPreviewOpen(true)
@@ -102,7 +118,7 @@ export default function CodeListEditor({
       setPreviewOpen(true)
     }
     wasNcoLoading.current = Boolean(ncoLoading)
-  }, [occupation, ncoNeedsStandard, ncoLoading, ncoMatches, ncoError])
+  }, [classificationEligible, ncoNeedsStandard, ncoLoading, ncoMatches, ncoError])
 
   useEffect(() => {
     if (!geography) return
@@ -155,21 +171,47 @@ export default function CodeListEditor({
               {fillAiLoading ? 'Filling…' : 'Fill with AI'}
             </button>
           )}
-          {!skipped && occupation && (
+          {!skipped && classificationEligible && (
             <>
+              {showStandardPicker && (
+                <label className="flex h-8 items-center gap-1.5 text-[12px] text-ink-soft">
+                  <span className="sr-only">Classification standard</span>
+                  <select
+                    className="h-8 max-w-[14rem] rounded-md border border-line bg-white px-2 text-[12.5px] font-semibold text-ink-soft focus:border-teal focus:outline-none"
+                    value={selectedStandardId ?? ''}
+                    disabled={ncoLoading || !onClassificationStandardChange}
+                    onChange={(e) => onClassificationStandardChange?.(e.target.value)}
+                    title={multiCandidates
+                      ? 'Multiple catalogues match these values — pick one before Suggest'
+                      : 'Choose NCO or NIC catalogue for this column'}
+                  >
+                    {multiCandidates && (
+                      <option value="">Select catalogue…</option>
+                    )}
+                    {pickerStandards.map((s) => {
+                      const rate = s.hit_rate != null
+                        ? ` (${Math.round(Number(s.hit_rate) * 100)}%)`
+                        : ''
+                      return (
+                        <option key={s.id} value={s.id}>{s.name}{rate}</option>
+                      )
+                    })}
+                  </select>
+                </label>
+              )}
               <button
                 type="button"
                 className="h-8 rounded-md border-0 bg-teal px-3 text-[12.5px] font-semibold text-white transition-colors hover:enabled:bg-teal-dark disabled:cursor-default disabled:bg-[#ece4d6] disabled:text-[#a49c8e]"
-                disabled={ncoLoading || codes.length === 0}
+                disabled={ncoLoading || codes.length === 0 || (showStandardPicker && !selectedStandardId)}
                 onClick={onSuggestNco}
               >
-                {ncoLoading ? 'Matching…' : 'Suggest NCO codes'}
+                {ncoLoading ? 'Matching…' : suggestLabel}
               </button>
               <button
                 type="button"
                 className="h-8 rounded-md border border-line bg-white px-2.5 text-[12px] font-semibold text-ink-soft transition-colors hover:border-teal/40 hover:text-teal-deep disabled:cursor-default disabled:opacity-45"
                 disabled={!canPreview}
-                title={canPreview ? 'Show suggestion results' : 'Run Suggest NCO codes first'}
+                title={canPreview ? 'Show suggestion results' : `Run ${suggestLabel} first`}
                 onClick={openPreview}
               >
                 Show results
@@ -240,7 +282,7 @@ export default function CodeListEditor({
               const missingDefinition = highlightIncomplete && !String(row.definition || '').trim()
               const lgdMatch = geography ? lgdMatches?.[row.value] : null
               const lgdAmbiguous = Boolean(lgdMatch?.ambiguous) && Number(lgdMatch?.candidate_count || 0) > 1
-              const ncoMatch = occupation ? ncoMatches?.[row.value] : null
+              const ncoMatch = classificationEligible ? ncoMatches?.[row.value] : null
               const ncoChoiceCodes = new Set()
               if (ncoMatch?.code) ncoChoiceCodes.add(String(ncoMatch.code).trim())
               for (const c of ncoMatch?.candidates || []) {
@@ -335,7 +377,7 @@ export default function CodeListEditor({
         <button className={saveBtnClass} disabled={skipped || !dirty} onClick={onSave}>Save changes</button>
       </div>
 
-      {occupation && (
+      {classificationEligible && (
         <NcoSuggestPanel
           open={previewOpen}
           onClose={() => {
@@ -354,6 +396,7 @@ export default function CodeListEditor({
           onGoSettings={onGoNcoSettings}
           onFillAiFallback={onFillAi}
           fillAiLoading={fillAiLoading}
+          classificationStandardName={classificationStandardName}
           onConfirmPicks={(picks) => {
             // Close before parent match updates so the auto-open effect cannot reopen.
             closePreview()

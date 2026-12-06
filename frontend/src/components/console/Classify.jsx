@@ -6,10 +6,18 @@ import { ArrowRight } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { withAuthHeaders } from '../../lib/auth'
 import { withLlmKeyHeaders } from '../../lib/llmKey'
+import {
+  classificationMatchFallback,
+  formatApiErrorDetail,
+} from '../../lib/apiErrorDetail'
 import { useApp } from '../../context/AppContext'
 import {
+  applyStaleSuggestSelection,
+  columnOffersClassificationSuggest,
   columnOffersLgdSuggest,
+  isIndustryColumn,
   isOccupationColumn,
+  resolveSuggestStandards,
   rowMapped,
   cloneCodeRows,
   collapseEquivalentColumns,
@@ -121,7 +129,66 @@ export default function Classify({
   const [ncoRetrievalMode, setNcoRetrievalMode] = useState('')
   const [ncoPanelOpen, setNcoPanelOpen] = useState(false)
   const [ncoStandardReady, setNcoStandardReady] = useState(false)
+  const [classificationStandards, setClassificationStandards] = useState([])
+  const [columnStandardId, setColumnStandardId] = useState({})
+  const [suggestionSourceStandardId, setSuggestionSourceStandardId] = useState({})
+  const [classificationStandardName, setClassificationStandardName] = useState('NCO 2015')
   const [ncoNeedsStandard, setNcoNeedsStandard] = useState(false)
+
+  const usableStandards = useMemo(() => {
+    const list = (classificationStandards || []).filter((s) => !s.activation_blocked)
+    const rank = (name) => {
+      const n = String(name || '').toLowerCase()
+      if (/nco/.test(n)) return 0
+      if (/nic\s*2008/.test(n)) return 1
+      if (/nic\s*2025/.test(n)) return 2
+      if (/nic/.test(n)) return 3
+      return 9
+    }
+    return [...list].sort((a, b) => rank(a.name) - rank(b.name) || String(a.name).localeCompare(String(b.name)))
+  }, [classificationStandards])
+
+  const columnByName = (colName) => (
+    (classifiedColumns || []).find((c) => c.name === colName) || null
+  )
+
+  const defaultStandardForColumn = (colName) => {
+    const col = columnByName(colName)
+    const probed = resolveSuggestStandards(col, usableStandards)
+    if (probed.length === 1) return probed[0]
+    // Multi-candidate: no silent default — steward must pick.
+    if (probed.length > 1) return null
+    const list = usableStandards
+    if (!list.length) return null
+    const byName = (re) => list.find((s) => re.test(String(s.name || '')))
+    if (isIndustryColumn(colName) && !isOccupationColumn(colName)) {
+      return byName(/nic\s*2025/i) || byName(/nic\s*2008/i) || byName(/nic/i) || list[0]
+    }
+    return byName(/nco/i) || list[0]
+  }
+
+  const standardIdForColumn = (colName) => {
+    const existing = columnStandardId[colName]
+    const col = columnByName(colName)
+    const probed = resolveSuggestStandards(col, usableStandards)
+    const allowed = probed.length
+      ? new Set(probed.map((s) => Number(s.id)))
+      : null
+    if (
+      existing != null
+      && usableStandards.some((s) => Number(s.id) === Number(existing))
+      && (!allowed || allowed.has(Number(existing)))
+    ) {
+      return Number(existing)
+    }
+    const def = defaultStandardForColumn(colName)
+    return def ? Number(def.id) : null
+  }
+
+  const standardNameForId = (id) => {
+    const hit = usableStandards.find((s) => Number(s.id) === Number(id))
+    return hit?.name || 'classification'
+  }
   const [ncoStage, setNcoStage] = useState('')
   const [ncoProgress, setNcoProgress] = useState(null)
   const [ncoWaitingMessage, setNcoWaitingMessage] = useState('')
@@ -168,7 +235,8 @@ export default function Classify({
     const mode = data.retrieval_mode === 'semantic' ? 'semantic' : 'keyword-only'
     setNcoRetrievalMode(mode)
     setNcoMatchesByCol((prev) => ({ ...prev, [occName]: matches }))
-    if (!isOccupationColumn(occName)) return
+    const col = columnByName(occName)
+    if (!columnOffersClassificationSuggest(occName, col)) return
     const rows = columnCodes[occName] || []
     const isAggregateValue = (v) => {
       const s = String(v || '').trim().toLowerCase().replace(/\s+/g, ' ')
@@ -256,10 +324,17 @@ export default function Classify({
       })
       .then((standards) => {
         if (cancelled) return
-        setNcoStandardReady(standards.some((s) => s.is_selected))
+        setClassificationStandards(standards)
+        const usable = standards.filter((s) => !s.activation_blocked)
+        setNcoStandardReady(usable.length > 0)
+        const selected = standards.find((s) => s.is_selected) || usable[0]
+        if (selected?.name) setClassificationStandardName(selected.name)
       })
       .catch(() => {
-        if (!cancelled) setNcoStandardReady(false)
+        if (!cancelled) {
+          setNcoStandardReady(false)
+          setClassificationStandards([])
+        }
       })
     return () => { cancelled = true }
   }, [])
@@ -358,6 +433,8 @@ export default function Classify({
       let nextRule = {}
       let nextOpenRule = null
       let nextSkipped = []
+      let nextColStd = {}
+      let nextSuggestSource = {}
       const nextHarm = {}
       clubHarmoniseEntries(columns).forEach((club) => {
         nextHarm[club.id] = cloneCodeRows(serverCodes[club.sourceName] || club.column?.codes)
@@ -377,6 +454,8 @@ export default function Classify({
           ruleState: nextRule,
           openRule: nextOpenRule,
           skippedColumns: nextSkipped,
+          columnStandardId: nextColStd,
+          suggestionSourceStandardId: nextSuggestSource,
         }, draft, ids)
         if (over) {
           nextSelected = over.selectedCol
@@ -389,10 +468,28 @@ export default function Classify({
           nextRule = over.ruleState
           nextOpenRule = over.openRule
           nextSkipped = over.skippedColumns || []
+          nextColStd = over.columnStandardId || nextColStd
+          nextSuggestSource = over.suggestionSourceStandardId || nextSuggestSource
         }
       } else if (draft) {
         clearClassifyDraft()
       }
+
+      // Stale probe selection: clear suggestion pick + unconfirmed matches only.
+      // Confirmed codes/definitions in nextCodes are preserved.
+      const usableNow = (classificationStandards || []).filter((s) => !s.activation_blocked)
+      columns.forEach((col) => {
+        const adj = applyStaleSuggestSelection({
+          column: col,
+          columnStandardId: nextColStd,
+          suggestionSourceStandardId: nextSuggestSource,
+          ncoMatchesByCol: nextNco,
+          usableStandards: usableNow,
+        })
+        nextColStd = adj.columnStandardId || nextColStd
+        nextSuggestSource = adj.suggestionSourceStandardId || nextSuggestSource
+        nextNco = adj.ncoMatchesByCol || nextNco
+      })
 
       const skippedSet = new Set(nextSkipped)
       // Carry classification skips into harmonise ruleState so clubs show as Skipped.
@@ -412,6 +509,8 @@ export default function Classify({
       setRuleState(nextRule)
       setOpenRule(nextOpenRule)
       setSkippedColumns(skippedSet)
+      setColumnStandardId(nextColStd)
+      setSuggestionSourceStandardId(nextSuggestSource)
       setClassifyHydrated(true)
     }
 
@@ -444,10 +543,13 @@ export default function Classify({
       ruleState,
       openRule,
       skippedColumns: [...skippedColumns],
+      columnStandardId,
+      suggestionSourceStandardId,
     }
   }, [
     metadataIds, selectedCol, columnCodes, ncoMatchesByCol, lgdMatchesByCol,
     harmRows, harmDirty, aliasVerified, ruleState, openRule, skippedColumns,
+    columnStandardId, suggestionSourceStandardId,
   ])
 
   const flushClassifyDraft = () => {
@@ -465,7 +567,7 @@ export default function Classify({
   }, [
     classifyHydrated, loading, metadataIds, selectedCol, columnCodes,
     ncoMatchesByCol, lgdMatchesByCol, harmRows, harmDirty, aliasVerified, ruleState, openRule,
-    skippedColumns,
+    skippedColumns, columnStandardId, suggestionSourceStandardId,
   ])
 
   useEffect(() => {
@@ -906,6 +1008,7 @@ export default function Classify({
 
   // Unlock Harmonisation navigation once columns are loaded (incomplete codes warn first).
   const canOpenHarmonisation = !loading && !loadError && classifiedColumns.length > 0
+  const noClassificationColumns = !loading && !loadError && classifiedColumns.length === 0
 
   useEffect(() => {
     onClassificationCompleteChange?.(canOpenHarmonisation)
@@ -1096,7 +1199,7 @@ export default function Classify({
         `${summary.pendingHarmonise === 1 ? 'has' : 'have'} not been verified or skipped.`,
       )
     }
-    if (issues.length === 0) {
+    if (issues.length === 0 || (issues.length === 1 && summary.noColumns)) {
       runPublish()
       return
     }
@@ -1128,8 +1231,11 @@ export default function Classify({
             return null
           }
           if (!res.ok) {
-            const err = await res.json().catch(() => ({ detail: 'NCO poll failed' }))
-            throw new Error(err.detail || 'NCO poll failed')
+            const err = await res.json().catch(() => ({}))
+            const stdName = classificationStandardName || 'classification'
+            throw new Error(
+              formatApiErrorDetail(err.detail, classificationMatchFallback(stdName)),
+            )
           }
           return res.json()
         })
@@ -1149,7 +1255,9 @@ export default function Classify({
           if (ncoBudgetRef.current.claimed) {
             const elapsed = (Date.now() - ncoBudgetRef.current.startedAt) / 1000
             if (elapsed > maxWait && status !== 'done' && status !== 'error') {
-              setNcoError('Timed out waiting for NCO match. You can Suggest again — a finished job may still be cached briefly.')
+              setNcoError(
+                `Timed out waiting for ${classificationStandardName || 'classification'} match. You can Suggest again — a finished job may still be cached briefly.`,
+              )
               setNcoLoading(false)
               clearNcoPoll()
               return
@@ -1166,7 +1274,10 @@ export default function Classify({
             return
           }
           if (status === 'error' || status === 'cancelled') {
-            setNcoError(data.error || 'NCO matching failed')
+            const stdName = classificationStandardName || 'classification'
+            setNcoError(
+              formatApiErrorDetail(data.error, classificationMatchFallback(stdName)),
+            )
             try { sessionStorage.removeItem(ncoSessionKey(occName)) } catch { /* ignore */ }
             setNcoJobId('')
             setNcoAttachToken('')
@@ -1187,13 +1298,11 @@ export default function Classify({
 
   const suggestNcoCodes = () => {
     if (selectedCol && skippedColumns.has(selectedCol)) return
+    const activeColMeta = columnByName(selectedCol)
+    if (selectedCol && !columnOffersClassificationSuggest(selectedCol, activeColMeta)) return
     setNcoPanelOpen(true)
-    if (!hasLlmKey) {
-      setNcoLoading(false)
-      setNcoNeedsStandard(false)
-      setNcoError('NCO matching key not configured — add your LLM API key in Settings to suggest NCO codes.')
-      return
-    }
+    // Local retrieval does not require an LLM key (DHARA_NCO_LLM defaults off).
+    // Fill with AI still requires a key elsewhere.
 
     const runMatch = () => {
       setNcoNeedsStandard(false)
@@ -1207,15 +1316,35 @@ export default function Classify({
       setNcoProgress(null)
       setNcoWaitingMessage('')
       ncoBudgetRef.current = { startedAt: Date.now(), maxWaitSec: 600, claimed: false }
+      const chosenStandardId = standardIdForColumn(occName)
+      if (chosenStandardId == null) {
+        setNcoError('Pick a classification catalogue for this column before Suggest.')
+        setNcoLoading(false)
+        return
+      }
+      const chosenName = standardNameForId(chosenStandardId) || classificationStandardName
+      setClassificationStandardName(chosenName)
+      setSuggestionSourceStandardId((prev) => ({
+        ...prev,
+        [occName]: Number(chosenStandardId),
+      }))
       fetch('/api/catalogue/match-nco', withAuthHeaders(withLlmKeyHeaders({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ values }),
+        body: JSON.stringify({
+          values,
+          standard_id: chosenStandardId,
+        }),
       })))
         .then(async (res) => {
           if (!res.ok) {
-            const err = await res.json().catch(() => ({ detail: 'NCO matching failed' }))
-            throw new Error(typeof err.detail === 'string' ? err.detail : 'NCO matching failed')
+            const err = await res.json().catch(() => ({}))
+            throw new Error(
+              formatApiErrorDetail(
+                err.detail,
+                classificationMatchFallback(chosenName || 'classification'),
+              ),
+            )
           }
           return res.json()
         })
@@ -1264,12 +1393,16 @@ export default function Classify({
         return Array.isArray(data.standards) ? data.standards : []
       })
       .then((standards) => {
-        const ready = standards.some((s) => s.is_selected)
+        setClassificationStandards(standards)
+        const usable = standards.filter((s) => !s.activation_blocked)
+        const ready = usable.length > 0
         setNcoStandardReady(ready)
+        const selected = standards.find((s) => s.is_selected) || usable[0]
+        if (selected?.name) setClassificationStandardName(selected.name)
         if (!ready) {
           setNcoLoading(false)
           setNcoNeedsStandard(true)
-          setNcoError('No classification standard selected. Upload a file in Settings, or fill definitions with AI instead.')
+          setNcoError('No classification standard available. Check Settings, or fill definitions with AI instead.')
           return
         }
         runMatch()
@@ -1281,13 +1414,42 @@ export default function Classify({
         }
         setNcoLoading(false)
         setNcoNeedsStandard(true)
-        setNcoError('No classification standard selected. Upload a file in Settings, or fill definitions with AI instead.')
+        setNcoError('No classification standard available. Check Settings, or fill definitions with AI instead.')
       })
   }
 
+  // When probe metadata + Settings standards are both ready, auto-select singles
+  // and clear stale suggestion picks without wiping confirmed codes.
+  useEffect(() => {
+    if (!classifyHydrated || !usableStandards.length || !classifiedColumns.length) return
+    let nextColStd = { ...columnStandardId }
+    let nextSource = { ...suggestionSourceStandardId }
+    let nextMatches = { ...ncoMatchesByCol }
+    classifiedColumns.forEach((col) => {
+      const adj = applyStaleSuggestSelection({
+        column: col,
+        columnStandardId: nextColStd,
+        suggestionSourceStandardId: nextSource,
+        ncoMatchesByCol: nextMatches,
+        usableStandards,
+      })
+      nextColStd = adj.columnStandardId || nextColStd
+      nextSource = adj.suggestionSourceStandardId || nextSource
+      nextMatches = adj.ncoMatchesByCol || nextMatches
+    })
+    const sameStd = JSON.stringify(nextColStd) === JSON.stringify(columnStandardId)
+    const sameSrc = JSON.stringify(nextSource) === JSON.stringify(suggestionSourceStandardId)
+    const sameMatch = JSON.stringify(Object.keys(nextMatches).sort())
+      === JSON.stringify(Object.keys(ncoMatchesByCol).sort())
+    if (!sameStd) setColumnStandardId(nextColStd)
+    if (!sameSrc) setSuggestionSourceStandardId(nextSource)
+    if (!sameMatch) setNcoMatchesByCol(nextMatches)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: run on probe/standards readiness
+  }, [classifyHydrated, usableStandards, classifiedColumns])
+
   // Re-attach in-flight job from sessionStorage (refresh / remount). Never DELETE on unmount.
   useEffect(() => {
-    if (!selectedCol || !isOccupationColumn(selectedCol)) return undefined
+    if (!selectedCol || !columnOffersClassificationSuggest(selectedCol, columnByName(selectedCol))) return undefined
     let raw = null
     try { raw = sessionStorage.getItem(ncoSessionKey(selectedCol)) } catch { return undefined }
     if (!raw) return undefined
@@ -1787,6 +1949,40 @@ export default function Classify({
               highlightIncomplete={highlightIncomplete}
               ncoNeedsStandard={ncoNeedsStandard}
               onGoNcoSettings={goClassificationSettings}
+              classificationStandardName={
+                standardNameForId(standardIdForColumn(activeColumn.name))
+                || classificationStandardName
+              }
+              classificationStandards={usableStandards}
+              selectedStandardId={standardIdForColumn(activeColumn.name)}
+              onClassificationStandardChange={(id) => {
+                const raw = String(id || '').trim()
+                if (!raw) {
+                  setColumnStandardId((prev) => {
+                    const next = { ...prev }
+                    delete next[activeColumn.name]
+                    return next
+                  })
+                } else {
+                  setColumnStandardId((prev) => ({
+                    ...prev,
+                    [activeColumn.name]: Number(raw),
+                  }))
+                  setClassificationStandardName(standardNameForId(raw))
+                }
+                // Selection change invalidates prior suggestion run for this column
+                // (not confirmed codes/definitions).
+                setSuggestionSourceStandardId((prev) => {
+                  const next = { ...prev }
+                  delete next[activeColumn.name]
+                  return next
+                })
+                setNcoMatchesByCol((prev) => {
+                  const next = { ...prev }
+                  delete next[activeColumn.name]
+                  return next
+                })
+              }}
             />
           )}
         </div>
@@ -1816,27 +2012,45 @@ export default function Classify({
 
       <div className="flex items-center justify-between gap-3.5">
         {onClassificationPage ? (
-          <>
-            <span className="min-w-0 text-[13px] text-[#8E9398]">
-              {classifiedColumns.length === 0
-                ? (loading
-                  ? 'Loading classification columns…'
-                  : 'No columns to harmonise for this dataset.')
-                : classificationComplete
+          noClassificationColumns ? (
+            <>
+              <span className="min-w-0 text-[13px] text-[#8E9398]">
+                {publishError
+                  ? publishError
+                  : 'No classification columns for this dataset — continue to publish.'}
+              </span>
+              <Button
+                className="flex-none"
+                disabled={publishing}
+                onClick={publishRelease}
+              >
+                {publishing ? 'Continuing…' : (
+                  <span className="inline-flex items-center gap-1.5">
+                    Continue to publish
+                    <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden />
+                  </span>
+                )}
+              </Button>
+            </>
+          ) : (
+            <>
+              <span className="min-w-0 text-[13px] text-[#8E9398]">
+                {classificationComplete
                   ? 'All codes and definitions are filled — continue to verify related tables.'
                   : 'You can continue anytime. Empty codes or definitions will ask for confirmation.'}
-            </span>
-            <Button
-              className="flex-none"
-              disabled={!canOpenHarmonisation}
-              onClick={attemptGoToHarmonisation}
-            >
-              <span className="inline-flex items-center gap-1.5">
-                Continue to harmonisation
-                <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden />
               </span>
-            </Button>
-          </>
+              <Button
+                className="flex-none"
+                disabled={!canOpenHarmonisation}
+                onClick={attemptGoToHarmonisation}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  Continue to harmonisation
+                  <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden />
+                </span>
+              </Button>
+            </>
+          )
         ) : (
           <>
             <span className="min-w-0 text-[13px] text-[#8E9398]">
