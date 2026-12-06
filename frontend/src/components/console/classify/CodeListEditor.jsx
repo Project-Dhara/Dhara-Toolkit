@@ -198,7 +198,7 @@ export default function CodeListEditor({
                     aria-invalid={!selectedStandardId && needsCataloguePick ? true : undefined}
                   >
                     {needsCataloguePick && (
-                      <option value="">Select catalogue…</option>
+                      <option value="">Select classification code</option>
                     )}
                     {pickerStandards.map((s) => {
                       const rate = s.hit_rate != null

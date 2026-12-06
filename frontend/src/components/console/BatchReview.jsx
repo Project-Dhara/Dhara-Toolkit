@@ -10,6 +10,7 @@ import {
   datasetIdConfigPayload,
   getMetadataRequiredFields,
   getMetadataStandard,
+  getSdgRequiredFields,
 } from '../../lib/settingsConfig'
 import { fillGroupMetadataForMatchResult, warmMetadataLlm } from '../../lib/postPreview'
 import { onKydsChanged } from '../../lib/kydsEvents'
@@ -88,8 +89,10 @@ export default function BatchReview({
   const conceptConfig = useMemo(() => getConceptStandardConfig(getMetadataStandard()), [])
   const sheetColumns = useMemo(() => {
     const base = conceptConfig.sheetColumns || METADATA_COLUMNS
-    // SDG sheet already marks every concept required; NMDS merges Settings → Metadata configuration.
-    if (conceptConfig.usesSdgSheet) return base
+    // Both standards merge required flags from Settings → Metadata configuration.
+    if (conceptConfig.usesSdgSheet) {
+      return applyRequiredFieldsToColumns(base, getSdgRequiredFields())
+    }
     return applyRequiredFieldsToColumns(base, getMetadataRequiredFields())
   }, [conceptConfig])
   const sheetFieldKeys = useMemo(() => sheetColumns.map((c) => c.key), [sheetColumns])

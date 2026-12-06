@@ -1,12 +1,18 @@
+import { NMDS_TOPICS } from './nmdsConcepts'
+import { SDG_CONCEPT_TEMPLATE } from './sdgConcepts'
+
 const DATASET_ID_KEY = 'dhara.datasetIdConfig'
 const METADATA_REQUIRED_KEY = 'dhara.metadataRequiredFields'
 const METADATA_STANDARD_KEY = 'dhara.metadataStandard'
+const NMDS_REQUIRED_SECTIONS_KEY = 'dhara.nmdsRequiredSections'
+const NMDS_REQUIRED_FIELDS_KEY = 'dhara.nmdsRequiredFields'
+const SDG_REQUIRED_FIELDS_KEY = 'dhara.sdgRequiredFields'
 
 export const STATISTICS_OPTIONS = ['Vital Statistics', 'Labour Statistics', 'Industrial Statistics']
 
 export const METADATA_STANDARD_OPTIONS = [
-  { value: 'nmds', label: 'Metadata' },
-  { value: 'sdg', label: 'Sustainable Development Goals' },
+  { value: 'nmds', label: 'Metadata(NMDS)' },
+  { value: 'sdg', label: 'Metadata(Sustainable Development Goals)' },
 ] as const
 
 export type MetadataStandard = (typeof METADATA_STANDARD_OPTIONS)[number]['value']
@@ -25,6 +31,32 @@ export const DEFAULT_METADATA_REQUIRED_FIELDS = {
   owner: true,
   autoTagDomain: false,
 }
+
+/** NMDS section item_nos that must be filled before catalogue push (all by default). */
+export const DEFAULT_NMDS_REQUIRED_SECTIONS: Record<string, boolean> = {
+  '1': true,
+  '2': true,
+  '3': true,
+  '4': true,
+  '5': true,
+  '6': true,
+  '7': true,
+  '8': true,
+  '9': true,
+}
+
+/** Every NMDS concept field required by default (legacy behaviour). */
+export function buildDefaultNmdsRequiredFields(): Record<string, boolean> {
+  const out: Record<string, boolean> = {}
+  for (const topic of NMDS_TOPICS) {
+    for (const item of topic.items || []) {
+      if (item?.concept) out[item.concept] = true
+    }
+  }
+  return out
+}
+
+export const DEFAULT_NMDS_REQUIRED_FIELDS = buildDefaultNmdsRequiredFields()
 
 function readJson<T>(key: string, fallback: T): T {
   try {
@@ -103,4 +135,89 @@ export function getMetadataStandard(): MetadataStandard {
 
 export function setMetadataStandard(standard: MetadataStandard) {
   writeJson(METADATA_STANDARD_KEY, standard)
+}
+
+export function getNmdsRequiredSections(): Record<string, boolean> {
+  const stored = readJson<Record<string, boolean> | null>(NMDS_REQUIRED_SECTIONS_KEY, null)
+  if (!stored) return { ...DEFAULT_NMDS_REQUIRED_SECTIONS }
+  return { ...DEFAULT_NMDS_REQUIRED_SECTIONS, ...stored }
+}
+
+export function setNmdsRequiredSections(sections: unknown) {
+  writeJson(NMDS_REQUIRED_SECTIONS_KEY, sections)
+}
+
+/** Section item_nos currently marked required (derived from field toggles when present). */
+export function getNmdsRequiredSectionNos(): string[] {
+  const fields = getNmdsRequiredFields()
+  return NMDS_TOPICS
+    .filter((topic) => (topic.items || []).some((item) => Boolean(fields[item.concept])))
+    .map((topic) => String(topic.item_no))
+}
+
+/**
+ * Per-concept required map. Migrates older section-only settings when field
+ * preferences have not been saved yet.
+ */
+export function getNmdsRequiredFields(): Record<string, boolean> {
+  const stored = readJson<Record<string, boolean> | null>(NMDS_REQUIRED_FIELDS_KEY, null)
+  if (stored && typeof stored === 'object') {
+    return { ...DEFAULT_NMDS_REQUIRED_FIELDS, ...stored }
+  }
+  const sections = getNmdsRequiredSections()
+  const out: Record<string, boolean> = {}
+  for (const topic of NMDS_TOPICS) {
+    const sectionOn = sections[topic.item_no] !== false
+    for (const item of topic.items || []) {
+      if (item?.concept) out[item.concept] = sectionOn
+    }
+  }
+  return out
+}
+
+export function setNmdsRequiredFields(fields: unknown) {
+  writeJson(NMDS_REQUIRED_FIELDS_KEY, fields)
+  // Keep section summary in sync for older readers / workspace clear.
+  if (fields && typeof fields === 'object') {
+    const map = fields as Record<string, boolean>
+    const sections: Record<string, boolean> = {}
+    for (const topic of NMDS_TOPICS) {
+      sections[topic.item_no] = (topic.items || []).some((item) => Boolean(map[item.concept]))
+    }
+    writeJson(NMDS_REQUIRED_SECTIONS_KEY, sections)
+  }
+}
+
+/** Concept names currently marked required (for NMDS completeness checks). */
+export function getNmdsRequiredConcepts(): string[] {
+  const map = getNmdsRequiredFields()
+  return Object.keys(map).filter((key) => Boolean(map[key]))
+}
+
+/** Every SDG indicator field required by default (legacy behaviour). */
+export function buildDefaultSdgRequiredFields(): Record<string, boolean> {
+  const out: Record<string, boolean> = {}
+  for (const row of SDG_CONCEPT_TEMPLATE) {
+    if (!row.section && row.concept) out[row.concept] = true
+  }
+  return out
+}
+
+export const DEFAULT_SDG_REQUIRED_FIELDS = buildDefaultSdgRequiredFields()
+
+export function getSdgRequiredFields(): Record<string, boolean> {
+  const stored = readJson<Record<string, boolean> | null>(SDG_REQUIRED_FIELDS_KEY, null)
+  if (stored && typeof stored === 'object') {
+    return { ...DEFAULT_SDG_REQUIRED_FIELDS, ...stored }
+  }
+  return { ...DEFAULT_SDG_REQUIRED_FIELDS }
+}
+
+export function setSdgRequiredFields(fields: unknown) {
+  writeJson(SDG_REQUIRED_FIELDS_KEY, fields)
+}
+
+export function getSdgRequiredConcepts(): string[] {
+  const map = getSdgRequiredFields()
+  return Object.keys(map).filter((key) => Boolean(map[key]))
 }
