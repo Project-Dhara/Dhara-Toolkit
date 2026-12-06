@@ -680,33 +680,52 @@ export default function Settings({
 
   const setField = (key) => (e) => {
     const value = e.target.value
+    const prevProvider = String(local.provider || '').trim()
     const next = { ...local, [key]: value }
     // Switching away from self-hosted: drop Ollama endpoint fields so Save
     // cannot re-persist a leftover localhost base_url with an OpenAI key.
     if (key === 'provider' && value !== 'self-hosted') {
       next.baseUrl = ''
       next.model = ''
-      if (String(next.apiKey || '').trim().toLowerCase() === 'ollama') {
+      // Fresh cloud pick from None / self-hosted: start with an empty key so the
+      // newly mounted password field is not filled by browser autofill leftovers
+      // or the self-hosted "ollama" placeholder.
+      if (!prevProvider || prevProvider === 'self-hosted'
+          || String(next.apiKey || '').trim().toLowerCase() === 'ollama') {
         next.apiKey = ''
       }
+    }
+    // Self-hosted hides the API key field; clear any leftover cloud key from the form.
+    if (key === 'provider' && value === 'self-hosted') {
+      next.apiKey = ''
     }
     setLocal(next)
     onSettingsChange(next)
   }
   const setUserField = (key) => (e) => onUserChange({ ...user, [key]: e.target.value })
 
+  const providerChosen = Boolean(String(local.provider || '').trim())
+  const selfHosted = String(local.provider || '').trim() === 'self-hosted'
+  const hasUnsavedSelfHosted = selfHosted && Boolean(
+    String(local.baseUrl || '').trim() || String(local.model || '').trim(),
+  )
+  const clearingProvider = !providerChosen && keySaved
   const status = llmCryptoError
     ? 'Stored key could not be decrypted — enter a new key'
-    : keySaved
-      ? 'Key saved'
-      : local.apiKey
-        ? 'Unsaved changes'
-        : 'No key configured'
+    : clearingProvider
+      ? 'Unsaved changes'
+      : keySaved
+        ? 'Key saved'
+        : !providerChosen
+          ? 'No provider configured'
+          : (local.apiKey || hasUnsavedSelfHosted)
+            ? 'Unsaved changes'
+            : 'No key configured'
   const statusClass = llmCryptoError
     ? 'settings-key-status-warn'
-    : keySaved
+    : keySaved && !clearingProvider
       ? 'settings-key-status-ok'
-      : local.apiKey
+      : clearingProvider || local.apiKey || hasUnsavedSelfHosted
         ? 'settings-key-status-warn'
         : 'settings-key-status-none'
 
@@ -872,28 +891,39 @@ export default function Settings({
             Save the key here before AI-assisted steps.
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-4">
-          <div className="flex flex-col gap-1.5">
+        <div className={`grid gap-4 ${providerChosen && !selfHosted ? 'grid-cols-2' : 'grid-cols-1'}`}>
+          <div className="flex min-w-0 flex-col gap-1.5">
             <label className={fieldLabelClass}>Provider</label>
-            <select className={inputClass} value={local.provider} onChange={setField('provider')}>
+            <select className={`${inputClass} w-full`} value={local.provider || ''} onChange={setField('provider')}>
+              <option value="">None</option>
               {PROVIDERS.map((p) => (
                 <option key={p.value} value={p.value}>{p.label}</option>
               ))}
             </select>
           </div>
-          <div className="flex flex-col gap-1.5">
-            <label className={fieldLabelClass}>API key</label>
-            <input
-              className={inputClass}
-              type="password"
-              value={local.apiKey}
-              onChange={setField('apiKey')}
-              autoComplete="off"
-              spellCheck={false}
-            />
-          </div>
+          {providerChosen && !selfHosted ? (
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <label className={fieldLabelClass} htmlFor="dhara-llm-api-key">API key</label>
+              <input
+                key={`llm-key-${local.provider || 'none'}`}
+                id="dhara-llm-api-key"
+                name="dhara-llm-api-key"
+                className={`${inputClass} w-full`}
+                type="password"
+                value={local.apiKey}
+                onChange={setField('apiKey')}
+                autoComplete="new-password"
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+                data-1p-ignore="true"
+                data-lpignore="true"
+                data-form-type="other"
+              />
+            </div>
+          ) : null}
         </div>
-        {local.provider === 'self-hosted' ? (
+        {selfHosted ? (
           <div className="grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-1.5">
               <label className={fieldLabelClass}>Base URL</label>
@@ -905,9 +935,6 @@ export default function Settings({
                 autoComplete="off"
                 spellCheck={false}
               />
-              <div className="text-[12px] text-ink-muted">
-                OpenAI-compatible endpoint. On Dhara Desktop with Ollama: http://127.0.0.1:11434/v1
-              </div>
             </div>
             <div className="flex flex-col gap-1.5">
               <label className={fieldLabelClass}>Model</label>
@@ -929,6 +956,7 @@ export default function Settings({
           <Button
             onClick={() => {
               // Persist the form's local value (not a click event / stale context).
+              // None: clears the stored key. Self-hosted: AppContext fills ollama when blank.
               onSaveKey(local)
             }}
           >
@@ -940,13 +968,14 @@ export default function Settings({
 
       {typeof window !== 'undefined' && window.dharaDesktop?.isDesktop ? (
         <LocalModelCard
-          applyLocalModel={({ provider, baseUrl, model, apiKeyPlaceholder }) => {
+          applyLocalModel={({ provider, baseUrl, model }) => {
+            // API key field is hidden for self-hosted; Save injects the ollama placeholder.
             setLocal((prev) => ({
               ...prev,
               provider,
               baseUrl,
               model,
-              apiKey: (prev.apiKey || '').trim() ? prev.apiKey : apiKeyPlaceholder,
+              apiKey: '',
             }))
           }}
         />
@@ -978,49 +1007,82 @@ export default function Settings({
             <div className="-mt-2.5 text-sm text-ink-soft">Controls how new dataset IDs are generated.</div>
             <div className="grid grid-cols-2 gap-4">
               <div className="flex flex-col gap-1.5">
-                <label className={fieldLabelClass}>Prefix</label>
+                <label className={fieldLabelClass}>
+                  Prefix <span className="text-coral" aria-hidden="true">*</span>
+                </label>
                 <input
                   className={inputClass}
                   type="text"
+                  required
+                  aria-required="true"
                   value={datasetIdConfig.prefix}
                   onChange={setDatasetIdField('prefix')}
-                  placeholder="DDI_DES_DEL"
                 />
+                <div className="text-[12px] text-ink-muted">
+                  Catalogue code, state, and department only (e.g. DDI · DEL · DES).
+                  Leave empty until you set it — nothing is preselected.
+                </div>
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className={fieldLabelClass}>Separator</label>
+                <label className={fieldLabelClass}>
+                  Separator <span className="text-coral" aria-hidden="true">*</span>
+                </label>
                 <input
                   className={inputClass}
                   type="text"
+                  required
+                  aria-required="true"
                   value={datasetIdConfig.separator}
                   onChange={setDatasetIdField('separator')}
-                  placeholder="_"
                 />
+                <div className="text-[12px] text-ink-muted">
+                  Character between ID parts (e.g. '_', '-').
+                </div>
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className={fieldLabelClass}>Statistics</label>
+                <label className={fieldLabelClass}>
+                  Statistics <span className="text-coral" aria-hidden="true">*</span>
+                </label>
                 <select
                   className={inputClass}
+                  required
+                  aria-required="true"
                   value={datasetIdConfig.statistics}
                   onChange={setDatasetIdField('statistics')}
                 >
+                  <option value="">Select statistics</option>
                   {STATISTICS_OPTIONS.map((opt) => (
                     <option key={opt} value={opt}>{opt}</option>
                   ))}
                 </select>
+                <div className="text-[12px] text-ink-muted">
+                  Domain short form in the ID (e.g. Vital Statistics → VS). Nothing preselected.
+                </div>
               </div>
             </div>
             <div className="rounded-lg border border-line bg-[#FFFCF6] px-3 py-2.5 text-[12.5px] text-ink-soft">
-              Example catalogue ID:{' '}
-              <span className="font-mono text-[12px] font-semibold text-ink">
-                {[
-                  datasetIdConfig.prefix,
-                  statisticsShortForm(datasetIdConfig.statistics),
-                  '00042',
-                ].join(datasetIdConfig.separator || '_')}
-              </span>
-              <span className="mt-1 block text-[11.5px]">
-                Prefix + statistics short form + a zero-padded sequence (e.g. 00042). Assigned when tables are extracted, shown in Preview, and kept at publish. Numbers are never reused.
+              <div className="text-[12px] font-semibold text-ink">How a dataset ID is built</div>
+              <div className="mt-1.5 font-mono text-[11.5px] leading-relaxed text-ink">
+                Catalogue code · State · Department · Statistics · Table · Slice · Year · Version
+              </div>
+              <div className="mt-1 font-mono text-[12px] font-semibold text-ink">
+                {(() => {
+                  const sep = datasetIdConfig.separator || '_'
+                  const prefix = String(datasetIdConfig.prefix || '').trim() || 'DDI_DEL_DES'
+                  const stats = statisticsShortForm(datasetIdConfig.statistics)
+                  return `${[prefix, stats, 'B20', 'URBAN', '2024', 'V1'].join(sep)}`
+                })()}
+              </div>
+              <span className="mt-1.5 block text-[11.5px] leading-snug">
+                Example: catalogue code DDI, state DEL, department DES, then statistics short form
+                ({statisticsShortForm(datasetIdConfig.statistics)}), table, slice, year, and version.
+                This Prefix field is the first three parts. Statistics is chosen above; later parts
+                come from the dataset. Assigned at extraction, shown in Preview, kept at publish.
+                {!String(datasetIdConfig.prefix || '').trim()
+                || !String(datasetIdConfig.separator || '').trim()
+                || !String(datasetIdConfig.statistics || '').trim()
+                  ? ' Set prefix, separator, and statistics above to use your own stem in new IDs.'
+                  : ''}
               </span>
             </div>
             <div className="flex items-center gap-3.5">

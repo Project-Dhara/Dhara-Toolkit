@@ -8,7 +8,17 @@ const NMDS_REQUIRED_SECTIONS_KEY = 'dhara.nmdsRequiredSections'
 const NMDS_REQUIRED_FIELDS_KEY = 'dhara.nmdsRequiredFields'
 const SDG_REQUIRED_FIELDS_KEY = 'dhara.sdgRequiredFields'
 
-export const STATISTICS_OPTIONS = ['Vital Statistics', 'Labour Statistics', 'Industrial Statistics']
+/** Statistics domains for Dataset ID stems (annexure Demographic/Social + Economic). */
+export const STATISTICS_OPTIONS = [
+  'Vital Statistics',
+  'Labour Statistics',
+  'Education Statistics',
+  'Health Statistics',
+  'Transport Statistics',
+  'Economic Accounts',
+  'Industrial Statistics',
+  'Mining, Manufacturing, Construction',
+]
 
 export const METADATA_STANDARD_OPTIONS = [
   { value: 'nmds', label: 'Metadata(NMDS)' },
@@ -20,9 +30,10 @@ export type MetadataStandard = (typeof METADATA_STANDARD_OPTIONS)[number]['value
 export const DEFAULT_METADATA_STANDARD: MetadataStandard = 'nmds'
 
 export const DEFAULT_DATASET_ID_CONFIG = {
-  prefix: 'DDI_DES_DEL',
-  separator: '_',
-  statistics: 'Vital Statistics',
+  // Empty until the steward sets catalogue stem, separator, and statistics domain.
+  prefix: '',
+  separator: '',
+  statistics: '',
 }
 
 export const DEFAULT_METADATA_REQUIRED_FIELDS = {
@@ -85,13 +96,29 @@ export function setDatasetIdConfig(config: unknown) {
   writeJson(DATASET_ID_KEY, config)
 }
 
+/** True when prefix, separator, and statistics are all set (required before upload). */
+export function isDatasetIdConfigComplete(config?: { prefix?: string; separator?: string; statistics?: string }) {
+  const cfg = config || getDatasetIdConfig()
+  return Boolean(
+    String(cfg.prefix || '').trim()
+    && String(cfg.separator || '').trim()
+    && String(cfg.statistics || '').trim(),
+  )
+}
+
 /** Short form used in generated table / dataset IDs (Vital Statistics → VS). */
 export function statisticsShortForm(statistics?: string) {
-  const label = String(statistics || DEFAULT_DATASET_ID_CONFIG.statistics).trim()
+  const label = String(statistics || '').trim()
+  if (!label) return 'VS' // illustrative / backend fallback when unset
   const known: Record<string, string> = {
     'Vital Statistics': 'VS',
     'Labour Statistics': 'LS',
+    'Education Statistics': 'ES',
+    'Health Statistics': 'HS',
+    'Transport Statistics': 'TS',
+    'Economic Accounts': 'EA',
     'Industrial Statistics': 'IS',
+    'Mining, Manufacturing, Construction': 'MMC',
   }
   if (known[label]) return known[label]
   const initials = label.match(/[A-Za-z0-9]+/g)?.map((w) => w[0]?.toUpperCase() || '').join('') || 'STAT'

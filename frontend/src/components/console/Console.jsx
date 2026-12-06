@@ -17,8 +17,10 @@ import { useConsolePipeline } from './useConsolePipeline'
 import ClassifyBreadcrumb from './classify/ClassifyBreadcrumb'
 import StageSubstepBreadcrumb from './StageSubstepBreadcrumb'
 import LlmKeyRequiredBanner from '../LlmKeyRequiredBanner'
+import DatasetIdConfigRequiredBanner from '../DatasetIdConfigRequiredBanner'
 import Button from '../ui/Button'
 import { useApp } from '../../context/AppContext'
+import { isDatasetIdConfigComplete } from '../../lib/settingsConfig'
 import {
   goToConsoleFiles,
   leaveAppendFilesToPdfStep,
@@ -29,8 +31,15 @@ import { namesFromPreviewDatasets } from '../../lib/existingDatasetNames'
 export default function Console({ hasKey, onGoSettings, onGoDashboard, onGoCatalogue, onUploadAnother }) {
   const { keySaved } = useApp()
   const hasLlmKey = hasKey || keySaved
+  const datasetIdReady = isDatasetIdConfigComplete()
+  // LLM key is optional at upload (banner warns); Dataset ID config is required.
+  const uploadsReady = datasetIdReady
   const router = useRouter()
   const [filesReturnOpen, setFilesReturnOpen] = useState(false)
+  const goToDatasetIdSettings = useCallback(
+    () => router.push('/settings?tab=dataset'),
+    [router],
+  )
   const {
     STATUS_TRANSITIONS,
     addPendingDatasetFiles,
@@ -110,9 +119,9 @@ export default function Console({ hasKey, onGoSettings, onGoDashboard, onGoCatal
   const step1Processing = pdfUploading
 
   const handleStartStep1Processing = useCallback(() => {
-    if (step1Processing || !hasLlmKey) return
+    if (step1Processing || !uploadsReady) return
     if (pendingDatasetFiles.length > 0) startDatasetProcessing()
-  }, [step1Processing, hasLlmKey, pendingDatasetFiles.length, startDatasetProcessing])
+  }, [step1Processing, uploadsReady, pendingDatasetFiles.length, startDatasetProcessing])
 
   const requestHarmonisation = () => {
     if (goToHarmRef.current) goToHarmRef.current()
@@ -288,6 +297,9 @@ export default function Console({ hasKey, onGoSettings, onGoDashboard, onGoCatal
         <div style={{ display: statusPage ? 'none' : undefined }}>
         {step === 1 && (
           <div className="flex flex-col gap-6">
+            {!datasetIdReady && (
+              <DatasetIdConfigRequiredBanner onGoSettings={goToDatasetIdSettings} />
+            )}
             {!hasLlmKey && <LlmKeyRequiredBanner onGoSettings={onGoSettings} />}
             <UploadChoice
               choice={uploadChoice}
@@ -303,7 +315,9 @@ export default function Console({ hasKey, onGoSettings, onGoDashboard, onGoCatal
               metadataFiles={step1MetadataFiles}
               onMetadataFilesAdd={addStep1MetadataFiles}
               onMetadataFileRemove={removeStep1MetadataFile}
-              disabled={!hasLlmKey}
+              disabled={!uploadsReady}
+              disabledTitle="Dataset ID not configured"
+              disabledBody="Set prefix, separator, and statistics in Settings before uploading."
               appendMode={appendUi}
               onCancelAppend={appendUi ? () => leaveAppendMode() : undefined}
               cancelAppendLabel={cancelAppendLabel}

@@ -122,6 +122,9 @@ export function UploadChoice({
   onMetadataFileRemove,
   sqlPanel,
   disabled = false,
+  /** When uploads are blocked, optional copy for the dataset drop zone. */
+  disabledTitle = 'Dataset ID not configured',
+  disabledBody = 'Set prefix, separator, and statistics in Settings before uploading.',
   /** Filenames already extracted in the current job (append mode). */
   existingDatasetNames = [],
   appendMode = false,
@@ -256,9 +259,9 @@ export function UploadChoice({
                   </>
                 ) : disabled ? (
                   <>
-                    <div className="text-[15px] font-semibold tracking-tight text-ink">LLM key required</div>
+                    <div className="text-[15px] font-semibold tracking-tight text-ink">{disabledTitle}</div>
                     <div className="max-w-[280px] text-[13px] leading-snug text-ink-soft">
-                      Save an API key in Settings before uploading PDF, XLSX, or SQL datasets.
+                      {disabledBody}
                     </div>
                   </>
                 ) : appendMode ? (
