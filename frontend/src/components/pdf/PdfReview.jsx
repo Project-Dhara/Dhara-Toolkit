@@ -43,7 +43,11 @@ import {
 } from './PdfReviewAtoms'
 import { TableDetail, TableTitleDisplay } from './TableDetail'
 import FilesReturnChoiceDialog from '../console/FilesReturnChoiceDialog'
-import { beginAppendFilesMode, goToConsoleFiles } from '../../lib/consoleSession'
+import {
+  beginAppendFilesMode,
+  goToConsoleFiles,
+  pdfPipelineMaxStepReached,
+} from '../../lib/consoleSession'
 import { namesFromReviewTables } from '../../lib/existingDatasetNames'
 
 export function PdfTableEditorPage({ jobId, tableId }) {
@@ -359,7 +363,10 @@ export default function PdfReview({ jobId, filename, onDone }) {
       }
       clearTimeout(phaseTimer)
       setContinuePhase('group')
-      router.push(`/console/grouping?jobId=${encodeURIComponent(jobId)}`)
+      // Single-table extracts: grouping page auto-continues to metadata.
+      const params = new URLSearchParams({ jobId })
+      if (tablesForContinue.length <= 1) params.set('skipGrouping', '1')
+      router.push(`/console/grouping?${params.toString()}`)
     } catch (e) {
       clearTimeout(phaseTimer)
       setError(e.message || 'Could not continue to grouping')
@@ -700,8 +707,13 @@ export default function PdfReview({ jobId, filename, onDone }) {
     setTablePage(0)
   }
 
-  // Grouping stays locked until there is at least one table to continue with.
-  const reviewMaxStepReached = Array.isArray(tables) && tables.length > 0 ? 3 : 2
+  // At least Grouping (3) once tables exist; keep later stages clickable if the
+  // steward already reached them (persisted pipeline max). Capping at 3 made
+  // Classification unreachable from Preview until Grouping was opened again.
+  const reviewMaxStepReached = Math.max(
+    Array.isArray(tables) && tables.length > 0 ? 3 : 2,
+    pdfPipelineMaxStepReached(jobId),
+  )
 
   if (error && !tables) {
     return (

@@ -252,8 +252,8 @@ def test_death_table_nco_probe_unlocks_under_defaults(monkeypatch):
     assert result["matchable"] is True
     assert "nco_2015" in ids
     nco = next(c for c in result["suggest_candidates"] if c["standard_id"] == "nco_2015")
-    assert nco["hits"] >= 3
-    assert nco["hit_rate"] >= 0.4
+    assert nco["hits"] >= 2
+    assert nco["hit_rate"] >= 0.3
 
 
 @pytest.mark.skipif(

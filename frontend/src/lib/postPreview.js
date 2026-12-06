@@ -200,6 +200,60 @@ export function finishEditingMatchGroups(matchResult) {
   }
 }
 
+/** Total tables in a catalogue matchResult (grouped + unmatched). */
+export function countMatchResultTables(matchResult) {
+  if (!matchResult) return 0
+  const grouped = (matchResult.groups || []).reduce(
+    (n, g) => n + ((g.matched_tables || []).length),
+    0,
+  )
+  return grouped + (matchResult.unmatched_tables || []).length
+}
+
+/**
+ * Product grouping is optional. Before metadata, put any unmatched tables into
+ * their own named groups (title / id) so Continue is never blocked — especially
+ * useful for single-table uploads.
+ */
+export function ensureTablesGroupedForContinue(matchResult) {
+  if (!matchResult) return matchResult
+  let groups = (matchResult.groups || []).map((g, i) => ({
+    ...g,
+    workbook_index: i,
+    matched_tables: [...(g.matched_tables || [])],
+  }))
+  const leftover = [...(matchResult.unmatched_tables || [])]
+
+  for (const u of leftover) {
+    const table = u?.table
+    if (!table) continue
+    const name = String(table.title || table.table_id || table.id || 'Untitled table').trim()
+      || 'Untitled table'
+    groups.push({
+      workbook_index: groups.length,
+      file_name: name,
+      metadata: { ...EMPTY_GROUP_METADATA },
+      concepts: [],
+      classifications: {},
+      matched_tables: [{
+        table,
+        inventory_item: null,
+        confidence: u.confidence || 'auto_singleton',
+      }],
+    })
+  }
+
+  groups = groups
+    .filter((g) => (g.matched_tables || []).length > 0)
+    .map((g, i) => ({ ...g, workbook_index: i }))
+
+  return {
+    ...matchResult,
+    groups,
+    unmatched_tables: [],
+  }
+}
+
 export function createMatchGroup(matchResult, name, tableIds) {
   if (!matchResult) return matchResult
   const idSet = new Set(tableIds)

@@ -36,11 +36,11 @@ def probe_sample_size() -> int:
 
 
 def probe_min_hit_count() -> int:
-    return max(1, _env_int("DHARA_CLASSIFY_PROBE_MIN_HIT_COUNT", 3))
+    return max(1, _env_int("DHARA_CLASSIFY_PROBE_MIN_HIT_COUNT", 2))
 
 
 def probe_min_hit_rate() -> float:
-    return min(1.0, max(0.0, _env_float("DHARA_CLASSIFY_PROBE_MIN_HIT_RATE", 0.4)))
+    return min(1.0, max(0.0, _env_float("DHARA_CLASSIFY_PROBE_MIN_HIT_RATE", 0.3)))
 
 
 def probe_fuzzy_threshold() -> float:

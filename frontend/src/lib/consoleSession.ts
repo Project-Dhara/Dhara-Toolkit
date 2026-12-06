@@ -10,13 +10,11 @@ const NCO_JOB_PREFIX = 'dhara:nco-job:'
 const CONSOLE_TABLE_EDIT_PREFIX = 'dhara_console_table_edit_v1_'
 const KYDS_SAVED_SESSION_KEY = 'dhara_kyds_saved_v1'
 
+/** Browser keys wiped on logout / start-over.
+ * Settings prefs stay: Dataset ID, Metadata configuration (standard + required
+ * NMDS/SDG fields), etc. — same as dhara.datasetIdConfig (never listed here).
+ */
 const WORKSPACE_LOCAL_KEYS = [
-  'dhara.datasetIdConfig',
-  'dhara.metadataRequiredFields',
-  'dhara.metadataStandard',
-  'dhara.nmdsRequiredSections',
-  'dhara.nmdsRequiredFields',
-  'dhara.sdgRequiredFields',
   'dhara.llmProvider',
   'dhara-console-table-edit',
   'dhara-pdf-table-edit',

@@ -4,14 +4,13 @@ import { useEffect, useState } from 'react'
 import { ArrowRight, Check, Download } from 'lucide-react'
 import Button from '../ui/Button'
 import { downloadCatalogueGroupsZip } from '../../lib/catalogueDownload'
-import { publicApiDatasetsUrl, publicMcpUrl } from '../../lib/publicUrls'
+import { publicMcpUrl } from '../../lib/publicUrls'
 
 // Confirmation screen after Continue to publish writes the release to Postgres.
 
 const PUBLISH_STEPS = [
   'Validating harmonised columns',
   'Writing metadata record',
-  'Registering API endpoint',
   'Registering MCP endpoint',
 ]
 
@@ -51,8 +50,6 @@ export default function Publish({
     const one = String(metadataId || '').trim()
     return one ? [one] : []
   })()
-  const idBase = sessionIds[0] || 'DHARA_NEW_RELEASE'
-  const apiUrl = publicApiDatasetsUrl(idBase)
   const mcpUrl = publicMcpUrl()
 
   const copy = (label, text) => {
@@ -133,34 +130,41 @@ export default function Publish({
         </div>
       </div>
 
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-3.5">
-        <div className="flex min-w-0 flex-col gap-3 rounded-[10px] border border-line bg-white p-5">
-          <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-[#8E9398]"><span className="h-2 w-2 flex-none rounded-sm bg-green" />API endpoint</div>
-          <div className="text-sm leading-relaxed text-ink-soft">List tables in this published group as JSON.</div>
-          <div className="flex items-center gap-2">
-            <div className="flex-1 truncate rounded-md border border-line bg-[#F7F3EA] px-2.5 py-2.5 text-[11.5px] text-ink">{apiUrl}</div>
-            <button className="flex h-[34px] flex-none items-center rounded-md border border-line bg-white px-3.5 text-[13px] font-semibold text-teal" onClick={() => copy('api', apiUrl)}>{copied === 'api' ? 'Copied' : 'Copy'}</button>
-          </div>
-          <div className="text-[11.5px] text-[#8E9398]">GET · token in Authorization header</div>
+      <div className="flex flex-col gap-3 rounded-[10px] border border-line bg-white px-[22px] py-5">
+        <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-[#8E9398]">
+          <span className="h-2 w-2 flex-none rounded-sm bg-teal" />
+          MCP endpoint
         </div>
-
-        <div className="flex min-w-0 flex-col gap-3 rounded-[10px] border border-line bg-white p-5">
-          <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-[#8E9398]"><span className="h-2 w-2 flex-none rounded-sm bg-teal" />MCP endpoint</div>
-          <div className="text-sm leading-relaxed text-ink-soft">Point an assistant at the catalogue and it can query this release.</div>
-          <div className="flex items-center gap-2">
-            <div className="flex-1 truncate rounded-md border border-line bg-[#F7F3EA] px-2.5 py-2.5 text-[11.5px] text-ink">{mcpUrl}</div>
-            <button className="flex h-[34px] flex-none items-center rounded-md border border-line bg-white px-3.5 text-[13px] font-semibold text-teal" onClick={() => copy('mcp', mcpUrl)}>{copied === 'mcp' ? 'Copied' : 'Copy'}</button>
+        <div className="text-sm leading-relaxed text-ink-soft">
+          Point an assistant at the catalogue and it can query this release.
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1 truncate rounded-md border border-line bg-[#F7F3EA] px-2.5 py-2.5 text-[11.5px] text-ink">
+            {mcpUrl}
           </div>
-          <div className="text-[11.5px] text-[#8E9398]">Streamable HTTP · published reads open (set MCP_HTTP_AUTH=jwt to lock)</div>
-          <div className="flex flex-wrap gap-1.5">
-            {MCP_TOOLS.map((t) => <span className="rounded-full border border-line bg-cream px-2.5 py-1 text-[11.5px] text-ink-soft" key={t}>{t}</span>)}
-          </div>
+          <button
+            type="button"
+            className="flex h-[34px] flex-none items-center rounded-md border border-line bg-white px-3.5 text-[13px] font-semibold text-teal"
+            onClick={() => copy('mcp', mcpUrl)}
+          >
+            {copied === 'mcp' ? 'Copied' : 'Copy'}
+          </button>
+        </div>
+        <div className="text-[11.5px] text-[#8E9398]">
+          Streamable HTTP · published reads open (set MCP_HTTP_AUTH=jwt to lock)
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {MCP_TOOLS.map((t) => (
+            <span className="rounded-full border border-line bg-cream px-2.5 py-1 text-[11.5px] text-ink-soft" key={t}>
+              {t}
+            </span>
+          ))}
         </div>
       </div>
 
       <div className="flex flex-col gap-3.5 rounded-[10px] border border-line bg-white px-[22px] py-5">
         <div className="text-[15px] font-semibold text-ink">Release details</div>
-        <div className="grid grid-cols-[1fr_1.4fr_0.6fr] gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_1.4fr_0.6fr]">
           <div className="flex flex-col gap-1.5">
             <label className={fieldLabelClass}>Access</label>
             <select className={selectClass} value={access} onChange={(e) => setAccess(e.target.value)}>

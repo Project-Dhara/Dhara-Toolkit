@@ -220,7 +220,7 @@ export default function ReconcileIds({ tables, onContinue, extraAction, visibleI
               : 'hover:bg-sage/50'
 
           const hint = status === 'fix'
-            ? `${scopedMismatched.length} table${scopedMismatched.length !== 1 ? 's' : ''} require Source Table ID / Title verification before grouping.`
+            ? `${scopedMismatched.length} table${scopedMismatched.length !== 1 ? 's' : ''} require Source Table ID / Title verification before continuing.`
             : status === 'ai'
               ? 'Source Table ID and/or Title were completed by AI and require confirmation.'
               : 'Source Table ID and Title match validation. Open this panel to make changes if needed.'

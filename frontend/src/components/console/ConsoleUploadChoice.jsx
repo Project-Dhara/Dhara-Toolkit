@@ -22,7 +22,7 @@ export function stepInfoFor(step) {
     },
     {
       title: 'Grouping',
-      purpose: 'Confirm which tables belong together — every table needs a group before you can add metadata.',
+      purpose: 'Optionally group tables into products. Single-table files skip this; unmatched tables can continue as their own groups.',
       next: 'Next: add metadata for each group.',
     },
     {

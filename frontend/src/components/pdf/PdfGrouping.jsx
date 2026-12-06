@@ -20,6 +20,8 @@ import { STATUS_TRANSITIONS, groupingToMetadataTransition } from '../../lib/cons
 import { fetchMineKydsFilled } from '../../lib/kydsFilled'
 import {
   applySuggestedUntitledMerge,
+  countMatchResultTables,
+  ensureTablesGroupedForContinue,
   fillGroupMetadataForMatchResult,
   matchResultToPdfSavePayload,
   pdfGroupingToMatchResult,
@@ -124,6 +126,7 @@ export default function PdfGrouping({ jobId }) {
     () => parsePipelineStepParam(searchParams?.get('step')),
     [searchParams],
   )
+  const skipGrouping = searchParams?.get('skipGrouping') === '1'
   const initialStep = requestedStep ?? persisted?.pipelineStep ?? 3
 
   const [filename, setFilename] = useState(persisted?.filename ?? '')
@@ -351,17 +354,20 @@ export default function PdfGrouping({ jobId }) {
     runPropose(false)
   }
 
-  const saveAndContinue = async () => {
+  const saveAndContinue = useCallback(async () => {
     if (!matchResult) return
-    if ((matchResult.unmatched_tables || []).length > 0) {
-      setToast('Assign every table to a group before continuing.')
-      return
-    }
-    if (!(matchResult.groups || []).length) {
-      setToast('Create at least one group before continuing.')
-      return
-    }
     if (metadataFilling || saving || statusPage) return
+
+    const prepared = ensureTablesGroupedForContinue(matchResult)
+    const tableCount = (prepared.groups || []).reduce(
+      (n, g) => n + (g.matched_tables || []).length,
+      0,
+    )
+    if (!tableCount) {
+      setToast('No tables to continue with.')
+      return
+    }
+    setMatchResult(prepared)
 
     setSaving(true)
     setMetadataFilling(true)
@@ -370,7 +376,7 @@ export default function PdfGrouping({ jobId }) {
 
     const fillWork = async () => {
       try {
-        const payload = matchResultToPdfSavePayload(matchResult)
+        const payload = matchResultToPdfSavePayload(prepared)
         const res = await fetch(
           `/api/pdf/jobs/${jobId}/grouping`,
           withAuthHeaders({
@@ -384,7 +390,7 @@ export default function PdfGrouping({ jobId }) {
           throw new Error(body.detail || 'Could not save grouping')
         }
 
-        const filled = await fillGroupMetadataForMatchResult(matchResult, {
+        const filled = await fillGroupMetadataForMatchResult(prepared, {
           withAuthHeaders,
           withLlmKeyHeaders,
           getMetadataStandard,
@@ -425,7 +431,23 @@ export default function PdfGrouping({ jobId }) {
         }
       },
     })
-  }
+  }, [
+    matchResult, metadataFilling, saving, statusPage, jobId, isSelfHosted,
+  ])
+
+  // Single-table Preview continue: skip the grouping UI and open metadata.
+  const skipGroupingOnceRef = useRef(false)
+  useEffect(() => {
+    if (!skipGrouping || skipGroupingOnceRef.current) return
+    if (loading || !matchResult || statusPage || metadataFilling || saving) return
+    if (pipelineStep !== 3) return
+    if (countMatchResultTables(matchResult) > 1) return
+    skipGroupingOnceRef.current = true
+    void saveAndContinue()
+  }, [
+    skipGrouping, loading, matchResult, statusPage, metadataFilling, saving,
+    pipelineStep, saveAndContinue,
+  ])
 
   const requestHarmonisation = () => {
     if (goToHarmRef.current) goToHarmRef.current()

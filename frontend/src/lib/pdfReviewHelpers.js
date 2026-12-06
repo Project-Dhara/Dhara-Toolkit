@@ -1791,6 +1791,11 @@ export function displayTitle(table) {
   // Prefer the descriptive caption alone. Do not prefix ``TABLE: D-14 —``.
   const descriptive = descriptiveTableTitle(table)
   if (descriptive) return descriptive
+  // Steward-entered short titles (< 4 chars) are not "auto-usable" but still show.
+  let steward = stripCaptionLabelPrefix((table?.title || '').trim())
+  steward = stripLeadingTableIdComposition(steward, table?.banner_table_id)
+  steward = steward.replace(/[\r\n]+/g, ' ').replace(/[ \t]{2,}/g, ' ').trim()
+  if (steward && !isBareTableIdLabel(steward)) return steward
   // No real title in the sheet → fall back to the table-id banner only.
   const banner = String(table?.banner_table_id || '').trim()
   if (banner) return banner
@@ -1800,9 +1805,14 @@ export function displayTitle(table) {
 }
 
 
-/** True when the steward sees no usable descriptive title (id-only does not count). */
+/** True when the steward sees no descriptive title (id-only does not count). */
 export function tableHasMissingTitle(table) {
-  return !descriptiveTableTitle(table)
+  // Any non-empty steward title counts — including short ones they typed.
+  let t = stripCaptionLabelPrefix((table?.title || '').trim())
+  t = stripLeadingTableIdComposition(t, table?.banner_table_id)
+  t = t.replace(/[\r\n]+/g, ' ').replace(/[ \t]{2,}/g, ' ').trim()
+  if (t && !isBareTableIdLabel(t)) return false
+  return true
 }
 
 
@@ -1814,7 +1824,8 @@ export function titleForEdit(table) {
   // Titles are a single logical line; soft-wrap in the UI, never hard breaks.
   t = t.replace(/[\r\n]+/g, ' ').replace(/[ \t]{2,}/g, ' ').trim()
   if (!t || isBareTableIdLabel(t)) return ''
-  if (!isUsableTableTitle(t, table?.columns)) return ''
+  // Do not blank short / auto-"unusable" titles here — stewards may enter them.
+  // isUsableTableTitle stays for extract/review heuristics only.
   return t
 }
 

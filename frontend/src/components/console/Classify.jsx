@@ -1836,20 +1836,6 @@ export default function Classify({
 
   return (
     <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-4">
-      {!hasLlmKey && (
-        <div className="rounded-lg border border-[#f3c98b] bg-[#fffaf1] px-4 py-3 text-sm leading-relaxed text-[#8a5a12]">
-          <strong>LLM key not configured</strong>
-          <div className="mt-1">
-            Add your API key in Settings for Fill with AI and NCO matching suggestions. Classification still works without it.
-          </div>
-          {onGoSettings && (
-            <div className="mt-3">
-              <Button type="button" onClick={onGoSettings}>Open Settings</Button>
-            </div>
-          )}
-        </div>
-      )}
-
       {loading && (
         <div className={`${cardClass} p-[18px]`}>Loading classified columns…</div>
       )}
