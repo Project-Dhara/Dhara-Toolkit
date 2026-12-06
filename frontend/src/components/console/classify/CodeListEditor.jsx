@@ -6,7 +6,7 @@ import {
   columnOffersLgdSuggest,
   isOccupationColumn,
   relatedAliasCount,
-  resolveSuggestStandards,
+  standardsForSuggestPicker,
 } from '../../../lib/classifyColumns'
 import NcoSuggestPanel from './NcoSuggestPanel'
 import LgdSuggestPanel from './LgdSuggestPanel'
@@ -61,8 +61,7 @@ export default function CodeListEditor({
 }) {
   const occupation = isOccupationColumn(column.name)
   const classificationEligible = columnOffersClassificationSuggest(column.name, column)
-  const probeStandards = resolveSuggestStandards(column, classificationStandards)
-  const pickerStandards = probeStandards.length > 0 ? probeStandards : (classificationStandards || [])
+  const pickerStandards = standardsForSuggestPicker(column, classificationStandards)
   // Require an explicit pick whenever more than one catalogue is offered.
   const needsCataloguePick = pickerStandards.length > 1
   const suggestLabel = `Suggest ${classificationStandardName || 'classification'} codes`

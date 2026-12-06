@@ -36,7 +36,12 @@ export function isIndustryColumn(name) {
 
 /** Columns eligible for Suggest under the active classification standard. */
 export function columnOffersClassificationSuggest(name, column = null) {
-  // Values-based probe: prefer backend matchable / suggest_candidates.
+  // Occupation / industry headers always get Suggest (same as backend chip filter),
+  // even when the values probe marks matchable=false — e.g. MOTHER'S_OCCUPATION
+  // with the same labels as Occupation must not lose the NCO button.
+  if (isOccupationColumn(name) || isIndustryColumn(name)) return true
+
+  // Values-based probe for other headers.
   if (column && typeof column === 'object') {
     if (column.matchable === true) return true
     if (Array.isArray(column.suggest_candidates) && column.suggest_candidates.length > 0) {
@@ -47,8 +52,7 @@ export function columnOffersClassificationSuggest(name, column = null) {
       return false
     }
   }
-  // Legacy header heuristic when probe metadata is absent.
-  return isOccupationColumn(name) || isIndustryColumn(name)
+  return false
 }
 
 /**
@@ -75,6 +79,22 @@ export function columnOffersClassifyChip(column) {
 export function suggestCandidatesForColumn(column) {
   const list = column?.suggest_candidates
   return Array.isArray(list) ? list : []
+}
+
+/**
+ * Catalogues shown in the Suggest dropdown for a column.
+ *
+ * Occupation headers always get every usable standard (NCO + NICs). A values
+ * probe often ranks only NCO for ``Occupation`` while ``MOTHER'S_OCCUPATION``
+ * with empty probe candidates fell back to the full list — same labels must
+ * see the same picker options.
+ */
+export function standardsForSuggestPicker(column, usableStandards) {
+  const list = usableStandards || []
+  if (isOccupationColumn(column?.name)) return list
+  const probed = resolveSuggestStandards(column, list)
+  if (probed.length > 0) return probed
+  return list
 }
 
 /**

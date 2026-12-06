@@ -16,7 +16,7 @@ import {
   columnOffersClassificationSuggest,
   columnOffersLgdSuggest,
   isOccupationColumn,
-  resolveSuggestStandards,
+  standardsForSuggestPicker,
   rowMapped,
   cloneCodeRows,
   collapseEquivalentColumns,
@@ -153,22 +153,19 @@ export default function Classify({
 
   const defaultStandardForColumn = (colName) => {
     const col = columnByName(colName)
-    const probed = resolveSuggestStandards(col, usableStandards)
-    if (probed.length === 1) return probed[0]
-    // Multi-candidate (or several catalogues with no single probe winner): steward must pick.
-    if (probed.length > 1) return null
-    const list = usableStandards
-    if (!list.length) return null
-    if (list.length > 1) return null
-    return list[0]
+    const offered = standardsForSuggestPicker(col, usableStandards)
+    if (offered.length === 1) return offered[0]
+    // Multi-catalogue (occupation columns offer NCO+NICs): steward must pick.
+    if (offered.length > 1) return null
+    return null
   }
 
   const standardIdForColumn = (colName) => {
     const existing = columnStandardId[colName]
     const col = columnByName(colName)
-    const probed = resolveSuggestStandards(col, usableStandards)
-    const allowed = probed.length
-      ? new Set(probed.map((s) => Number(s.id)))
+    const offered = standardsForSuggestPicker(col, usableStandards)
+    const allowed = offered.length
+      ? new Set(offered.map((s) => Number(s.id)))
       : null
     if (
       existing != null
