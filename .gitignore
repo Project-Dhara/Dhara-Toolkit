@@ -48,6 +48,10 @@ frontend/dist/
 # Build output (generated during Render build step)
 backend/static/
 
+# Runtime state written by the running app (regenerated automatically)
+backend/data/classify_probe_cache/
+backend/data/worker_status.json
+
 # OS
 .DS_Store
 Thumbs.db

@@ -1072,25 +1072,25 @@ export default function Settings({
             <div className="rounded-lg border border-line bg-[#FFFCF6] px-3 py-2.5 text-[12.5px] text-ink-soft">
               <div className="text-[12px] font-semibold text-ink">How a dataset ID is built</div>
               <div className="mt-1.5 font-mono text-[11.5px] leading-relaxed text-ink">
-                Catalogue code · State · Department · Data Category · Table · Slice · Year · Version
+                Prefix · Data Category
               </div>
               <div className="mt-1 font-mono text-[12px] font-semibold text-ink">
                 {(() => {
                   const sep = datasetIdConfig.separator || '_'
                   const prefix = String(datasetIdConfig.prefix || '').trim() || 'DDI_DEL_DES'
                   const stats = statisticsShortForm(datasetIdConfig.statistics)
-                  return `${[prefix, stats, 'B20', 'URBAN', '2024', 'V1'].join(sep)}`
+                  return [prefix, stats].join(sep)
                 })()}
               </div>
               <span className="mt-1.5 block text-[11.5px] leading-snug">
                 Example: catalogue code DDI, state DEL, department DES, then data category short form
-                ({statisticsShortForm(datasetIdConfig.statistics)}), table, slice, year, and version.
-                This Prefix field is the first three parts. Data Category is chosen above; later parts
-                come from the dataset. Assigned at extraction, shown in Preview, kept at publish.
+                ({statisticsShortForm(datasetIdConfig.statistics)}). The Prefix field is the first three
+                parts; Data Category is chosen above. Every dataset gets its own unique ID with this start.
+                Assigned at extraction, shown in Preview, kept at publish.
                 {!String(datasetIdConfig.prefix || '').trim()
                 || !String(datasetIdConfig.separator || '').trim()
                 || !String(datasetIdConfig.statistics || '').trim()
-                  ? ' Set prefix, separator, and data category above to use your own stem in new IDs.'
+                  ? ' Set prefix and data category above to use your own start in new IDs.'
                   : ''}
               </span>
             </div>
