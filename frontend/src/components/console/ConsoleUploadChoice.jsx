@@ -124,7 +124,7 @@ export function UploadChoice({
   disabled = false,
   /** When uploads are blocked, optional copy for the dataset drop zone. */
   disabledTitle = 'Dataset ID not configured',
-  disabledBody = 'Set prefix, separator, and statistics in Settings before uploading.',
+  disabledBody = 'Set prefix, separator, and data category in Settings before uploading.',
   /** Filenames already extracted in the current job (append mode). */
   existingDatasetNames = [],
   appendMode = false,

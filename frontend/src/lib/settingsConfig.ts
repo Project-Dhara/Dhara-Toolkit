@@ -7,6 +7,7 @@ const METADATA_STANDARD_KEY = 'dhara.metadataStandard'
 const NMDS_REQUIRED_SECTIONS_KEY = 'dhara.nmdsRequiredSections'
 const NMDS_REQUIRED_FIELDS_KEY = 'dhara.nmdsRequiredFields'
 const SDG_REQUIRED_FIELDS_KEY = 'dhara.sdgRequiredFields'
+const CUSTOM_DATA_CATEGORIES_KEY = 'dhara.customDataCategories'
 
 /** Statistics domains for Dataset ID stems (annexure Demographic/Social + Economic). */
 export const STATISTICS_OPTIONS = [
@@ -123,6 +124,27 @@ export function statisticsShortForm(statistics?: string) {
   if (known[label]) return known[label]
   const initials = label.match(/[A-Za-z0-9]+/g)?.map((w) => w[0]?.toUpperCase() || '').join('') || 'STAT'
   return initials.slice(0, 6)
+}
+
+/** Steward-typed Data Category values, offered alongside the built-in list. */
+export function getCustomDataCategories(): string[] {
+  try {
+    const raw = localStorage.getItem(CUSTOM_DATA_CATEGORIES_KEY)
+    const parsed = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed.filter((v) => typeof v === 'string' && v.trim()) : []
+  } catch {
+    return []
+  }
+}
+
+export function addCustomDataCategory(value?: string) {
+  const label = String(value || '').trim()
+  if (!label) return
+  const lower = label.toLowerCase()
+  if (STATISTICS_OPTIONS.some((opt) => opt.toLowerCase() === lower)) return
+  const existing = getCustomDataCategories()
+  if (existing.some((opt) => opt.toLowerCase() === lower)) return
+  writeJson(CUSTOM_DATA_CATEGORIES_KEY, [...existing, label])
 }
 
 /** Payload for upload APIs so the backend stamps the same ID shape as Settings. */

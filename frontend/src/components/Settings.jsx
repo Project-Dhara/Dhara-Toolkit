@@ -20,6 +20,8 @@ import {
   buildDefaultSdgRequiredFields,
   METADATA_STANDARD_OPTIONS,
   STATISTICS_OPTIONS,
+  getCustomDataCategories,
+  addCustomDataCategory,
 } from '../lib/settingsConfig'
 import { SDG_TOPICS } from '../lib/sdgConcepts'
 import { NMDS_TOPICS } from '../lib/nmdsConcepts'
@@ -649,6 +651,7 @@ export default function Settings({
   )
   const [datasetIdConfig, setDatasetIdConfig] = useState(getDatasetIdConfig)
   const [savedDatasetIdConfig, setSavedDatasetIdConfig] = useState(getDatasetIdConfig)
+  const [customDataCategories, setCustomDataCategories] = useState(getCustomDataCategories)
   const [extraRequiredFields, setExtraRequiredFields] = useState(
     () => normalizeMetadataRequiredFields(getMetadataRequiredFields()),
   )
@@ -760,8 +763,12 @@ export default function Settings({
   }, [activeTab, loadStandards])
 
   const saveDatasetIdConfig = () => {
-    persistDatasetIdConfig(datasetIdConfig)
-    setSavedDatasetIdConfig(datasetIdConfig)
+    const next = { ...datasetIdConfig, statistics: String(datasetIdConfig.statistics || '').trim() }
+    persistDatasetIdConfig(next)
+    setDatasetIdConfig(next)
+    setSavedDatasetIdConfig(next)
+    addCustomDataCategory(next.statistics)
+    setCustomDataCategories(getCustomDataCategories())
   }
 
   const saveMetadataConfig = () => {
@@ -1041,29 +1048,33 @@ export default function Settings({
               </div>
               <div className="flex flex-col gap-1.5">
                 <label className={fieldLabelClass}>
-                  Statistics <span className="text-coral" aria-hidden="true">*</span>
+                  Data Category <span className="text-coral" aria-hidden="true">*</span>
                 </label>
-                <select
+                <input
                   className={inputClass}
+                  type="text"
+                  list="dataset-id-data-category-options"
                   required
                   aria-required="true"
+                  placeholder="Select or type a data category"
                   value={datasetIdConfig.statistics}
                   onChange={setDatasetIdField('statistics')}
-                >
-                  <option value="">Select statistics</option>
-                  {STATISTICS_OPTIONS.map((opt) => (
-                    <option key={opt} value={opt}>{opt}</option>
+                />
+                <datalist id="dataset-id-data-category-options">
+                  {[...STATISTICS_OPTIONS, ...customDataCategories].map((opt) => (
+                    <option key={opt} value={opt} />
                   ))}
-                </select>
+                </datalist>
                 <div className="text-[12px] text-ink-muted">
-                  Domain short form in the ID (e.g. Vital Statistics → VS). Nothing preselected.
+                  Pick from the list or type your own. Short form goes in the ID
+                  (e.g. Vital Statistics → VS; custom names use their initials). Nothing preselected.
                 </div>
               </div>
             </div>
             <div className="rounded-lg border border-line bg-[#FFFCF6] px-3 py-2.5 text-[12.5px] text-ink-soft">
               <div className="text-[12px] font-semibold text-ink">How a dataset ID is built</div>
               <div className="mt-1.5 font-mono text-[11.5px] leading-relaxed text-ink">
-                Catalogue code · State · Department · Statistics · Table · Slice · Year · Version
+                Catalogue code · State · Department · Data Category · Table · Slice · Year · Version
               </div>
               <div className="mt-1 font-mono text-[12px] font-semibold text-ink">
                 {(() => {
@@ -1074,14 +1085,14 @@ export default function Settings({
                 })()}
               </div>
               <span className="mt-1.5 block text-[11.5px] leading-snug">
-                Example: catalogue code DDI, state DEL, department DES, then statistics short form
+                Example: catalogue code DDI, state DEL, department DES, then data category short form
                 ({statisticsShortForm(datasetIdConfig.statistics)}), table, slice, year, and version.
-                This Prefix field is the first three parts. Statistics is chosen above; later parts
+                This Prefix field is the first three parts. Data Category is chosen above; later parts
                 come from the dataset. Assigned at extraction, shown in Preview, kept at publish.
                 {!String(datasetIdConfig.prefix || '').trim()
                 || !String(datasetIdConfig.separator || '').trim()
                 || !String(datasetIdConfig.statistics || '').trim()
-                  ? ' Set prefix, separator, and statistics above to use your own stem in new IDs.'
+                  ? ' Set prefix, separator, and data category above to use your own stem in new IDs.'
                   : ''}
               </span>
             </div>

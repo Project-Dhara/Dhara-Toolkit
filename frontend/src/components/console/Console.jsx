@@ -317,7 +317,7 @@ export default function Console({ hasKey, onGoSettings, onGoDashboard, onGoCatal
               onMetadataFileRemove={removeStep1MetadataFile}
               disabled={!uploadsReady}
               disabledTitle="Dataset ID not configured"
-              disabledBody="Set prefix, separator, and statistics in Settings before uploading."
+              disabledBody="Set prefix, separator, and data category in Settings before uploading."
               appendMode={appendUi}
               onCancelAppend={appendUi ? () => leaveAppendMode() : undefined}
               cancelAppendLabel={cancelAppendLabel}
