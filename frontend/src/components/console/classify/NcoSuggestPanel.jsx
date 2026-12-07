@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import NcoHierarchy from './NcoHierarchy'
+import { isStandardCode } from '../../../lib/classifyColumns'
 
 /** Merge primary + candidates + alternatives, deduped by code. */
 function candidateList(match) {
@@ -98,7 +99,7 @@ function asCandidate(match) {
 /** Grid already has a real code applied (Confirm / auto-fill). */
 function isRowFilled(row) {
   const code = String(row?.code || '').trim()
-  return Boolean(code && code !== '-' && /^\d{1,4}(?:\.\d+)*$/.test(code))
+  return Boolean(code && code !== '-' && isStandardCode(code))
 }
 
 /** Unconfirmed (still need a pick) first; stable order within each group. */

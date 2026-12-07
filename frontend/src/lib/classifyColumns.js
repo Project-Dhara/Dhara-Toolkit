@@ -34,6 +34,26 @@ export function isIndustryColumn(name) {
   )
 }
 
+/**
+ * Display-only header shortcut for industry / NIC columns (mirrors backend
+ * ``_is_industry_display_name``). "Economic activity" and a lone
+ * "activity"/"activities" get no shortcut; they rely on value probing.
+ * Does not change ``isIndustryColumn`` (Suggest availability).
+ */
+const INDUSTRY_ID_TOKENS = new Set(['id', 'ids', 'uuid', 'guid'])
+
+export function isIndustryDisplayColumn(name) {
+  const tokens = String(name || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
+  if (tokens.some((t) => INDUSTRY_ID_TOKENS.has(t))) return false
+  return tokens.some((t) => t.startsWith('industr') || t === 'nic')
+}
+
+/** Non-qualifying catalogues whose probe found at least one hit ("weak match"). */
+export function partialCandidatesForColumn(column) {
+  const list = column?.partial_candidates
+  return Array.isArray(list) ? list : []
+}
+
 /** Columns eligible for Suggest under the active classification standard. */
 export function columnOffersClassificationSuggest(name, column = null) {
   // Occupation / industry headers always get Suggest (same as backend chip filter),
@@ -47,6 +67,8 @@ export function columnOffersClassificationSuggest(name, column = null) {
     if (Array.isArray(column.suggest_candidates) && column.suggest_candidates.length > 0) {
       return true
     }
+    // Weak-match standards: the steward may still choose to run Suggest.
+    if (partialCandidatesForColumn(column).length > 0) return true
     // Explicit false from probe → not Suggest-eligible (manual coding still OK).
     if (column.matchable === false && Array.isArray(column.suggest_candidates)) {
       return false
@@ -56,18 +78,22 @@ export function columnOffersClassificationSuggest(name, column = null) {
 }
 
 /**
- * Suggest-only Classify chips (plan qual→none→No chip).
- * Keep matchable NCO/NIC, occupation/job (manual), or LGD geography.
+ * Classify display rule (mirrors backend ``_is_classify_display_column``).
+ * Structural / value-shape exclusions run first (``isNonClassificationColumn``
+ * and the backend filters); then header exemptions (occupation, industry/NIC),
+ * value probe (matchable / suggest_candidates, LGD), partial-hit retention.
  */
 export function columnOffersClassifyChip(column) {
   if (!column || typeof column !== 'object') return false
+  const name = column.name
+  if (isOccupationColumn(name) || isIndustryDisplayColumn(name)) return true
   if (column.matchable === true) return true
   if (Array.isArray(column.suggest_candidates) && column.suggest_candidates.length > 0) {
     return true
   }
-  const name = column.name
-  if (isOccupationColumn(name)) return true
   if (columnOffersLgdSuggest(name, column.codes)) return true
+  if (Number(column.best_hits) >= 1) return true
+  if (partialCandidatesForColumn(column).length > 0) return true
   // No probe metadata yet (legacy payloads): keep occupation/industry headers only.
   if (column.matchable == null && !Array.isArray(column.suggest_candidates)) {
     return isOccupationColumn(name) || isIndustryColumn(name)
@@ -94,7 +120,13 @@ export function standardsForSuggestPicker(column, usableStandards) {
   if (isOccupationColumn(column?.name)) return list
   const probed = resolveSuggestStandards(column, list)
   if (probed.length > 0) return probed
-  return list
+  const weak = resolveSuggestStandards(
+    { suggest_candidates: partialCandidatesForColumn(column) },
+    list,
+  )
+  if (!weak.length) return list
+  const weakIds = new Set(weak.map((s) => Number(s.id)))
+  return list.map((s) => (weakIds.has(Number(s.id)) ? { ...s, weak_match: true } : s))
 }
 
 /**
@@ -274,6 +306,17 @@ export function columnOffersLgdSuggest(name, codes) {
   return isLgdColumn(name) || valuesLookLikeLgd(codes)
 }
 
+/**
+ * A real catalogue code from a classification standard: NCO (1–4 digits,
+ * optionally dotted like 7212.0100) or NIC (2008 subclass is 5 digits,
+ * 2025 is 6; sections are single letters A–V).
+ */
+export function isStandardCode(code) {
+  const s = String(code ?? '').trim()
+  if (!s) return false
+  return /^\d{1,4}(?:\.\d+)*$/.test(s) || /^\d{5,6}$/.test(s) || /^[A-V]$/.test(s)
+}
+
 export function rowMapped(row) {
   return Boolean(String(row?.code || '').trim()) && Boolean(String(row?.definition || '').trim())
 }
@@ -288,6 +331,14 @@ function sanitizeCode(code, value, definition = '') {
   return String(code ?? '')
 }
 
+/** Reconcile bookkeeping carried on stored entries (origin, not-in-data flag). */
+function entryMeta(row) {
+  const out = {}
+  if (row && row.origin) out.origin = row.origin
+  if (row && row.in_current_data === false) out.in_current_data = false
+  return out
+}
+
 export function cloneCodeRows(codes) {
   return (codes || []).map((row) => {
     const value = row.value ?? ''
@@ -296,6 +347,7 @@ export function cloneCodeRows(codes) {
       code: sanitizeCode(row.code, value, definition),
       value,
       definition,
+      ...entryMeta(row),
     }
   })
 }
@@ -386,6 +438,7 @@ export function mergeCodeLists(lists) {
           code: sanitizeCode(row.code, row.value, row.definition),
           value: row.value ?? '',
           definition: row.definition ?? '',
+          ...entryMeta(row),
         })
         continue
       }

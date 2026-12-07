@@ -201,7 +201,9 @@ export default function CodeListEditor({
                       <option value="">Select classification code</option>
                     )}
                     {pickerStandards.map((s) => (
-                      <option key={s.id} value={s.id}>{s.name}</option>
+                      <option key={s.id} value={s.id}>
+                        {s.weak_match ? `${s.name} (weak match)` : s.name}
+                      </option>
                     ))}
                   </select>
                 </label>
@@ -358,6 +360,16 @@ export default function CodeListEditor({
                     {ncoNotOccupation && (
                       <div className="mt-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-ink-soft">
                         Not an occupation
+                      </div>
+                    )}
+                    {row.in_current_data === false && (
+                      <div
+                        className="mt-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-ink-soft"
+                        title={row.origin === 'steward'
+                          ? 'Added by a steward; not in the current table data'
+                          : 'Origin unknown, review: not in the current table data'}
+                      >
+                        {row.origin === 'steward' ? 'Not in current data' : 'Origin unknown, review'}
                       </div>
                     )}
                   </td>

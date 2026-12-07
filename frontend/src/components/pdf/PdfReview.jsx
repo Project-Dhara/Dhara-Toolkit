@@ -49,11 +49,30 @@ import {
   pdfPipelineMaxStepReached,
 } from '../../lib/consoleSession'
 import { namesFromReviewTables } from '../../lib/existingDatasetNames'
+import {
+  REVIEW_PROTOCOL_HEADER,
+  REVIEW_PROTOCOL_VERSION,
+  buildContinueTableEntry,
+  buildPatchBody,
+  continueBlockedReason,
+  createClientInstanceId,
+  mergeRefetchedTables,
+  overlayFromTable,
+  tableReviewRev,
+} from '../../lib/reviewTableSync'
+import ReviewConflictDialog from './ReviewConflictDialog'
+
+const REVISION_CONFLICT_MESSAGE = 'This table was saved elsewhere since you opened it. Reload to see the latest version.'
+const REVISION_REQUIRED_MESSAGE = 'This table was updated elsewhere, reload to continue'
 
 export function PdfTableEditorPage({ jobId, tableId }) {
   const [table, setTable] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
+  const clientIdRef = useRef(null)
+  if (!clientIdRef.current) clientIdRef.current = createClientInstanceId()
+  const revRef = useRef(0)
+  const seqRef = useRef(0)
 
   useEffect(() => {
     let cancelled = false
@@ -71,6 +90,7 @@ export function PdfTableEditorPage({ jobId, tableId }) {
         if (cancelled) return
         const found = (data.tables || []).find((t) => String(t.table_id) === String(tableId))
         if (!found) throw new Error(`Table ${tableId} was not found in this job`)
+        revRef.current = tableReviewRev(found)
         setTable(found)
       })
       .catch((e) => {
@@ -83,15 +103,26 @@ export function PdfTableEditorPage({ jobId, tableId }) {
   }, [jobId, tableId])
 
   const saveEdits = async (edits) => {
+    seqRef.current += 1
     const res = await fetch(`/api/pdf/jobs/${encodeURIComponent(jobId)}/tables/${encodeURIComponent(tableId)}`, withAuthHeaders({
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(edits),
+      headers: {
+        'Content-Type': 'application/json',
+        [REVIEW_PROTOCOL_HEADER]: REVIEW_PROTOCOL_VERSION,
+      },
+      body: JSON.stringify(buildPatchBody(edits, {
+        baseRev: revRef.current,
+        editSeq: seqRef.current,
+        clientInstanceId: clientIdRef.current,
+      })),
     }))
+    const body = await res.json().catch(() => ({}))
     if (!res.ok) {
-      const body = await res.json().catch(() => ({}))
-      throw new Error(body.detail || 'Could not save table edits')
+      if (body.code === 'revision_conflict') throw new Error(REVISION_CONFLICT_MESSAGE)
+      if (body.code === 'revision_required') throw new Error(REVISION_REQUIRED_MESSAGE)
+      throw new Error(typeof body.detail === 'string' ? body.detail : 'Could not save table edits')
     }
+    if (Number.isInteger(body.review_rev)) revRef.current = body.review_rev
   }
 
   if (loading) {
@@ -158,6 +189,49 @@ export default function PdfReview({ jobId, filename, onDone }) {
   const stickyFiltersRef = useRef(null)
   const tableCardRefs = useRef(new Map())
   const router = useRouter()
+
+  // Saved-edit sync: one client id per tab (memory only), the last server rev
+  // and composed "base" per table, a per-table PATCH queue, and pending /
+  // failed save tracking so refetches never overwrite unsaved local edits.
+  const clientIdRef = useRef(null)
+  if (!clientIdRef.current) clientIdRef.current = createClientInstanceId()
+  const revsRef = useRef(new Map())
+  const basesRef = useRef(new Map())
+  const seqsRef = useRef(new Map())
+  const queuesRef = useRef(new Map())
+  const pendingCountRef = useRef(new Map())
+  const failedRef = useRef(new Set())
+  const tablesRef = useRef(null)
+  const [failedIds, setFailedIds] = useState(() => new Set())
+  const [saveNotice, setSaveNotice] = useState('')
+  const [conflict, setConflict] = useState(null)
+  tablesRef.current = tables
+
+  const markFailed = (tableId, failed) => {
+    const id = String(tableId)
+    const next = new Set(failedRef.current)
+    if (failed) next.add(id)
+    else next.delete(id)
+    failedRef.current = next
+    setFailedIds(next)
+  }
+
+  const unsavedIds = () => {
+    const ids = new Set(failedRef.current)
+    for (const [id, n] of pendingCountRef.current) if (n > 0) ids.add(id)
+    return ids
+  }
+
+  // Record server revs / bases for tables with no unsaved local edit.
+  const recordServerTables = (serverTables) => {
+    const skip = unsavedIds()
+    for (const t of serverTables || []) {
+      const id = String(t?.table_id)
+      if (skip.has(id)) continue
+      revsRef.current.set(id, tableReviewRev(t))
+      basesRef.current.set(id, t)
+    }
+  }
 
   const requestLeaveToFiles = () => setFilesReturnOpen(true)
   const confirmStartOverFiles = () => {
@@ -324,10 +398,21 @@ export default function PdfReview({ jobId, filename, onDone }) {
       } catch {
         /* best-effort */
       }
+      // Saved edits must land before Continue reads them.
+      await awaitPendingSaves()
+      const blocked = continueBlockedReason(failedRef.current)
+      if (blocked) {
+        clearTimeout(phaseTimer)
+        setError(blocked)
+        setContinuing(false)
+        setContinuePhase('persist')
+        return
+      }
       const approvedIds = pipelineSelectedIds?.size ? [...pipelineSelectedIds] : null
+      const latestTables = tablesRef.current || tables || []
       const tablesForContinue = approvedIds
-        ? (tables || []).filter((t) => approvedIds.includes(t.table_id))
-        : (tables || [])
+        ? latestTables.filter((t) => approvedIds.includes(t.table_id))
+        : latestTables
       if (!tablesForContinue.length) {
         clearTimeout(phaseTimer)
         setError('No tables were extracted — upload another file or try again.')
@@ -339,20 +424,18 @@ export default function PdfReview({ jobId, filename, onDone }) {
         `/api/pdf/jobs/${jobId}/persist-approved`,
         withLlmKeyHeaders(withAuthHeaders({
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          // Preview state is source of truth for titles / reviews at Continue.
+          headers: {
+            'Content-Type': 'application/json',
+            [REVIEW_PROTOCOL_HEADER]: REVIEW_PROTOCOL_VERSION,
+          },
+          // Preview state is source of truth for titles / reviews at Continue,
+          // folded in only where its review_rev is still current.
           // approved_table_ids (when set) limits which tables enter grouping.
           body: JSON.stringify({
-            tables: tablesForContinue.map((t) => ({
-              table_id: t.table_id,
-              title: t.title ?? null,
-              rows: t.rows,
-              columns: t.columns,
-              classification: t.classification,
-              human_review_needed: t.human_review_needed,
-              human_review_reason: t.human_review_reason,
-              semantic_status: t.semantic_status,
-            })),
+            tables: tablesForContinue.map((t) => buildContinueTableEntry(
+              t,
+              revsRef.current.get(String(t.table_id)) ?? tableReviewRev(t),
+            )),
             ...(approvedIds ? { approved_table_ids: approvedIds } : {}),
           }),
         })),
@@ -360,6 +443,11 @@ export default function PdfReview({ jobId, filename, onDone }) {
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
         throw new Error(typeof body.detail === 'string' ? body.detail : 'Could not save tables for grouping')
+      }
+      const continueBody = await res.json().catch(() => ({}))
+      if (Array.isArray(continueBody.stale_tables) && continueBody.stale_tables.length) {
+        await Promise.all(continueBody.stale_tables.map((tid) => refetchOneTable(tid)))
+        setSaveNotice('A newer saved version was kept for some tables.')
       }
       clearTimeout(phaseTimer)
       setContinuePhase('group')
@@ -381,7 +469,9 @@ export default function PdfReview({ jobId, filename, onDone }) {
 
     const applyTables = (data) => {
       if (cancelled || !data) return
-      setTables(Array.isArray(data?.tables) ? data.tables : [])
+      const list = Array.isArray(data?.tables) ? data.tables : []
+      recordServerTables(list)
+      setTables(list)
       setError('')
     }
 
@@ -466,6 +556,8 @@ export default function PdfReview({ jobId, filename, onDone }) {
       if (!tableId || !edits) return
       setTables((prev) => prev.map((t) => (t.table_id === tableId ? { ...t, ...edits } : t)))
       setReviewedIds((prev) => new Set(prev).add(tableId))
+      // Pick up the editor tab's new rev without overwriting pending edits.
+      refetchResult()
     }
     let bc
     try {
@@ -484,11 +576,16 @@ export default function PdfReview({ jobId, filename, onDone }) {
         /* ignore */
       }
     }
-    const refetchResult = () => {
+    function refetchResult() {
       // Re-fetch so this tab stays fresh after append / BroadcastChannel blocked.
+      // Tables with an in-flight or failed save keep their local copy.
       fetch(`/api/pdf/jobs/${jobId}/result`, withAuthHeaders())
         .then((res) => (res.ok ? res.json() : null))
-        .then((data) => { if (data?.tables) setTables(data.tables) })
+        .then((data) => {
+          if (!data?.tables) return
+          recordServerTables(data.tables)
+          setTables((prev) => mergeRefetchedTables(data.tables, prev, unsavedIds()))
+        })
         .catch(() => {})
     }
     const onFocus = () => { refetchResult() }
@@ -508,18 +605,116 @@ export default function PdfReview({ jobId, filename, onDone }) {
     }
   }, [jobId])
 
-  const patchTable = async (tableId, edits) => {
-    setTables((prev) => prev.map((t) => (t.table_id === tableId ? { ...t, ...edits } : t)))
+  const refetchOneTable = async (tableId) => {
     try {
-      await fetch(`/api/pdf/jobs/${jobId}/tables/${tableId}`, withAuthHeaders({
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(edits),
-      }))
+      const res = await fetch(`/api/pdf/jobs/${jobId}/result`, withAuthHeaders())
+      if (!res.ok) return null
+      const data = await res.json()
+      const found = (data?.tables || []).find((t) => String(t.table_id) === String(tableId))
+      if (!found) return null
+      revsRef.current.set(String(tableId), tableReviewRev(found))
+      basesRef.current.set(String(tableId), found)
+      setTables((prev) => prev.map((t) => (String(t.table_id) === String(tableId) ? found : t)))
+      return found
     } catch {
-      // Local state already reflects the edit; a failed PATCH just means it
-      // won't persist server-side if the page is reloaded -- non-fatal here.
+      return null
     }
+  }
+
+  // One PATCH with revision fields; resolves to 'ok' | 'conflict' | 'failed'.
+  const sendTablePatch = async (tableId, edits) => {
+    const id = String(tableId)
+    const seq = (seqsRef.current.get(id) || 0) + 1
+    seqsRef.current.set(id, seq)
+    let res
+    let body = {}
+    try {
+      res = await fetch(`/api/pdf/jobs/${jobId}/tables/${tableId}`, withAuthHeaders({
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          [REVIEW_PROTOCOL_HEADER]: REVIEW_PROTOCOL_VERSION,
+        },
+        body: JSON.stringify(buildPatchBody(edits, {
+          baseRev: revsRef.current.get(id) ?? 0,
+          editSeq: seq,
+          clientInstanceId: clientIdRef.current,
+        })),
+      }))
+      body = await res.json().catch(() => ({}))
+    } catch {
+      setError('Could not save table edits')
+      return 'failed'
+    }
+    if (res.ok) {
+      if (body.applied === false) {
+        await refetchOneTable(tableId)
+        setSaveNotice('A newer saved version of this table was kept.')
+        return 'ok'
+      }
+      if (Number.isInteger(body.review_rev)) revsRef.current.set(id, body.review_rev)
+      const prevBase = basesRef.current.get(id)
+        || (tablesRef.current || []).find((t) => String(t.table_id) === id)
+        || {}
+      basesRef.current.set(id, { ...prevBase, ...edits, review_rev: body.review_rev })
+      return 'ok'
+    }
+    if (res.status === 409 && body.code === 'revision_conflict') {
+      const base = basesRef.current.get(id) || null
+      const local = (tablesRef.current || []).find((t) => String(t.table_id) === id) || null
+      const server = { ...(base || local || {}), ...(body.review || {}), review_rev: body.review_rev }
+      setConflict({ tableId: id, base, local, server, serverRev: body.review_rev })
+      return 'conflict'
+    }
+    if (res.status === 409 && body.code === 'revision_required') {
+      setError(REVISION_REQUIRED_MESSAGE)
+      return 'failed'
+    }
+    setError(typeof body.detail === 'string' ? body.detail : 'Could not save table edits')
+    return 'failed'
+  }
+
+  // Per-table queue: each PATCH waits for the previous response and its rev.
+  const patchTable = (tableId, edits) => {
+    const id = String(tableId)
+    setTables((prev) => prev.map((t) => (t.table_id === tableId ? { ...t, ...edits } : t)))
+    pendingCountRef.current.set(id, (pendingCountRef.current.get(id) || 0) + 1)
+    const prior = queuesRef.current.get(id) || Promise.resolve()
+    const run = prior.then(() => sendTablePatch(tableId, edits)).then((outcome) => {
+      markFailed(id, outcome !== 'ok')
+      return outcome
+    }).finally(() => {
+      const n = (pendingCountRef.current.get(id) || 1) - 1
+      if (n <= 0) pendingCountRef.current.delete(id)
+      else pendingCountRef.current.set(id, n)
+    })
+    queuesRef.current.set(id, run.catch(() => {}))
+    return run
+  }
+
+  const awaitPendingSaves = async () => {
+    await Promise.all([...queuesRef.current.values()])
+  }
+
+  const resolveConflictReload = async () => {
+    const c = conflict
+    setConflict(null)
+    if (!c) return
+    markFailed(c.tableId, false)
+    await refetchOneTable(c.tableId)
+  }
+
+  const resolveConflictSend = async (merged) => {
+    const c = conflict
+    setConflict(null)
+    if (!c || !merged) return
+    revsRef.current.set(c.tableId, c.serverRev)
+    basesRef.current.set(c.tableId, c.server)
+    const edits = overlayFromTable(merged)
+    await patchTable(
+      (tablesRef.current || []).find((t) => String(t.table_id) === c.tableId)?.table_id ?? c.tableId,
+      edits,
+    )
   }
 
   const saveReview = async (tableId, edits) => {
@@ -1087,6 +1282,14 @@ export default function PdfReview({ jobId, filename, onDone }) {
           continuing={continuing}
         />
       )}
+      {conflict && (
+        <ReviewConflictDialog
+          key={`${conflict.tableId}:${conflict.serverRev}`}
+          conflict={conflict}
+          onReload={() => { void resolveConflictReload() }}
+          onSend={(merged) => { void resolveConflictSend(merged) }}
+        />
+      )}
 
       {/* Page header — title / purpose stay above the content panel */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -1124,6 +1327,25 @@ export default function PdfReview({ jobId, filename, onDone }) {
       </div>
 
       {error && <ErrorBanner>{error}</ErrorBanner>}
+      {!error && failedIds.size > 0 && (
+        <ErrorBanner>
+          {failedIds.size === 1
+            ? '1 table has unsaved edits. Save it again before continuing.'
+            : `${failedIds.size} tables have unsaved edits. Save them again before continuing.`}
+        </ErrorBanner>
+      )}
+      {saveNotice && (
+        <div className="flex items-center justify-between gap-3 rounded-md border border-line bg-[#f7f3ea] px-3 py-2 text-[13px] text-ink">
+          <span>{saveNotice}</span>
+          <button
+            type="button"
+            className="text-[12.5px] font-semibold text-teal hover:text-teal-dark"
+            onClick={() => setSaveNotice('')}
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Content box: filters stick at the top of the scrollport while tables scroll underneath. */}
       <div className="rounded-xl border border-line bg-white shadow-sm">

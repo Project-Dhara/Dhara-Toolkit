@@ -152,6 +152,11 @@ export default function PdfGrouping({ jobId }) {
   const [metaLabel, setMetaLabel] = useState(persisted?.metaLabel ?? '')
   const [metadataId, setMetadataId] = useState(persisted?.metadataId ?? null)
   const [metadataIds, setMetadataIds] = useState(persisted?.metadataIds ?? [])
+  // Tab storage only knows ids pushed from this tab; otherwise ask the server
+  // before Classify loads, so it never falls back to other uploads' groups.
+  const [metadataIdsResolved, setMetadataIdsResolved] = useState(
+    () => (persisted?.metadataIds || []).filter(Boolean).length > 0,
+  )
   const [metadataStarted, setMetadataStarted] = useState(
     Boolean(persisted?.matchResult && initialStep >= 4) || initialStep >= 4,
   )
@@ -164,6 +169,32 @@ export default function PdfGrouping({ jobId }) {
   useEffect(() => {
     if (pipelineStep === 4) setMetadataStarted(true)
   }, [pipelineStep])
+
+  useEffect(() => {
+    if (metadataIdsResolved || !jobId) return undefined
+    let cancelled = false
+    ;(async () => {
+      try {
+        const res = await fetch(
+          `/api/pdf/jobs/${encodeURIComponent(jobId)}/metadata-groups`,
+          withAuthHeaders(),
+        )
+        if (res.ok) {
+          const data = await res.json()
+          const ids = (data?.metadata_ids || []).filter(Boolean)
+          if (!cancelled && ids.length) {
+            setMetadataIds((prev) => ((prev || []).filter(Boolean).length ? prev : ids))
+            setMetadataId((prev) => prev || ids[0])
+          }
+        }
+      } catch {
+        /* keep the existing fallback */
+      } finally {
+        if (!cancelled) setMetadataIdsResolved(true)
+      }
+    })()
+    return () => { cancelled = true }
+  }, [jobId, metadataIdsResolved])
 
   // Honour Dashboard ?step= once grouping data is available (metadata+ need matchResult).
   useEffect(() => {
@@ -653,7 +684,13 @@ export default function PdfGrouping({ jobId }) {
         </div>
       )}
 
-      {pipelineStep >= 4 && (
+      {pipelineStep >= 5 && !metadataIdsResolved && (
+        <div className="rounded-xl border border-line bg-white p-5 text-[13px] text-ink-soft shadow-sm sm:p-6">
+          Loading this upload&apos;s catalogue groups…
+        </div>
+      )}
+
+      {pipelineStep >= 4 && (pipelineStep < 5 || metadataIdsResolved) && (
         <PostPreviewLaterSteps
           step={pipelineStep}
           matchResult={matchResult}
@@ -671,6 +708,7 @@ export default function PdfGrouping({ jobId }) {
             setMetaLabel(label || filename || 'PDF release')
             setMetadataIds(ids || [])
             setMetadataId((ids && ids[0]) || null)
+            setMetadataIdsResolved(true)
             setStatusPage({
               ...STATUS_TRANSITIONS.metadataToClassify,
               key: 'metadataToClassify',

@@ -16,6 +16,7 @@ import {
   columnOffersClassificationSuggest,
   columnOffersLgdSuggest,
   isOccupationColumn,
+  isStandardCode,
   standardsForSuggestPicker,
   rowMapped,
   cloneCodeRows,
@@ -263,7 +264,7 @@ export default function Classify({
         }
       }
       const code = String(m.code).trim()
-      if (!/^\d{1,4}(?:\.\d+)*$/.test(code)) {
+      if (!isStandardCode(code)) {
         return {
           ...row,
           code: '-',
@@ -1575,7 +1576,7 @@ export default function Classify({
     const applied = new Map()
     for (const [value, candidate] of entries) {
       const code = String(candidate.code || '').trim()
-      if (!code || !/^\d{1,4}(?:\.\d+)*$/.test(code)) continue
+      if (!code || !isStandardCode(code)) continue
       const title = candidate.title != null && candidate.title !== ''
         ? String(candidate.title)
         : ''

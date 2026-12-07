@@ -22,6 +22,7 @@ from app.api.dependencies import (
     require_user_email,
     resolve_llm_credentials,
 )
+from app.core.exceptions import AppError
 from app.db.session import session_scope
 from app.schemas.pdf import (
     AiSearchRequest,
@@ -178,18 +179,63 @@ async def pdf_review_table(
     job_id: str,
     table_id: str,
     body: ReviewTablePatch,
+    request: Request,
     user_email: str = Depends(require_user_email),
 ):
     """Saves a reviewer's edits to one table (classification, columns, rows,
-    structure). Merged onto the original table when /result is next fetched."""
+    structure). The review is the authoritative copy; /result, Continue and
+    push all compose from it. Revisioned clients send ``base_rev``,
+    ``client_instance_id`` and ``edit_seq`` (header ``X-Dhara-Review-Protocol: 2``).
+    """
+    from fastapi.responses import JSONResponse
+
+    from app.services.jobs.review_store import (
+        PROTOCOL_HEADER,
+        ReviewProtocolError,
+        ReviewStoreUnavailable,
+        apply_review_patch,
+        commit_reviews_update,
+        sync_cache_after_write,
+    )
+
     payload = body.model_dump()
+    protocol = request.headers.get(PROTOCOL_HEADER)
     with _pdf_jobs_lock:
         job = _get_pdf_job(job_id)
         if not job or job.get("user_email") != user_email:
             raise HTTPException(404, "Job not found")
-        job.setdefault("reviews", {})[table_id] = {**job["reviews"].get(table_id, {}), **payload}
-        _save_pdf_job(job)
-    return {"ok": True}
+        cached_copy = dict(job)
+
+    def _commit():
+        return commit_reviews_update(
+            job_id,
+            lambda reviews: apply_review_patch(
+                reviews, table_id, payload, protocol=protocol
+            ),
+            cached_job=cached_copy,
+        )
+
+    try:
+        outcome = await asyncio.to_thread(_commit)
+    except ReviewProtocolError as e:
+        return JSONResponse(status_code=e.status_code, content=e.body())
+    except ReviewStoreUnavailable as e:
+        raise HTTPException(503, str(e)) from e
+    except AppError as e:
+        raise HTTPException(e.status_code, e.message) from e
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(500, f"Could not save table edits: {e}") from e
+
+    response = dict(outcome.response)
+    cache_synced = True
+    if outcome.changed_table_ids:
+        cache_synced = await asyncio.to_thread(
+            sync_cache_after_write, job_id, table_id, int(response.get("review_rev") or 0)
+        )
+    response["cache_synced"] = cache_synced
+    return response
 
 
 @router.get("/api/pdf/jobs/{job_id}/tables/{table_id}/snapshot")
@@ -674,23 +720,30 @@ async def pdf_persist_approved(
     Continue from Preview: write approved tables to Postgres and propose
     title-based groups (same base-title rule as Excel; SDG jobs by goal).
 
-    Optional JSON body `{ "tables": [ { table_id, title, rows, columns, … } ] }`
-    overlays the in-memory job reviews so Preview edits that haven't been
-    PATCHed yet (or failed silently) still reach grouping.
+    Optional JSON body `{ "tables": [ { table_id, review_rev, title, rows,
+    columns, … } ] }` is folded into the job reviews per table only when its
+    `review_rev` is current; a newer saved edit is never overwritten and the
+    table is listed in `stale_tables`.
 
     Optional `approved_table_ids: string[]` limits which tables are written for
     grouping. Preview can keep showing every table; only the listed IDs proceed.
     When omitted, every job table is persisted (previous behaviour).
     """
+    from app.services.jobs.review_store import PROTOCOL_HEADER, ReviewStoreUnavailable
+
     creds = resolve_llm_credentials(request, user_email, db=db)
     data = body.model_dump()
-    return persist_approved_and_group(
-        job_id=job_id,
-        user_email=user_email,
-        credentials=creds,
-        tables_overlay=data.get("tables"),
-        approved_table_ids=data.get("approved_table_ids"),
-    )
+    try:
+        return persist_approved_and_group(
+            job_id=job_id,
+            user_email=user_email,
+            credentials=creds,
+            tables_overlay=data.get("tables"),
+            approved_table_ids=data.get("approved_table_ids"),
+            protocol=request.headers.get(PROTOCOL_HEADER),
+        )
+    except ReviewStoreUnavailable as e:
+        raise HTTPException(503, str(e)) from e
 
 
 @router.get("/api/pdf/jobs/{job_id}/grouping")
@@ -718,6 +771,25 @@ async def pdf_get_grouping(job_id: str, user_email: str = Depends(require_user_e
             **grouping,
             "suggested_merges": suggest_untitled_merges(tables),
         }
+
+
+@router.get("/api/pdf/jobs/{job_id}/metadata-groups")
+async def pdf_job_metadata_groups(job_id: str, user_email: str = Depends(require_user_email)):
+    """Catalogue metadata groups this upload was pushed into (for Classify resume)."""
+    from app.db.repositories import pdf_jobs as pdf_jobs_repo
+
+    def _run():
+        with session_scope() as session:
+            job_row = pdf_jobs_repo.get_job(session, job_id)
+            if not job_row or job_row.get("user_email") != user_email:
+                return None
+            return pdf_jobs_repo.get_job_metadata_ids(session, job_id, user_email)
+
+    found = await asyncio.to_thread(_run)
+    if found is None:
+        raise HTTPException(404, "Job not found")
+    ids, source = found
+    return {"job_id": job_id, "metadata_ids": ids, "source": source}
 
 
 @router.post("/api/pdf/jobs/{job_id}/grouping/propose")

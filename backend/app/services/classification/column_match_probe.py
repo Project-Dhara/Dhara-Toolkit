@@ -734,6 +734,45 @@ def clear_probe_caches() -> None:
         _TITLE_CACHE.clear()
 
 
+def _partial_probe_fields(probe: Dict[str, Any]) -> Dict[str, Any]:
+    """Best per-standard hits and non-qualifying standards with ≥1 hit.
+
+    Display-only signals: they never change ``matchable`` / ``suggest_candidates``
+    or the auto-select thresholds.
+    """
+    results = [r for r in (probe.get("all_results") or []) if isinstance(r, dict)]
+    best_hits = 0
+    best_rate = 0.0
+    for r in results:
+        hits = int(r.get("hits") or 0)
+        rate = float(r.get("hit_rate") or 0.0)
+        if (hits, rate) > (best_hits, best_rate):
+            best_hits, best_rate = hits, rate
+    qualified = {
+        c.get("standard_id") for c in (probe.get("suggest_candidates") or []) if isinstance(c, dict)
+    }
+    partial = [
+        {
+            "standard_id": r.get("standard_id"),
+            "name": r.get("name"),
+            "hits": int(r.get("hits") or 0),
+            "attempted": int(r.get("attempted") or 0),
+            "hit_rate": float(r.get("hit_rate") or 0.0),
+            "path": r.get("path"),
+        }
+        for r in results
+        if not r.get("qualifies")
+        and r.get("standard_id") not in qualified
+        and int(r.get("hits") or 0) >= 1
+    ]
+    partial.sort(key=lambda c: (-c["hit_rate"], -c["hits"], str(c.get("name") or "")))
+    return {
+        "best_hits": best_hits,
+        "best_hit_rate": round(best_rate, 4),
+        "partial_candidates": partial,
+    }
+
+
 def probe_result_to_suggest_meta(probe: Dict[str, Any]) -> Dict[str, Any]:
     """Slim fields attached to Classify column payloads."""
     return {
@@ -744,4 +783,5 @@ def probe_result_to_suggest_meta(probe: Dict[str, Any]) -> Dict[str, Any]:
         "selected_standard_id": probe.get("selected_standard_id"),
         "auto_selected": bool(probe.get("auto_selected")),
         "sample_hash": probe.get("sample_hash") or "",
+        **_partial_probe_fields(probe),
     }

@@ -319,6 +319,11 @@ def _is_categorical_column(
             meta = _probe_column_values(values)
             if meta.get("matchable"):
                 return True
+            # Joined multi-line stub labels (e.g. "Metal products and Parts,
+            # Machinery & Transport, …") rarely clear the full-match bar but
+            # still hit the catalogue; Classify shows such partial matches.
+            if int(meta.get("best_hits") or 0) >= 1 or meta.get("partial_candidates"):
+                return True
         return False
 
     n_unique = len(values)
@@ -417,6 +422,10 @@ def _collapse_near_duplicate_dimensions(classifications: dict) -> dict:
     return merged
 
 
+# Steward / reconcile bookkeeping kept on stored code entries when present.
+ENTRY_PASSTHROUGH_KEYS = ("origin", "in_current_data", "confirmed")
+
+
 def _normalize_code_entry(entry):
     """A classification entry is normally {code, value, definition} (from the
     real metadata-excel parse). But when no metadata-excel sheet covered a
@@ -446,11 +455,15 @@ def _normalize_code_entry(entry):
             and not str(definition or "").strip()
         ):
             code = ""
-        return {
+        out = {
             "code": "" if code is None else code,
             "value": value,
             "definition": definition,
         }
+        for key in ENTRY_PASSTHROUGH_KEYS:
+            if key in entry:
+                out[key] = entry[key]
+        return out
     # Plain string = observed value only; steward fills code later.
     return {"code": "", "value": entry, "definition": None}
 
@@ -619,26 +632,61 @@ def _values_look_like_lgd(codes) -> bool:
     return False
 
 
-def _offers_classify_chip(column: dict) -> bool:
-    """Suggest-only chips: catalogue matchable, occupation (manual NCO), or LGD.
+# Identifier headers ("Industry ID") never get the industry name shortcut.
+_INDUSTRY_ID_TOKENS = frozenset({"id", "ids", "uuid", "guid"})
 
-    Plan flowchart qual→none→No chip for Sex/Age/etc. that cannot Suggest.
-    Occupation/job headers stay for manual coding even when probe fails.
+
+def _is_industry_display_name(name) -> bool:
+    """Display-only header shortcut for industry / NIC columns.
+
+    Tokens: lower-case, split on non-alphanumerics. A token starting with
+    ``industr`` or equal to ``nic`` qualifies. "Economic activity" and a lone
+    "activity"/"activities" get no shortcut (they go through value probing).
+    Does not affect Suggest availability or matching.
+    """
+    tokens = [t for t in re.split(r"[^a-z0-9]+", str(name or "").lower()) if t]
+    if any(t in _INDUSTRY_ID_TOKENS for t in tokens):
+        return False
+    return any(t.startswith("industr") or t == "nic" for t in tokens)
+
+
+def _is_classify_display_column(column: dict) -> bool:
+    """Whether a column is shown in Classify. Steps 1–2 (structural and
+    value-shape exclusions) run earlier in ``_filter_classification_dict``;
+    the order here is fixed:
+
+    3. Header exemptions: occupation/job, industry/NIC.
+    4. Value probe: ``matchable`` or ``suggest_candidates``; LGD geography.
+    5. Partial-hit retention: at least one probe hit.
+    6. Everything else is excluded.
     """
     if not isinstance(column, dict):
         return False
+    name = column.get("name") or ""
+    codes = column.get("codes") or []
+    if _is_occupation_name(name) or _is_industry_display_name(name):
+        return True
     if column.get("matchable") is True:
         return True
     cands = column.get("suggest_candidates")
     if isinstance(cands, list) and len(cands) > 0:
         return True
-    name = column.get("name") or ""
-    codes = column.get("codes") or []
-    if _is_occupation_name(name):
-        return True
     if _is_lgd_column_name(name) or _values_look_like_lgd(codes):
         return True
+    try:
+        if int(column.get("best_hits") or 0) >= 1:
+            return True
+    except (TypeError, ValueError):
+        pass
+    partial = column.get("partial_candidates")
+    if isinstance(partial, list) and len(partial) > 0:
+        return True
     return False
+
+
+def _offers_classify_chip(column: dict) -> bool:
+    """Classify display rule (see ``_is_classify_display_column``)."""
+    return _is_classify_display_column(column)
 
 
 def _filter_columns_to_suggest_chips(columns: list) -> list:
@@ -707,13 +755,23 @@ def _classifications_from_linked_datasets(conn, metadata_id):
     merged = {}
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT classifications FROM datasets WHERE metadata_id = %s",
+            "SELECT classifications FROM datasets WHERE metadata_id = %s ORDER BY dataset_id",
             (metadata_id,),
         )
+        seen: dict = {}
         for (ds_cls,) in cur.fetchall():
             for name, codes in (ds_cls or {}).items():
-                if name not in merged and codes:
-                    merged[name] = codes
+                norm = _normalize_classification_values(codes)
+                if not norm:
+                    continue
+                # Same-named columns across the group's tables form one dimension.
+                keys = seen.setdefault(name, set())
+                bucket = merged.setdefault(name, [])
+                for e in norm:
+                    key = str(e.get("value") or e.get("code") or "").strip().lower()
+                    if key and key not in keys:
+                        keys.add(key)
+                        bucket.append(e)
         if merged:
             # Strip identifiers (RecordID etc.) persisted before the categorical filter.
             return _filter_classification_dict(merged)
@@ -892,6 +950,14 @@ def update_metadata_group_classification_column(
         classifications = row[0] or {}
         if expand_aliases:
             names = _expand_alias_names(classifications, names, codes)
+        from app.services.classification.reconcile import carry_origin_on_save
+
+        stored = classifications.get(names[0])
+        data_values = None
+        if not stored:
+            linked = _classifications_from_linked_datasets(conn, metadata_id) or {}
+            stored = data_values = linked.get(names[0]) or []
+        codes = carry_origin_on_save(stored, codes, data_values)
         for name in names:
             classifications[name] = codes
         cur.execute(

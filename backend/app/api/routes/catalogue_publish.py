@@ -166,10 +166,17 @@ async def batch_push(
                 from app.services.catalogue import extract_staging as _staging
                 staged = _staging.load_staging_tables(session, batch_id)
             if pdf_job_id:
+                from app.services.ingestion.review_tables import compose_review_table
+
                 job = pdf_jobs_repo.get_job(session, pdf_job_id)
                 if job:
                     job_id_cfg = dataset_id_config_from_job(job)
+                reviews = pdf_jobs_repo.get_job_reviews(session, pdf_job_id)
                 for t in pdf_jobs_repo.list_active_tables(session, pdf_job_id):
+                    # Same precedence as Preview: a newer review beats a stale cache row.
+                    t = compose_review_table(
+                        None, t, reviews.get(str(t.get("table_id") or ""))
+                    )
                     tid = str(t.get("id") or "")
                     if tid:
                         pdf_tables[tid] = t
@@ -304,6 +311,13 @@ async def batch_push(
                     dataset_id_config=id_cfg,
                 )
                 results.append(result)
+            if pdf_job_id:
+                pdf_jobs_repo.set_job_metadata_ids(
+                    session,
+                    pdf_job_id,
+                    user_email,
+                    [r.get("metadata_id") for r in results if r.get("metadata_id")],
+                )
         return results
 
     try:

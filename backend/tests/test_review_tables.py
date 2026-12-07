@@ -176,3 +176,33 @@ def test_provenance_from_table_keeps_excel_fields():
         "source_filename": "a.xlsx",
         "sheet": "S1",
     }
+
+
+def test_flatten_applies_every_shared_overlay_key():
+    from app.services.ingestion.review_tables import REVIEW_OVERLAY_KEYS
+
+    review = {
+        "title": "Edited",
+        "rows": [["a"]],
+        "columns": [{"name": "A"}],
+        "classification": {"domain": "x"},
+        "cell_merges": [{"row": 0, "col": 0, "rowspan": 1, "colspan": 1}],
+        "cell_merges_explicit": True,
+        "human_review_needed": False,
+        "human_review_reason": None,
+        "semantic_status": "ok",
+        "review_rev": 3,
+    }
+    job = {
+        "job_id": "j2",
+        "filename": "report.pdf",
+        "reviews": {"1-0": review},
+        "deleted_table_ids": [],
+        "result": {1: {"tables": [{"title": "T1", "source_type": "pdf", "page": 1, "columns": [], "rows": []}]}},
+    }
+    table = flatten_job_result_to_review_tables(job)[0]
+    for key in REVIEW_OVERLAY_KEYS:
+        if key == "human_review_needed":
+            continue  # recomputed by enrich_table_for_review, as before
+        assert table[key] == review[key], key
+    assert table["review_rev"] == 3

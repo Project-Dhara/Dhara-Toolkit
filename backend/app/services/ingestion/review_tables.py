@@ -16,6 +16,104 @@ PROVENANCE_FIELDS = (
 )
 
 
+# Steward-editable table fields carried by ``job["reviews"][table_id]``.
+REVIEW_OVERLAY_KEYS = (
+    "title",
+    "rows",
+    "columns",
+    "classification",
+    "cell_merges",
+    "cell_merges_explicit",
+    "human_review_needed",
+    "human_review_reason",
+    "semantic_status",
+)
+# Applied only when the stored value is a list; null / wrong type never wipes data.
+_LIST_OVERLAY_KEYS = frozenset({"rows", "columns", "cell_merges"})
+# Review bookkeeping — never copied onto the table itself.
+REVIEW_META_KEYS = frozenset({
+    "review_rev",
+    "review_updated_at",
+    "rev_protected",
+    "cache_stale",
+    "_ordering",
+})
+# Identity / provenance a review may never change.
+REVIEW_PROTECTED_KEYS = frozenset({
+    *PROVENANCE_FIELDS,
+    "table_id",
+    "dataset_id",
+    "id",
+    "job_id",
+    "page",
+    "bbox",
+})
+
+
+def _overlay_value_ok(key: str, value: Any) -> bool:
+    if key in _LIST_OVERLAY_KEYS:
+        return isinstance(value, list)
+    if key == "classification":
+        return isinstance(value, dict)
+    if key in ("cell_merges_explicit", "human_review_needed"):
+        return isinstance(value, bool)
+    if key in ("title", "human_review_reason", "semantic_status"):
+        return value is None or isinstance(value, str)
+    return True
+
+
+def sanitize_review_overlay(payload: Any) -> Dict[str, Any]:
+    """Keep only ``REVIEW_OVERLAY_KEYS`` that are present and correctly typed."""
+    if not isinstance(payload, dict):
+        return {}
+    return {
+        k: payload[k]
+        for k in REVIEW_OVERLAY_KEYS
+        if k in payload and _overlay_value_ok(k, payload[k])
+    }
+
+
+def review_overlay_content(review: Any) -> Dict[str, Any]:
+    """Overlay part of a stored review, used for no-op comparisons."""
+    return sanitize_review_overlay(review)
+
+
+def apply_review_overlay(table: Dict[str, Any], review: Any) -> Dict[str, Any]:
+    """Apply one stored review onto a table dict (presence, not truthiness).
+
+    Overlay keys are type-guarded. Legacy reviews may hold other free-form keys;
+    those still apply, except identity/provenance and review bookkeeping.
+    """
+    out = dict(table or {})
+    if not isinstance(review, dict) or not review:
+        return out
+    for key, value in review.items():
+        if key in REVIEW_META_KEYS or key in REVIEW_PROTECTED_KEYS:
+            continue
+        if not _overlay_value_ok(key, value):
+            continue
+        out[key] = value
+    rev = review.get("review_rev")
+    if isinstance(rev, int) and not isinstance(rev, bool):
+        out["review_rev"] = rev
+    return out
+
+
+def compose_review_table(
+    result_table: Optional[Dict[str, Any]],
+    persisted_row: Optional[Dict[str, Any]],
+    review: Any,
+) -> Dict[str, Any]:
+    """The single precedence rule for what a steward sees.
+
+    Layers, lowest to highest: extraction result < persisted ``pdf_tables`` row
+    (after Continue) < review overlay. The persisted row already carries the
+    result's provenance, so it replaces the result layer when present.
+    """
+    base = persisted_row if isinstance(persisted_row, dict) and persisted_row else result_table
+    return apply_review_overlay(dict(base or {}), review)
+
+
 def batch_meta_from_result(result: Optional[Dict[Any, Any]]) -> Dict[str, Any]:
     if not isinstance(result, dict):
         return {}
@@ -159,15 +257,15 @@ def flatten_job_result_to_review_tables(
             legacy_id = f"{page_num}-{idx}"
             if legacy_id in deleted:
                 continue
+            composed = apply_review_overlay(
+                compose_review_table(t, None, reviews.get(table_id)),
+                reviews.get(legacy_id),
+            )
+            # Always stamp source_type so Preview can hide PDF-only
+            # reference UI (snapshot / original extraction) for Excel/CSV.
+            composed["source_type"] = src_type
             merged = enrich_table_for_review(
-                {
-                    **t,
-                    **reviews.get(table_id, {}),
-                    **reviews.get(legacy_id, {}),
-                    # Always stamp source_type so Preview can hide PDF-only
-                    # reference UI (snapshot / original extraction) for Excel/CSV.
-                    "source_type": src_type,
-                },
+                composed,
                 table_id=table_id,
                 page_key=page_num,
                 source_filename=src_name,
