@@ -37,6 +37,8 @@ import {
   tableHasMissingTitle,
   tableSourceType,
   tableSupportsPdfReference,
+  tableSupportsSpreadsheetReference,
+  referenceSourceLabel,
   tableSupportsStructureEditor,
   titleForEdit,
   unmergeAt,
@@ -931,11 +933,13 @@ export function TableDetail({
 
       {table.description && <p className="text-[13px] text-ink-soft">{table.description}</p>}
 
-      {jobId && table.table_id && tableSupportsPdfReference(table) && (
+      {jobId && table.table_id && (tableSupportsPdfReference(table) || tableSupportsSpreadsheetReference(table)) && (
         <ReferenceComparePanel
           jobId={jobId}
           tableId={table.table_id}
           originalSnapshot={originalSnapshot}
+          sourceKind={tableSupportsSpreadsheetReference(table) ? 'spreadsheet' : 'pdf'}
+          sourceLabel={referenceSourceLabel(table)}
         />
       )}
 

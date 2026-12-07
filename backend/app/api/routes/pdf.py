@@ -256,6 +256,74 @@ async def pdf_table_snapshot(job_id: str, table_id: str, user_email: str = Depen
     )
 
 
+@router.get("/api/pdf/jobs/{job_id}/tables/{table_id}/source-preview")
+async def spreadsheet_table_source_preview(
+    job_id: str, table_id: str, user_email: str = Depends(require_user_email)
+):
+    """Original sheet cells for an Excel/CSV table (the spreadsheet analogue of
+    ``/snapshot``), so review can compare the extracted grid with the file."""
+    from app.db.repositories import pdf_jobs as pdf_jobs_repo
+    from app.db.session import session_scope
+    from app.services.ingestion.source_preview import build_source_preview
+    from app.services.ingestion.table_ids import find_table_in_job_result, physical_page_value
+
+    with _pdf_jobs_lock:
+        job = _get_pdf_job(job_id)
+        if not job or job.get("user_email") != user_email:
+            raise HTTPException(404, "Job not found")
+        if not job_extraction_complete(job.get("status")):
+            raise HTTPException(409, f"Job not finished yet (status={job.get('status')})")
+        deleted = set(job.get("deleted_table_ids") or [])
+        job_snapshot = dict(job)
+
+    if table_id in deleted:
+        raise HTTPException(404, "Table was deleted")
+
+    located = find_table_in_job_result(job_snapshot, table_id)
+    if not located:
+        raise HTTPException(404, "Table not found")
+    page_key, _idx, table = located
+
+    source_type = str(table.get("source_type") or job_snapshot.get("source_type") or "").lower()
+    if source_type not in ("excel", "csv"):
+        raise HTTPException(400, "Source preview is only available for Excel and CSV tables")
+
+    # Batch tables point at the child job that holds the uploaded file bytes.
+    storage_job_id = str(table.get("source_file_id") or job_id)
+    filename = str(
+        table.get("source_filename")
+        or (job_snapshot.get("filename") if storage_job_id == job_id else "")
+        or ""
+    )
+    try:
+        unit: Optional[int] = physical_page_value(table, page_key) or None
+    except (TypeError, ValueError):
+        unit = None
+
+    def _load_bytes() -> Optional[bytes]:
+        with session_scope() as session:
+            return pdf_jobs_repo.get_pdf_bytes(session, storage_job_id)
+
+    try:
+        content = await asyncio.to_thread(_load_bytes)
+    except Exception as e:
+        raise HTTPException(500, f"Could not load source file: {e}") from e
+
+    payload, err = await asyncio.to_thread(
+        build_source_preview,
+        content or b"",
+        filename=filename,
+        source_type=source_type,
+        sheet=table.get("sheet"),
+        unit=unit,
+        cache_key=storage_job_id,
+    )
+    if not payload:
+        status = 404 if err and ("no longer available" in err or "not found" in err) else 500
+        raise HTTPException(status, err or "Source preview unavailable")
+    return payload
+
+
 @router.post("/api/pdf/jobs/{job_id}/tables/delete")
 async def pdf_delete_tables(
     job_id: str,

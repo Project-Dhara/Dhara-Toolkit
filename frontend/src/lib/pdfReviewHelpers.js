@@ -348,6 +348,20 @@ export function tableSupportsPdfReference(table) {
   return st !== 'excel' && st !== 'csv'
 }
 
+/** Excel / CSV tables compare against the original sheet cells instead of a page image. */
+export function tableSupportsSpreadsheetReference(table) {
+  const st = tableSourceType(table)
+  return st === 'excel' || st === 'csv'
+}
+
+/** Short source label for compare buttons / panes ("PDF", "Excel", "CSV"). */
+export function referenceSourceLabel(table) {
+  const st = tableSourceType(table)
+  if (st === 'excel') return 'Excel'
+  if (st === 'csv') return 'CSV'
+  return 'PDF'
+}
+
 /**
  * Full View/Edit structure editor for Preview cards.
  * Available for PDF, Excel, and CSV — cell/header editing is source-agnostic.
