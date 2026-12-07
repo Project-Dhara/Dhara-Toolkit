@@ -234,23 +234,115 @@ def _active_classification_headers() -> tuple[str, str]:
         return NCO_CODE_HEADER, NCO_DEF_HEADER
 
 
+_STANDARD_CODE_INDEX: Optional[dict[str, dict[str, set[str]]]] = None
+
+
+def _standard_code_index() -> dict[str, dict[str, set[str]]]:
+    """``config id → {code → {lowercased titles}}`` from the bundled reference files."""
+    global _STANDARD_CODE_INDEX
+    if _STANDARD_CODE_INDEX is not None:
+        return _STANDARD_CODE_INDEX
+    import csv
+    import os
+
+    from app.services.classification.standard_config import all_bundled_configs
+    from app.services.standards.classification_standards import _DATA_DIR
+
+    index: dict[str, dict[str, set[str]]] = {}
+    for cfg in all_bundled_configs():
+        codes: dict[str, set[str]] = {}
+
+        def _add(code: Any, title: Any) -> None:
+            c = str(code or "").strip()
+            if c:
+                codes.setdefault(c, set()).add(_norm_key(title))
+
+        try:
+            if cfg.hierarchy_nodes_filename:
+                path = os.path.join(_DATA_DIR, cfg.hierarchy_nodes_filename)
+                with open(path, encoding="utf-8") as fh:
+                    for node in json.load(fh) or []:
+                        if isinstance(node, dict):
+                            _add(node.get("code"), node.get("title"))
+            elif cfg.concordance_filename:
+                path = os.path.join(_DATA_DIR, cfg.concordance_filename)
+                with open(path, encoding="utf-8-sig", newline="") as fh:
+                    for row in csv.DictReader(fh):
+                        _add(row.get("Division_Code"), row.get("Division_Title"))
+                        _add(row.get("SubDivision_Code"), row.get("SubDivision_Title"))
+                        _add(row.get("Group_Code"), row.get("Group_Title"))
+                        _add(row.get("Family_Code"), row.get("Family_Title"))
+                        _add(row.get("NCO_2015_Code"), row.get("Occupation_Title"))
+        except Exception:
+            codes = {}
+        if codes:
+            index[cfg.id] = codes
+    _STANDARD_CODE_INDEX = index
+    return index
+
+
+def _classification_headers_from_codes(
+    mapping: Optional[dict[str, tuple[str, str]]],
+) -> Optional[tuple[str, str]]:
+    """Headers of the standard the column's filled codes belong to.
+
+    A code + matching definition scores 2, a known code alone scores 1. Ties
+    prefer the active standard, then bundled order. None when nothing matches.
+    """
+    if not mapping:
+        return None
+    pairs = [
+        (str(code or "").strip(), definition)
+        for code, definition in mapping.values()
+        if str(code or "").strip() not in ("", "-")
+    ]
+    if not pairs:
+        return None
+    scores: dict[str, int] = {}
+    for cfg_id, codes in _standard_code_index().items():
+        score = 0
+        for code, definition in pairs:
+            titles = codes.get(code)
+            if titles is not None:
+                score += 2 if _norm_key(definition) in titles else 1
+        if score:
+            scores[cfg_id] = score
+    if not scores:
+        return None
+    best = max(scores.values())
+    tied = [cfg_id for cfg_id, s in scores.items() if s == best]
+    try:
+        from app.services.classification.nco_matching import get_active_config
+        from app.services.classification.standard_config import get_config
+
+        active = get_active_config()
+        chosen = active if active.id in tied else get_config(tied[0])
+        return (chosen.header_code, chosen.header_definition) if chosen else None
+    except Exception:
+        return None
+
+
 def _is_classification_column(name: str) -> bool:
     return _is_occupation_column(name) or _is_industry_column(name)
 
 
 # Integrated standards: (predicate, code_header, def_header). Order matters —
-# first match wins. Classification headers resolve from the active standard.
+# first match wins. Classification headers resolve from the column's codes,
+# else the active standard.
 STANDARD_COLUMN_HEADERS: tuple[tuple[Any, str, str], ...] = (
     (_is_classification_column, NCO_CODE_HEADER, NCO_DEF_HEADER),
     (_is_lgd_column, LGD_CODE_HEADER, LGD_DEF_HEADER),
 )
 
 
-def _standard_headers_for(col: str) -> Optional[tuple[str, str]]:
+def _standard_headers_for(
+    col: str,
+    mapping: Optional[dict[str, tuple[str, str]]] = None,
+) -> Optional[tuple[str, str]]:
     for predicate, code_hdr, def_hdr in STANDARD_COLUMN_HEADERS:
         if predicate(col):
             if predicate is _is_classification_column or predicate == _is_classification_column:
-                return _active_classification_headers()
+                return _classification_headers_from_codes(mapping) or _active_classification_headers()
             return code_hdr, def_hdr
     return None
 
@@ -303,14 +395,19 @@ def _classified_table_cols(
     return out
 
 
-def _preferred_pair_bases(col: str, *, bracket_generics: bool = True) -> tuple[str, str]:
+def _preferred_pair_bases(
+    col: str,
+    *,
+    bracket_generics: bool = True,
+    mapping: Optional[dict[str, tuple[str, str]]] = None,
+) -> tuple[str, str]:
     """Preferred Code/Definition header bases before uniquify.
 
-    Integrated standards keep branded LGD/NCO headers. Manual / Fill-with-AI
+    Integrated standards keep branded LGD/NCO/NIC headers. Manual / Fill-with-AI
     columns always use ``Code ({leaf})`` / ``Definition ({leaf})``.
     ``bracket_generics`` is kept for call-site compatibility (always treated as True).
     """
-    std = _standard_headers_for(col)
+    std = _standard_headers_for(col, mapping)
     if std:
         return std
     return _generic_bracket_headers(col)
@@ -321,6 +418,7 @@ def _pair_already_present(
     columns: list[str],
     code_base: str,
     def_base: str,
+    mapping: Optional[dict[str, tuple[str, str]]] = None,
 ) -> bool:
     """True when this column's enrichment pair is already in the grid.
 
@@ -339,10 +437,10 @@ def _pair_already_present(
         (f"{col}_Code", f"{col}_Definition"),
         _generic_bracket_headers(col),
     }
-    std = _standard_headers_for(col)
-    if std:
-        synonyms.add(std)
-        synonyms.add((std[0], GENERIC_DEF_HEADER))
+    for std in {_standard_headers_for(col), _standard_headers_for(col, mapping)}:
+        if std:
+            synonyms.add(std)
+            synonyms.add((std[0], GENERIC_DEF_HEADER))
 
     def _matches_pair(left: str, right: str) -> bool:
         if (left, right) in synonyms:
@@ -387,8 +485,9 @@ def append_code_definition_columns(
     planned: dict[str, tuple[str, str]] = {}
     taken = set(columns)
     for col in classified:
-        code_base, def_base = _preferred_pair_bases(col)
-        if _pair_already_present(col, columns, code_base, def_base):
+        col_mapping = lookups_by_norm[_normalize_classif_col_key(col)]
+        code_base, def_base = _preferred_pair_bases(col, mapping=col_mapping)
+        if _pair_already_present(col, columns, code_base, def_base, col_mapping):
             continue
         code_name = _unique_header(code_base, taken)
         def_name = _unique_header(def_base, taken | {code_name})
