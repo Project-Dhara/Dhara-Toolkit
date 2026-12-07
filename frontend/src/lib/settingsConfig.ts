@@ -1,3 +1,4 @@
+import { getStoredUser } from './auth'
 import { NMDS_TOPICS } from './nmdsConcepts'
 import { SDG_CONCEPT_TEMPLATE } from './sdgConcepts'
 
@@ -30,10 +31,13 @@ export type MetadataStandard = (typeof METADATA_STANDARD_OPTIONS)[number]['value
 
 export const DEFAULT_METADATA_STANDARD: MetadataStandard = 'nmds'
 
+/** Dataset ID parts are always joined with this; not steward-editable. */
+export const DATASET_ID_SEPARATOR = '_'
+
 export const DEFAULT_DATASET_ID_CONFIG = {
-  // Empty until the steward sets catalogue stem, separator, and statistics domain.
+  // Empty until the steward sets catalogue stem and statistics domain.
   prefix: '',
-  separator: '',
+  separator: DATASET_ID_SEPARATOR,
   statistics: '',
 }
 
@@ -89,12 +93,22 @@ function writeJson(key: string, value: unknown) {
   }
 }
 
+/** Dataset ID config is per account, so a new user on this browser starts empty. */
+function datasetIdKey() {
+  const email = String(getStoredUser()?.email || '').trim().toLowerCase()
+  return email ? `${DATASET_ID_KEY}:${email}` : DATASET_ID_KEY
+}
+
 export function getDatasetIdConfig() {
-  return { ...DEFAULT_DATASET_ID_CONFIG, ...readJson(DATASET_ID_KEY, {}) }
+  return {
+    ...DEFAULT_DATASET_ID_CONFIG,
+    ...readJson(datasetIdKey(), {}),
+    separator: DATASET_ID_SEPARATOR,
+  }
 }
 
 export function setDatasetIdConfig(config: unknown) {
-  writeJson(DATASET_ID_KEY, config)
+  writeJson(datasetIdKey(), config)
 }
 
 /** True when prefix, separator, and statistics are all set (required before upload). */

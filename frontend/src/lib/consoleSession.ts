@@ -12,7 +12,7 @@ const KYDS_SAVED_SESSION_KEY = 'dhara_kyds_saved_v1'
 
 /** Browser keys wiped on logout / start-over.
  * Settings prefs stay: Dataset ID, Metadata configuration (standard + required
- * NMDS/SDG fields), etc. — same as dhara.datasetIdConfig (never listed here).
+ * NMDS/SDG fields), etc. — same as dhara.datasetIdConfig:<email> (never listed here).
  */
 const WORKSPACE_LOCAL_KEYS = [
   'dhara.llmProvider',

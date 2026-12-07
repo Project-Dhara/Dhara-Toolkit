@@ -22,6 +22,7 @@ import {
   STATISTICS_OPTIONS,
   getCustomDataCategories,
   addCustomDataCategory,
+  DATASET_ID_SEPARATOR,
 } from '../lib/settingsConfig'
 import { SDG_TOPICS } from '../lib/sdgConcepts'
 import { NMDS_TOPICS } from '../lib/nmdsConcepts'
@@ -1018,15 +1019,16 @@ export default function Settings({
                   Prefix <span className="text-coral" aria-hidden="true">*</span>
                 </label>
                 <input
-                  className={inputClass}
+                  className={`${inputClass} placeholder:text-ink-soft/60`}
                   type="text"
                   required
                   aria-required="true"
+                  placeholder="e.g. DDI_DEL_DES"
                   value={datasetIdConfig.prefix}
                   onChange={setDatasetIdField('prefix')}
                 />
                 <div className="text-[12px] text-ink-muted">
-                  Catalogue code, state, and department only (e.g. DDI · DEL · DES).
+                  Catalogue code, state, and department only.
                   Leave empty until you set it — nothing is preselected.
                 </div>
               </div>
@@ -1035,16 +1037,12 @@ export default function Settings({
                   Separator <span className="text-coral" aria-hidden="true">*</span>
                 </label>
                 <input
-                  className={inputClass}
+                  className={`${inputClass} cursor-not-allowed bg-cream/60 text-ink-soft`}
                   type="text"
-                  required
-                  aria-required="true"
-                  value={datasetIdConfig.separator}
-                  onChange={setDatasetIdField('separator')}
+                  readOnly
+                  aria-readonly="true"
+                  value={DATASET_ID_SEPARATOR}
                 />
-                <div className="text-[12px] text-ink-muted">
-                  Character between ID parts (e.g. '_', '-').
-                </div>
               </div>
               <div className="flex flex-col gap-1.5">
                 <label className={fieldLabelClass}>
