@@ -1,0 +1,16 @@
+{
+  "source_leaf_count": 1886,
+  "unique_leaf_codes": 1886,
+  "duplicate_leaf_codes": [],
+  "missing_parent_nodes": [],
+  "missing_titles": [],
+  "invalid_code_formats": [],
+  "unreachable_nodes": [],
+  "duplicate_nodes": [],
+  "leaf_node_mismatches": [],
+  "source_count_discrepancy": null,
+  "structural_errors": [],
+  "warnings": [],
+  "structural_ok": true,
+  "activation_blocked": false
+}

@@ -1,381 +1,438 @@
-# Dhara backend architecture
+# DHARA system architecture
 
-Inspection date: 2026-10-10. Branch: `code-revamp`.
+**Status:** Current as of December 2026 (release branch `desktop-app-cpu-v9+`).
 
-This document is the target layout and the current execution path. It replaces the earlier checklist that marked Phases 2–8 as done. Those phases created packages, models, and shims. They did not move catalogue, PDF grouping, or MCP onto shared services. See `RESIDUE_AUDIT.md` for module-by-module evidence.
+This document describes how the Data DHARA Toolkit is structured, how components
+communicate at runtime, and which design choices apply to demos and deployments.
+For stage-by-stage product behaviour, see [Pipeline overview](./pipeline/overview.md).
+For install steps, see [Deployment overview](./deployment/overview.md).
 
-Nothing in this file was verified by running the application or a database. Claims below are from reading imports and handlers. Items that need a running stack are marked **runtime**.
+## Purpose and scope
 
-## Layout after modularisation (2026-10-11)
+DHARA is a human-in-the-loop data cataloguing toolkit. It ingests **Excel**,
+**SQL (Postgres)**, and **PDF** sources, helps stewards review and harmonise
+tables, and publishes approved datasets into a shared **PostgreSQL** catalogue.
+Catalogued data is exposed through the web UI, **REST** (`/api/v1`), and **MCP**
+(`/mcp` HTTP and stdio).
 
-Application code lives under `backend/app/`. `backend/main.py` re-exports `app.main.app` so `uvicorn main:app` stays valid. MCP stdio is `python -m app.mcp`.
+**Core principle:** AI proposes → human reviews → human approves → DHARA
+remembers the approved meaning in Postgres.
 
-**Persistence:** App-DB access goes through SQLAlchemy (`session_scope` / `get_db` / repositories). `DISABLE_REQUEST_TIME_DDL` defaults **true**; Alembic `001` + `002` own schema (including HNSW). `app/db/psycopg.get_connection` is a pooled DBAPI bridge for leftover cursor helpers only (`init_schema` is a no-op). `pdf_store.py` re-exports `repositories/pdf_jobs`.
+### In scope (this repository)
 
-**HTTP:** `app/api/routes/` — catalogue is split into `catalogue_extract`, `catalogue_publish`, `catalogue_browse`, `catalogue_standards`. Domain errors use `AppError` with a global handler. Mutating routes use `require_roles(*MUTATING_ROLES)`; catalogue/access list/get pass `organisation_id`.
+- Single workflow from inventory through description, harmonisation, and publish.
+- Dataset inventory with configurable sequential IDs.
+- Metadata against **NMDS** and **SDG** schemas (Settings).
+- Classification and code harmonisation (bundled **NCO 2015** plus uploaded standards).
+- Searchable catalogue browser and versioned access API.
+- Optional **Windows desktop** distribution (local Postgres, API, worker, UI).
+- **Docker Compose** and combined-container deployment for servers.
 
-**MCP:** Open published reads by default (`MCP_HTTP_AUTH=off`) so Claude/Cursor connectors can attach by URL; set `jwt` to require Bearer JWT. Tools filter by organisation from the Bearer token context when auth is on.
+### Out of scope
 
-**Mega-modules:** `header_utils`, `table_confidence`, `metadata_llm`, and `pdf_grouping` are split with stable re-export facades.
+- Replacing upstream statistical production systems.
+- Hosting or training foundation models (stewards supply provider keys or optional
+  local Ollama on desktop).
+- File types other than Excel, PDF, and SQL intake described above.
 
-Some older sections below may still describe pre-migration behavior; prefer `RESIDUE_AUDIT.md` and `REFACTOR_CHECKLIST.md` for current residue.
+## Deployment topologies
 
-## Entry points
-
-| Entry | What it loads |
-|-------|----------------|
-| `uvicorn main:app` from `backend/` | `backend/main.py` re-exports `app.main.app` |
-| `python -m app.mcp` | stdio MCP in `app/mcp/` |
-| HTTP MCP | `/mcp` and `/mcp/` on the same FastAPI app |
-
-Docker Compose, `backend/Dockerfile`, root `start.sh`, and Render all start `uvicorn main:app`. There is no separate worker process. Extraction runs as `asyncio.to_thread` inside the API process (`app/api/routes/pdf.py`, `app/api/routes/upload.py`).
+| Topology | Typical use | Processes | UI |
+|----------|-------------|-----------|-----|
+| **Docker Compose** (`make up`) | Dev / on-prem | `postgres`, `backend` (API), `worker`, `frontend` | Next.js on host :80 → API :8000 |
+| **Combined image** (`app` profile) | Cloud / single host | One container: migrations + API + static UI | Same origin on :80 |
+| **Windows desktop** | Steward laptop, offline-friendly | Electron supervisor: bundled Postgres, `uvicorn`, `job_worker` | Static UI served by API on loopback |
 
 ```text
-backend/main.py
-  └─ app.main.create_app
-       ├─ app.api.router
-       │    └─ app.api.routes  health, auth, kyds, llm_key, catalogue, pdf, upload, dashboard, access
-       ├─ app.mcp.http_asgi
-       └─ SPA /assets (if built)
+                         ┌─────────────────────────────────────┐
+                         │           Steward browser            │
+                         │  (Console, Catalogue, Settings)    │
+                         └─────────────────┬───────────────────┘
+                                           │ HTTPS / JWT
+              ┌────────────────────────────┼────────────────────────────┐
+              ▼                            ▼                            ▼
+     ┌─────────────────┐         ┌─────────────────┐         ┌─────────────────┐
+     │  Next.js (web)  │         │ FastAPI backend │         │  MCP clients    │
+     │  or static UI   │────────▶│  /api/*  /mcp   │◀────────│  Claude/Cursor  │
+     └─────────────────┘         └────────┬────────┘         └─────────────────┘
+                                           │
+                        ┌──────────────────┼──────────────────┐
+                        ▼                  ▼                  ▼
+               ┌──────────────┐   ┌──────────────┐   ┌──────────────┐
+               │ job_worker   │   │ PostgreSQL   │   │ Object store │
+               │ (extractions)│   │ + pgvector   │   │ local / GCS  │
+               └──────────────┘   └──────────────┘   └──────────────┘
 ```
+
+**Job execution:** Upload and extraction jobs are written to `pdf_jobs` as
+`queued`. By default a **separate worker** (`python -m app.workers.job_worker`)
+claims and runs them. Set `DHARA_INLINE_JOBS=1` only when running the API without
+a worker (local quick tests).
+
+## Repository layout
 
 ```text
-app/api/routes/pdf.py, upload.py
-  └─ app/workers/extraction_jobs.py
-       ├─ app/services/ingestion/service.py
-       │    └─ adapters → app/services/extraction/pdf and app/services/ingestion (excel/csv)
-       └─ app/db/pdf_store.py via app/db/psycopg.get_connection
-
-app/api/routes/pdf.py persist-approved
-  └─ app/db/pdf_store.py + app/services/grouping/pdf_grouping.py
-       └─ app/storage/vectors.py
-
-app/api/routes/catalogue.py
-  └─ app/services/* and app/db/kyds_psycopg.py (metadata-fill read)
-
-app/mcp tools
-  └─ app/services/catalogue/query.py (no organisation filter)
+Dhara-Toolkit/
+├── docs/                    Architecture, pipeline stages, deployment guides
+├── backend/                 FastAPI application (Python 3.11)
+│   ├── main.py              Process entry: re-exports `app.main.app`
+│   ├── app/
+│   │   ├── api/routes/      HTTP routers (see API surface below)
+│   │   ├── core/            Settings, JWT, crypto, permissions, exceptions
+│   │   ├── db/              SQLAlchemy models and repositories
+│   │   ├── schemas/         Pydantic models for OpenAPI / validation
+│   │   ├── services/        Domain logic (ingestion, grouping, catalogue, …)
+│   │   ├── workers/         Job queue consumer and inline runner pool
+│   │   ├── mcp/             MCP tool registration and HTTP ASGI mount
+│   │   └── storage/         Local filesystem and GCS object stores
+│   ├── migrations/          Alembic revisions (001 … 013)
+│   ├── data/                Bundled concordances and hierarchy fixtures (NCO/NIC)
+│   └── tests/               Unit and Postgres integration tests
+├── frontend/                Next.js 14 (App Router) Console and catalogue UI
+├── desktop/                 Electron Windows supervisor and installer build
+├── installers/              Released NSIS installers (Git LFS)
+├── docker-compose.yml       Postgres + backend + worker + frontend
+└── Dockerfile               Combined production image (optional profile)
 ```
 
-## Target layers
+## Backend application
 
-| Path | Responsibility |
-|------|----------------|
-| `app/api/` | HTTP, validation, status codes, auth dependencies. No SQL and no workflow branching. |
-| `app/core/` | Settings, password hashing, JWT, permissions, exceptions, logging. |
-| `app/db/models/` | SQLAlchemy models. One schema story, aligned with Alembic. |
-| `app/db/repositories/` | Queries and writes. No FastAPI types. |
-| `app/services/` | Use cases. No `Request`. REST and MCP both call these. |
-| `app/services/ingestion/` | Choose an adapter and produce a shared contract. |
-| `app/services/classification/` | Standards, NCO match, column classification. |
-| `app/services/grouping/` | Group eligible reviewed tables. |
-| `app/services/catalogue/` | Metadata, publish, published reads. |
-| `app/storage/` | One object-store interface (local filesystem and cloud) and the vector index. |
-| `app/workers/` | Job execution. Calls services. Does not reimplement them. |
-| `app/mcp/` | Tool registration and transport. Thin handlers. |
+### Entry points
 
-`app/schemas/` should hold Pydantic request and response models. It is empty today; routes read `request.json()` and return dicts.
+| Command / mount | Role |
+|-----------------|------|
+| `cd backend && uvicorn main:app` | HTTP API, OpenAPI `/docs`, static UI when `DHARA_STATIC_UI_ROOT` or `backend/static` is set |
+| `python -m app.workers.job_worker` | Claims queued PDF/Excel/CSV/batch jobs from Postgres |
+| `python -m app.mcp` | Stdio MCP for local agents |
+| `GET/POST /mcp` on the FastAPI app | Streamable HTTP MCP (same tools as stdio) |
 
-### Rules
+Application factory: `app.main.create_app` wires CORS, trusted hosts, global
+`AppError` handling, `api_router`, MCP lifespan, and optional SPA static files.
 
-- Routes stay thin. `routes/catalogue.py` and `routes/pdf.py` still contain the workflow.
-- Services must not import FastAPI. `resolve_llm_credentials` currently takes a `Request` and lives in `app/api/dependencies.py`. A service-level credential lookup should accept an already-extracted key or load the stored secret by user id inside the repository.
-- REST and MCP must call the same service functions. They do not. MCP calls `catalogue.query` without the organisation argument that `/api/v1` passes.
-- Repositories own SQL. Catalogue and PDF still use psycopg2 in `catalogue/` and `pdf/pdf_store.py`. SQLAlchemy is used for auth, KYDS HTTP, and LLM key HTTP.
-- Storage goes through `ObjectStore`. Catalogue uploads go through the `core.gcs_utils` shim, which does reach `get_object_store()`. PDF bytes do not: they are stored in `pdf_jobs.pdf_bytes`. `LocalFileStore` is not selected by `get_object_store()`.
-- Workers call the ingestion service. Grouping and publish are separate and still live under `pdf/` and `catalogue/`.
-- Configuration for connections and secrets is `app/core/config.py`. Prompt text is `app/services/llm_prompts.py`.
-- Do not add abstractions that only rename a call. Move a vertical slice when a service can own a real function that routes and MCP both use.
-- Preserve HTTP paths and response fields unless a phase below says otherwise and tests cover the change.
+### Layering
 
-### Justified deviations
+| Layer | Path | Responsibility |
+|-------|------|----------------|
+| HTTP | `app/api/routes/` | Auth, validation, status codes, thin orchestration |
+| Schemas | `app/schemas/` | Request/response models for `/docs` and type safety |
+| Core | `app/core/` | `config.py` (env settings), `security`, `permissions`, `crypto` |
+| Persistence | `app/db/models/`, `app/db/repositories/` | SQLAlchemy models and queries |
+| Domain | `app/services/` | Ingestion, extraction, grouping, catalogue, classification |
+| Infrastructure | `app/storage/`, `app/workers/` | Files, vectors, background jobs |
+| Integration | `app/mcp/` | Agent-facing read tools over catalogue services |
 
-- Metadata wizard stays described as part of catalogue until it moves. There is no `app/services/metadata/` package. Adding an empty one would repeat the placeholder problem.
-- `users.email` remains the primary key, with a unique `users.id` UUID. JWT `sub` is that UUID. Promoting `id` to primary key is a later, explicit migration, not part of the first security fixes.
-- Two spreadsheet extractors stay separate: upload (`app/services/ingestion/excel.py` + shared validation) and catalogue wizard (`app/services/ingestion/wizard/extractor.py`).
-- `backend/main.py` remains the process entry so existing commands keep working.
+**Convention:** New behaviour belongs in `app/services/` and is invoked from both
+REST and MCP where applicable. Routes should not embed SQL or long workflows.
 
-## What is live versus placeholder
+### HTTP API surface
 
-Live inside `app/`: application factory, health, auth service, KYDS HTTP, LLM key HTTP (plaintext), settings, SQLAlchemy session and models, ingestion orchestration, confidence validation, extraction job worker, GCS-or-noop object store.
+Routers are aggregated in `app/api/router.py`:
 
-Placeholder or unused wrapper: classification, grouping, catalogue, datasets, standards, and organisations **service** modules; `app/mcp/`; `app/schemas/`; `app/core/permissions.py`; `app/core/logging.py`; `app/core/exceptions.py`; `app/db/repositories/catalogue.py` (not called by publish); `app/db/repositories/pdf_jobs.py` (not called by PDF routes).
+| Router module | Tag / area | Notes |
+|---------------|------------|--------|
+| `health` | Health | `/api/live`, `/api/ready` (Postgres probe) |
+| `auth` | Auth | Login, signup, `/api/me` |
+| `kyds` | KYDS | Know Your Dataset survey |
+| `llm_key` | Settings | Stored LLM credentials (encrypted) |
+| `catalogue` | Catalogue | Composed from four sub-routers (below) |
+| `pdf` | PDF | Upload, jobs, review, persist, grouping |
+| `upload` | Upload | Unified upload → ingestion jobs |
+| `dashboard` | Dashboard | Workspace readiness |
+| `access` | Access | `/api/v1/*` published catalogue reads |
 
-`app/services/organisations/service.py` says the app has no organisations table. That sentence is false. `organisations` and `organisation_memberships` exist, and login calls `ensure_membership`.
+**Catalogue routes** (`app/api/routes/catalogue.py`) delegate to:
 
-## Actual dataset workflow
+- `catalogue_extract` — batch extract, SQL extract, match, metadata fill
+- `catalogue_publish` — push to catalogue, exports
+- `catalogue_browse` — console catalogue list/detail
+- `catalogue_standards` — classification standards upload, taxonomy, NCO suggest
 
-This is the product path the UI uses. It is not the ten-step target.
+Mutating catalogue and publish operations require `require_roles(*MUTATING_ROLES)`
+(administrator or data steward). Reads use `require_user` or read roles as defined
+per route.
 
-1. An authenticated user uploads a PDF (`POST /api/pdf/upload`) or an Excel/SQL batch (`POST /api/catalogue/batch-extract` or `sql-extract`). `POST /api/upload` exists and is not used by the frontend.
-2. PDF bytes are stored on `pdf_jobs.pdf_bytes`. Excel/CSV job inputs are not stored; the worker uses a temporary file. Optional GCS is only for later workbook exports.
-3. A row is written to `pdf_jobs` and a thread is started in the API process. If the process dies mid-run, the job can remain `queued` or `running`. There is no retry loop and no second worker to resume it. Completed results do reload from Postgres.
-4. PDF parsing is PyMuPDF in `app/services/extraction/pdf/`. CSV and Excel upload parsing is `app/services/ingestion/csv.py` and `excel.py`. The wizard uses a different extractor.
-5. Shared validation is `app/services/extraction/pdf/confidence_validation/`, reached through shims. Contracts are `app/services/ingestion/contracts.py`.
-6. Extraction asks the LLM to fill classification fields and `human_review_*` flags. The catalogue stage later matches NCO 2015 (bundled) or an uploaded standard. There is no single classification service that both stages call.
-7. Preview is a UI step. `POST /api/pdf/jobs/{id}/persist-approved` requires `status == "done"` only. It does not reject tables with `human_review_needed`. The client may overlay table JSON in the body.
-8. That same handler proposes groups and writes `pdf_tables`, `pdf_table_groups`, and `pdf_table_group_members`. Grouping of unreviewed tables is allowed.
-9. Results are readable at `GET /api/pdf/jobs/{id}/grouping` after persist.
-10. `POST /api/catalogue/batch-push` writes catalogue rows through `catalogue.datasets.push_to_catalogue` and does not set `organisation_id`.
+### Request flow (upload → publish)
 
-Changing step 7 into a hard approval gate is a behavior change. It should be explicit, with the UI and tests updated together. Do not silently start rejecting Continue.
+```text
+POST /api/pdf/upload  or  /api/catalogue/*-extract  or  /api/upload
+  └─ app/services/jobs/enqueue.py  (dispatch_extraction / dispatch_upload_batch)
+       └─ queue row in pdf_jobs (status queued; PDF bytes in BYTEA when applicable)
+            └─ app/workers/job_worker
+                 └─ app/workers/extraction_jobs.py
+                      └─ app/services/ingestion/service.py  (+ PDF / Excel / CSV adapters)
 
-## Database
+POST /api/pdf/jobs/{id}/persist-approved
+  └─ app/services/jobs/pdf_review.py
+       └─ repositories + app/services/grouping/  (tables, groups, embeddings)
 
-PostgreSQL is required. Changing `DATABASE_URL` to another engine does not make the app portable.
+POST /api/catalogue/batch-push
+  └─ catalogue publish services → datasets + metadata_groups (+ organisation_id when set)
+```
 
-Confirmed PostgreSQL features:
+Excel/SQL paths share the Console pipeline after extract; PDF uses dedicated
+review and grouping screens (`frontend` routes under `/console/...`).
 
-- `JSONB`, `TEXT[]`, `BYTEA`, `TIMESTAMPTZ`, `UUID`, `ON CONFLICT`, `ILIKE`
-- `CREATE EXTENSION vector` and an HNSW index created in `core/vector_store.py` (not in Alembic revision 001)
-- `gen_random_uuid()` via pgcrypto in request-time DDL and the migration
+### Background processing
 
-SQLite and MySQL are not supported. `normalize_database_url` leaves unknown schemes unchanged; that is not a portability guarantee.
+- **Queue:** Job state lives in `pdf_jobs` (JSON payload, optional `pdf_bytes`,
+  tenant columns, `metadata_ids` after publish — migration 013).
+- **Worker:** Poll interval `DHARA_WORKER_POLL_SECONDS` (default in Compose ~1.5s).
+  Heavy work (PyMuPDF, LLM calls, **Suggest NCO** embeddings) runs here so the API
+  stays responsive.
+- **Inline mode:** `DHARA_INLINE_JOBS=1` runs `submit_extraction_job` in the API
+  process via `app/workers/runner.py` (dev only; not used on desktop or Compose prod).
+- **NCO match jobs:** Long-running “Suggest NCO” requests use `nco_match_jobs`
+  (migration 008), claimed by the worker; API returns attach tokens for polling.
 
-Schema is defined in three places:
+## Frontend (Console)
 
-1. SQLAlchemy models in `app/db/models/`
-2. Alembic `migrations/versions/001_baseline_orgs_tenant.py`
-3. `catalogue.db.init_schema()` plus `pdf_store` and `vector_store` DDL, skipped only when `DISABLE_REQUEST_TIME_DDL=true` (default **false**)
+Stack: **Next.js 14** App Router, React, Tailwind. Authenticated routes live under
+`frontend/src/app/(protected)/`.
 
-`Base.metadata.create_all` is not used. `/api/ready` does not run DDL.
+| Route area | User-facing role |
+|------------|------------------|
+| `/login` | JWT session |
+| `/dashboard` | Workspace summary |
+| `/console/*` | Files → Preview → Grouping → Metadata → Classify → Publish |
+| `/catalogue` | Published dataset browser |
+| `/settings` | Configuration modules and LLM |
 
-Two connection styles share one DSN: a SQLAlchemy pool (`app/db/session.py`) and a new psycopg2 connection per `catalogue.db.get_connection()` call.
+Client auth token and server role come from `/api/login` and `/api/me`
+(`app/core/permissions.role_display`). LLM keys are saved via `POST /api/llm-key`;
+the UI loads status from GET and does **not** rely on `localStorage` for secrets.
 
-Identity and keys (do not renumber existing rows):
+Shared pipeline helpers: `frontend/src/lib/settingsConfig.ts`, `consoleSession.ts`,
+`useConsolePipeline.js`, and stage-specific components under
+`frontend/src/components/console/` and `frontend/src/components/pdf/`.
+
+## Windows desktop application
+
+Source: `desktop/` (Electron). Shipping artifact:
+`installers/DharaSetup-<version>-x64.exe` (Git LFS).
+
+The desktop build bundles:
+
+- PostgreSQL 16 + pgvector (loopback only)
+- Embeddable Python 3.11 running `uvicorn main:app` with **static exported UI**
+- `python -m app.workers.job_worker` (never inline jobs)
+- Optional bundled Ollama + Gemma for local inference (Settings)
+
+`ServiceSupervisor` (`desktop/src/main/supervisor.ts`) initializes data directory
+under `%LOCALAPPDATA%\Dhara\`, generates per-install secrets (`JWT_SECRET`,
+`LLM_CREDENTIALS_KEY`, `MCP_AUTH_TOKEN`), runs `alembic upgrade head` after
+optional backup, and exposes the UI at `http://127.0.0.1:<apiPort>`.
+
+Desktop-specific backend env is assembled in `desktop/src/main/backend-env.ts`
+(including `MCP_HTTP_AUTH=token`, `STORAGE_LOCAL_PATH`, PDF CPU limits, and
+worker-only `NCO_EMBEDDING_MODEL` pointing at bundled EmbeddingGemma).
+
+Operational detail: [Windows desktop setup](./deployment/desktop-windows.md) and
+`desktop/README.md`.
+
+## Data pipeline
+
+The logical eleven-stage pipeline (extraction through access) and Console step
+mapping are documented in [Pipeline overview](./pipeline/overview.md). Architecture
+and pipeline docs are aligned: configuration modules are cross-cutting, not a
+numbered stage.
+
+## Configuration modules
+
+Stewards configure product behaviour in **Settings** before or during a Console
+run. These are distinct from deploy-time environment variables (see
+[Configuration](./deployment/configuration.md)).
+
+| Module | Settings UI | Effect |
+|--------|-------------|--------|
+| **Dataset ID** | Dataset ID configuration | Prefix, separator, statistics domain for IDs (`{prefix}_{stats}_{NNNNN}`); counters in Postgres (migration 004) |
+| **Metadata** | Metadata configuration | **NMDS** vs **SDG** schema; required fields before publish |
+| **Classification codes** | Classification code configuration | Bundled NCO 2015 and uploaded standards in Postgres; harmonisation stage |
+| **LLM** | MEITY-empanelled / self-hosted card | Enables reconstruction, metadata autofill, matching when configured server-side |
+
+| Module | Primary pipeline stages |
+|--------|-------------------------|
+| Dataset ID | Human review (Preview) · Metadata & catalogue (publish) |
+| Metadata standard | KYDS context · Publish |
+| Classification codes | Harmonisation · Transformation (partial) |
+| LLM | Reconstruction · Grouping assist · Metadata fill |
+
+Implementation anchors:
+
+- Browser prefs: `frontend/src/lib/settingsConfig.ts`
+- Standards API: `catalogue_standards` routes; UI in `Settings.jsx`
+- Server persistence: repositories under `app/db/repositories/` and job
+  `dataset_id_config` on enqueue
+
+## Classification and harmonisation
+
+Classification logic lives under `app/services/classification/` and
+`app/services/standards/`:
+
+- **Standards registry** — uploaded CSV code lists, bundled NCO/NIC concordances
+  under `backend/data/`
+- **Hierarchy engine** — taxonomy versions and header paths (migrations 010–011)
+- **NCO matching** — rule and embedding-assisted occupation suggestions; async
+  jobs on desktop via `nco_match_jobs`
+- **Reconcile / import validation** — steward edits and publish-time checks
+
+Console surfaces: classify step components under
+`frontend/src/components/console/classify/` and shared PDF post-preview flow on
+`/console/pdf-next-steps`.
+
+## Persistence
+
+### PostgreSQL
+
+- **Engine:** PostgreSQL 16 with **pgvector** (`semantic_embeddings`, HNSW in
+  migration `002_indexes_hnsw`).
+- **Schema authority:** Alembic migrations; request-time DDL in legacy
+  `init_schema` paths is **disabled by default** (`DISABLE_REQUEST_TIME_DDL=true`
+  in `app/core/config.py`). Production and desktop rely on `alembic upgrade head`.
+- **Access:** SQLAlchemy pool (`app/db/session.py`) for ORM routes; legacy
+  psycopg2 helpers remain for a few job-store code paths.
+
+**Identity (stable):**
 
 | Entity | Identifier |
 |--------|------------|
-| User | `users.email` primary key; `users.id` UUID unique, used as JWT `sub` |
-| Organisation | `organisations.id` UUID |
-| Membership | `(organisation_id, user_id)`, role on the row |
-| Dataset | `datasets.dataset_id` text |
-| PDF job | `pdf_jobs.job_id` text (hex uuid) |
-| LLM key | `llm_api_keys.user_email` primary key, no organisation column |
+| User | `users.email` PK; `users.id` UUID (`JWT` `sub`) |
+| Organisation | `organisations.id` |
+| Membership | `(organisation_id, user_id)` + role |
+| Dataset | `datasets.dataset_id` (text) |
+| Job | `pdf_jobs.job_id` (text) |
 
-`organisation_id` is nullable on datasets, groups, jobs, KYDS, staging, and embeddings. Access-API filters treat NULL as visible to the caller (`organisation_id = %s OR organisation_id IS NULL`). New publishes do not fill the column, so new catalogue rows stay in that shared set. **Runtime:** how many existing rows are NULL is a data question, not visible from code.
+### Alembic revisions (head)
 
-Vector search filters by `user_email` when provided, not by `organisation_id`.
+| Rev | Id | Summary |
+|-----|-----|---------|
+| 001 | `001_baseline` | Orgs, memberships, tenant columns, baseline tables |
+| 002 | `002_indexes_hnsw` | Indexes and HNSW for embeddings |
+| 003 | `003_pdf_table_snapshots` | Per-table review snapshot storage |
+| 004 | `004_dataset_id_counters` | Sequential dataset ID counters |
+| 005 | `005_nco_occupation_aliases` | Steward NCO aliases |
+| 006 | `006_llm_base_url_model` | Self-hosted / Ollama URL and model on LLM keys |
+| 007 | `007_nco_alias_nco_version` | Version-aware alias rows |
+| 008 | `008_nco_match_jobs` | Async Suggest NCO job queue |
+| 009 | `009_dataset_columns_schema` | Column schema on datasets |
+| 010 | `010_taxonomy_versions_headers` | Taxonomy versions and standard headers |
+| 011 | `011_hierarchy_nodes` | Hierarchy nodes + validation report |
+| 012 | `012_pdf_tables_cache_rev` | Review revision on persisted `pdf_tables` |
+| 013 | `013_pdf_jobs_metadata_ids` | Published metadata group ids on jobs |
 
-Safe schema path: backup, `alembic upgrade head` (additive), then compare indexes with `init_schema` / `ensure_semantic_embeddings_table` and add a follow-up migration for anything only the request path creates (HNSW). Then set `DISABLE_REQUEST_TIME_DDL=true`. Do not drop tables or reset sequences.
+See `backend/migrations/README.md` for operator commands.
 
-## Authentication and tenancy
+### Job and file storage
 
-Intended: one organisation now, more later; admin and regular users; UUID `sub`; short-lived access tokens; role and membership checked on the server; organisation scope on datasets, uploads, jobs, groups, catalogue, and MCP.
-
-What the code does:
-
-- Login and signup issue HS256 JWTs. `sub` is the user UUID. Optional `email` claim is not used for authorization. Role and organisation are loaded from the database on each `require_user` call. Default lifetime is 12 hours (`JWT_EXP_SECONDS`, default 43200). There is no refresh token.
-- Passwords are bcrypt hashes.
-- `JWT_SECRET` empty fails at token create/decode. It is not a hardcoded production secret. `.env.example` contains a placeholder.
-- `ENABLE_SIGNUP` defaults to **true**. Signup joins the default organisation (`DEFAULT_ORGANISATION_SLUG`, default `default`). The first member becomes `administrator`; later members become `data_steward` unless `BOOTSTRAP_ADMIN_EMAIL` matches.
-- No route calls `app/core/permissions.py`. `role` is returned by `/api/login` and `/api/me` and ignored by the UI, which stores `Administrator`.
-- The client cannot send `organisation_id` on auth routes. Isolation bugs are missing filters, not a caller-supplied org id.
-- PDF list/status/result use `_job_visible_to` (email, and org when the job has one). Review, download, persist, and grouping routes compare email only.
-- `/api/v1/*` passes `user.organisation_id` and still returns NULL-org rows.
-- Console catalogue list and publish do not filter or tag by organisation.
-- Classification standards and NCO tables have no organisation column.
-- CORS is `allow_origins=["*"]` with all methods and headers.
-- `POST /api/catalogue/sql-extract` accepts a database URL or host, user, and password from the authenticated caller and connects outbound. That is a credential-relay and server-side request risk. Restrict hosts before treating this route as safe.
-
-MCP is not tenant-aware. See below.
-
-## LLM credentials
-
-Confirmed lifecycle:
-
-1. Settings posts `{ api_key, provider }` to `POST /api/llm-key` (JWT required).
-2. `app/db/repositories/llm_keys.py` stores `api_key` in plaintext `TEXT`.
-3. The handler returns the raw key on both GET and POST.
-4. `frontend/src/context/AppContext.tsx` writes it to React state and `localStorage` (`dhara.llmApiKey`, `dhara.llmProvider`).
-5. `frontend/src/lib/llmKey.ts` attaches `X-Llm-Api-Key` (and provider) on extraction and catalogue calls.
-6. `resolve_llm_credentials` prefers the header, otherwise reads plaintext via `catalogue.llm_keys.get_llm_api_key`. Database errors become `(None, None)`.
-7. The worker receives the key as a function argument. It is not written onto the `pdf_jobs` JSON payload.
-8. Sign-out clears the auth token only. The settings form is filled from the stored key, so the field is not cleared after save.
-
-There is no encryption. `cryptography` is already in `backend/requirements.txt`; use `cryptography.fernet.Fernet` or AES-GCM from that library. Do not invent a cipher.
-
-Target behavior for a later phase (not implemented here):
-
-- Browser sends the key once over HTTPS to an authenticated route, then drops it from memory and `localStorage`.
-- Server encrypts before insert. The encryption key is `LLM_CREDENTIALS_KEY` (Fernet key) or a cloud KMS key, not a column in Postgres and not a JWT claim.
-- Store ciphertext plus a key version. GET returns `{ configured, provider, updated_at }` only.
-- Decrypt only inside the worker or service that calls the provider, for the authenticated user who owns the row.
-- Bind the row to `user_id` (and later `organisation_id`). Today the key is per email, and any code that knows the email can read it through the psycopg2 helper.
-- Redact `Authorization`, `X-Llm-Api-Key`, and `api_key` in logs. `app/core/logging.py` states that intent and does not implement it.
-- Remove the header override after the UI stops sending it.
-- Treat any key that has already been returned by GET, stored in `localStorage`, or checked into history as compromised. Rotate it at the provider. Do not copy it into docs, tests, or examples.
-
-## Object storage and jobs
-
-| Store | Used for |
+| Store | Contents |
 |-------|----------|
-| `pdf_jobs` JSONB + BYTEA | Job state and PDF bytes |
-| Temp file in the worker | Extraction input; deleted in `finally` |
-| GCS via `get_object_store()` when `ENABLE_GCS=true` and a bucket is set | Excel export blobs |
-| `NoOpObjectStore` | Default. Callers still write Postgres. |
-| `LocalFileStore` | Tests and a class that production selection ignores |
-| `semantic_embeddings` | Ancillary index, not the source of truth for groups |
+| `pdf_jobs` | Job JSON, status, optional PDF `BYTEA`, tenant fields |
+| `pdf_tables`, groups, members | Approved tables and grouping after persist |
+| `datasets`, `dataset_rows`, `metadata_groups` | Published catalogue |
+| Local path (`STORAGE_LOCAL_PATH`) or GCS | Workbook exports and archives when enabled |
+| `semantic_embeddings` | Ancillary vector index (not sole source of truth) |
 
-`get_object_store()` raises if GCS is enabled without a bucket. It does not read `STORAGE_BACKEND`.
-
-Jobs: upsert by `job_id`, no content-hash idempotency, no automatic retry, in-flight work dies with the process, finished jobs reload. The API key is an argument, not a job column. **Runtime:** confirm access logs and the platform do not record `X-Llm-Api-Key`.
-
-Direct storage bypass: PDF BYTEA writes in `pdf_store`; catalogue GCS through the shim (same implementation). No other cloud SDK call sites were found.
-
-## MCP
-
-Live package: `backend/app/mcp/`. Stdio is `python -m app.mcp`.
-
-Tools: `search_datasets`, `get_metadata`, `get_table`. They are thin in the sense that they call `catalogue.query`, and they are not thin in the sense that they skip the REST authorisation arguments.
-
-`MCP_HTTP_AUTH` defaults to `off` (required for Claude custom connectors: a `401` makes Claude attempt OAuth client registration, and Dhara has no OAuth AS / DCR / CIMD yet). `jwt` checks that a Bearer token decodes and resolves organisation when present. `token` compares `MCP_AUTH_TOKEN`. DNS rebinding protection is disabled so a public host can reach `/mcp`. `/.well-known/*` must not fall through to the SPA HTML shell.
-
-Stdio has no per-request user. The process identity is whoever can run `python -m app.mcp` and whoever owns `backend/.env` (it calls `load_dotenv`). That mode is for a trusted local operator. It must not be exposed on a multi-user host without a separate OS user and a secret file that is not the database role.
-
-Do not give MCP tools the raw LLM key. They do not need one today; these three tools are reads. Future tools that call the LLM must decrypt server-side.
-
-## Tests that exist
-
-CI (`.github/workflows/backend-ci.yml`) imports the app and runs `pytest -q -m "not postgres and not slow"` on Python 3.11. It does not start Postgres. The `postgres` marker is unused.
-
-Unit tests cover health probes, JWT helper cases, a mocked tenant helper, MCP HTTP auth modes and tool **names**, storage fakes, worker registration with a mocked save, and a large set of PDF/Excel parsing fixtures. They do not cover login HTTP, LLM key HTTP, Alembic, real tenant isolation, MCP tool results, or the upload-to-group path against a database.
-
-This audit did not run that suite and does not claim it passes.
-
-## End-to-end test plan (not executed)
-
-Run only against a disposable database and an empty storage directory. Do not point `DATABASE_URL` at a developer or production instance.
-
-Fixture: one small PDF or CSV already in the repo test files, plus a fake LLM provider that returns a fixed classification payload. If the fake is used, report live-provider behavior as unverified.
-
-Steps:
-
-1. Create a database, run `alembic upgrade head`, set `DISABLE_REQUEST_TIME_DDL=true`.
-2. Create organisation A, an admin, and a regular user. Create organisation B and a user in B. Disable public signup for this run.
-3. Log in as the regular user. Assert JWT `sub` is their UUID, role comes from the membership row, and a data-user token cannot call an admin-only route once those checks exist.
-4. Save an LLM credential that is a test value, not a real provider key. Assert the HTTP response has no raw secret, the database column is ciphertext, `localStorage` is empty, and a second GET returns only `configured` and `updated_at`.
-5. Upload the fixture. Poll until the job is `done`. Assert extracted tables match the fixture contract.
-6. Classify with the known standard (bundled NCO 2015 or a fixture standard) and record the version.
-7. Attempt grouping while a required review flag is set, and assert it is rejected **after** the approval gate is implemented. Until then, record the current behavior (grouping is allowed) rather than failing the test on today's product rule.
-8. Approve, group, and GET the grouping resource. Assert the same rows exist in Postgres.
-9. Call the same read through MCP with organisation A's identity. Assert the same dataset or job is visible.
-10. Restart the API process. GET the job and grouping again.
-11. As organisation B, and with no token when MCP auth is required, assert 401 or empty results. Assert B cannot read A's PDF job by id.
-12. Assert logs and the `pdf_jobs` row do not contain the test credential.
-
-## Implementation plan
-
-Security first, then one vertical slice at a time. Do not delete a legacy module in the same change that introduces its replacement.
-
-### Phase A — LLM credential containment
-
-**Files:** `app/api/routes/llm_key.py`, `app/db/repositories/llm_keys.py`, `app/db/models/catalogue.py` (`LlmApiKey`), `app/api/dependencies.py` (`resolve_llm_credentials`), `catalogue/llm_keys.py`, `frontend/src/lib/llmKey.ts`, `frontend/src/context/AppContext.tsx`, `frontend/src/components/Settings.jsx`, `app/core/config.py`, a new Alembic revision (additive columns only).
-
-**Callers:** Settings page; every route that calls `resolve_llm_credentials` or `withLlmKeyHeaders` (PDF upload, grouping propose, catalogue extract/match/fill).
-
-**Changes:** Encrypt at rest with Fernet (or AES-GCM) and `LLM_CREDENTIALS_KEY`. GET/POST return metadata only. Stop writing `localStorage`. Clear the input after a successful save. Decrypt only in the server-side resolver. Keep the header override until the frontend no longer sends it, then remove it in a follow-up. Add log redaction for the header and JSON field. Do not put the key in JWT.
-
-**Tests:** repository round-trip with a test Fernet key; route test that the body has no `api_key`; regression that extraction still receives a decrypted key server-side.
-
-**Acceptance:** a saved key cannot be read back through the API or browser storage; extraction still runs when the server holds the secret.
-
-**Rollback:** keep the plaintext column until ciphertext writes succeed, then stop reading plaintext. Do not drop the column in the first revision.
-
-**Depends on:** nothing.
-
-### Phase B — Close unauthenticated catalogue reads
-
-**Files:** `mcp_server/http_asgi.py`, `mcp_server/__init__.py`, `catalogue/query.py`, `routes/catalogue.py` (list/get), `routes/access.py`, `app/db/repositories/catalogue.py`, `app/main.py` OpenAPI text.
-
-**Callers:** `/mcp`, `/api/catalogue/groups`, `/api/catalogue/datasets`, `/api/v1/*`, frontend catalogue page.
-
-**Changes:** Keep `MCP_HTTP_AUTH=off` as the connector-friendly default until an OAuth AS (DCR or CIMD) exists for Claude. When locking with `jwt`, pass `organisation_id` into the same query functions REST uses. Tag `batch-push` with the caller's organisation via the existing repository wrapper. Decide, in code and in a test, whether NULL-org rows stay globally visible. Document that choice; do not silently hide legacy rows if production still depends on them (**runtime** check of NULL counts first).
-
-**Tests:** MCP initialize without a token succeeds when auth is off and returns 401 when `jwt`/`token` is on; two orgs cannot read each other's tagged datasets; publish sets `organisation_id`.
-
-**Rollback:** env `MCP_HTTP_AUTH=jwt` re-locks `/mcp` (Claude connectors will fail until OAuth is implemented). Org tagging is additive.
-
-**Depends on:** Phase A is independent. Do B before any MCP feature work.
-
-### Phase C — Authorization that matches the membership row
-
-**Files:** `app/core/permissions.py`, `app/api/dependencies.py`, `app/api/routes/auth.py`, `frontend/src/context/AppContext.tsx`, `frontend/src/lib/auth.ts`, signup call sites, `scripts/create_user.py`.
-
-**Changes:** Read `role` from `/api/login` and `/api/me` in the client. Stop hardcoding `Administrator`. Add server checks for the few operations that must be admin-only (user provisioning, standard upload/delete if that is the product rule). Default `ENABLE_SIGNUP` to false in deployment docs and production examples; keep a dev override. Leave self-serve signup available only when the flag is on, matching current product behavior unless you confirm invites are required.
-
-**Tests:** data steward cannot call an admin route; UI fixture shows the server role; signup 403 when disabled.
-
-**Rollback:** permission dependency can be feature-flagged per route.
-
-**Depends on:** none. Independent of A and B.
-
-### Phase D — PDF review and grouping as one service slice
-
-**Files:** `routes/pdf.py`, `pdf/pdf_store.py`, `pdf/pdf_grouping.py`, `app/services/grouping/service.py`, `app/db/repositories/pdf_jobs.py`, `app/workers/extraction_jobs.py`.
-
-**Callers:** PDF review and grouping pages, dashboard job lists.
-
-**Changes:** Move persist and propose behind functions that take user id, organisation id, and job id, and enforce the same visibility rule on every PDF route. Keep HTTP shapes. Add an explicit approval rule only if product agrees; until then preserve "status done is enough" and test that. Grouping implementation moves into `app/services/grouping` by wrapping the current functions, not by rewriting the matcher.
-
-**Tests:** extend `test_tenant_isolation.py` and `test_singleton_llm_grouping.py`; one test that a non-owner receives 404 on persist and on grouping.
-
-**Rollback:** routes can call the old functions if the service is a pass-through.
-
-**Depends on:** C for a shared permission helper is helpful, not blocking.
-
-### Phase E — Catalogue publish slice
-
-**Files:** `routes/catalogue.py`, `catalogue/datasets.py`, `catalogue/query.py`, `app/services/catalogue/service.py`, `app/services/datasets/service.py`, `metadata/*`.
-
-**Changes:** One publish function used by `batch-push`. List/get for the console use the same org predicate as `/api/v1`. Metadata fill reads KYDS through `app/db/repositories/kyds.py`. Leave the wizard Excel extractor in place.
-
-**Tests:** publish then list as the same user; other org excluded; KYDS text still appears in metadata fill.
-
-**Depends on:** B (org tagging decision).
-
-### Phase F — Classification and standards
-
-**Files:** `catalogue/classifications.py`, `nco_matching.py`, `nco_aliases.py`, `classification_standards.py`, `app/services/classification/service.py`, `app/services/standards/service.py`, `routes/catalogue.py` classify routes.
-
-**Changes:** Move match and standard selection into services without changing NCO 2015 as the bundled default. Standards stay global until a product decision makes them per organisation; record that they are global today.
-
-**Tests:** existing `test_nco_matching.py`, `test_nco_alias_codes.py`, plus a route test for the selected standard id.
-
-**Depends on:** E if classify stays on the publish page; otherwise independent.
-
-### Phase G — Storage and durable jobs
-
-**Files:** `app/storage/object_store.py`, `app/storage/local.py`, `app/workers/extraction_jobs.py`, `pdf/pdf_store.py`, `app/core/config.py`.
-
-**Changes:** Honor `STORAGE_BACKEND=local|gcs|none`. Keep PDF BYTEA working until objects are written and read back through the interface; then store an object key on the job. Add a startup sweep that marks stale `running` jobs as `error` or requeues them. Do not introduce Celery in this phase unless operations asks for a second process. No secrets in the job row.
-
-**Tests:** `test_storage.py` for backend selection; worker test that a restarted reader sees a completed job; failed job does not retry forever.
-
-**Depends on:** D so job ownership rules exist before files move.
-
-### Phase H — MCP on shared services
-
-**Files:** `mcp_server/*` moved or wrapped by `app/mcp/`, tool handlers, tests `test_mcp_http.py`.
-
-**Changes:** Tools call the Phase E read service. Pass the authenticated user. Preserve tool names and argument names. Stdio documented as process-identity access. Fix the docstring that claims JWT is the default once Phase B has landed.
-
-**Tests:** tool call returns the same payload as `GET /api/v1/datasets` for one fixture; wrong org gets not found.
-
-**Depends on:** B and E.
-
-### Phase I — Schema single source and shim removal
-
-**Files:** `catalogue/db.py` `init_schema`, `migrations/`, shims listed in `RESIDUE_AUDIT.md`, `catalogue/users.py`.
-
-**Changes:** Add the missing vector index to Alembic. Turn off request-time DDL in production. Delete a shim only when its importers and tests are updated. Do not drop `catalogue/users.py` until the facade export is removed and external scripts are confirmed absent.
-
-**Tests:** fresh database migrates with Alembic alone and `/api/ready` succeeds; PDF and catalogue smoke against that database.
-
-**Depends on:** D, E, G.
-
-### Phase J — Disposable end-to-end test
-
-Implement the plan in the previous section in CI or a documented local script with a Postgres service. Mock the LLM. Do not mark the workflow verified until this run exists.
-
-**Depends on:** A, B, D, E, H.
+`get_object_store()` selects **local** (default) or **gcs** from
+`STORAGE_BACKEND` / `ENABLE_GCS`. PDF upload bytes remain on the job row until a
+future object-key migration; exports use the object store interface.
+
+## Security model
+
+### Authentication
+
+- **Login / signup** issue HS256 JWTs; `sub` is the user UUID. Lifetime default
+  12 hours (`JWT_EXP_SECONDS`).
+- **Passwords:** bcrypt hashes.
+- **`require_user`:** Validates Bearer token, loads user and
+  `ensure_membership` for default org (`DEFAULT_ORGANISATION_SLUG`, default
+  `default`).
+- **Signup:** Gated by `ENABLE_SIGNUP` (default true); first member can become
+  administrator via `BOOTSTRAP_ADMIN_EMAIL`.
+
+### Authorization
+
+`app/core/permissions.py` defines:
+
+- `MUTATING_ROLES` — administrator, data steward (ingest, review, publish)
+- `READ_ROLES` — includes data user (catalogue/dashboard reads)
+- `require_roles(...)` — FastAPI dependency for mutating routes
+
+### Tenancy
+
+- Organisation id is stored on jobs, datasets, and related rows when routes set it.
+- **Access API** (`/api/v1`) and repository catalogue queries filter by the
+  caller’s `organisation_id`, with legacy NULL-org rows treated as visible where
+  documented in repository SQL (shared legacy catalogue).
+- **PDF jobs:** List/status/result use `_job_visible_to` (email + org when tagged).
+  Some review routes still key on owner email; tighten when hardening multi-tenant PDF.
+- **MCP:** When `MCP_HTTP_AUTH=jwt`, HTTP handler resolves organisation from the
+  Bearer token and passes `organisation_id` into the same query helpers as REST.
+  Default **`MCP_HTTP_AUTH=off`** exposes **published read tools** without auth for
+  connector demos; desktop installs use **`token`** + `MCP_AUTH_TOKEN`.
+
+### LLM credentials
+
+- Stored per user in `llm_api_keys`, encrypted with **Fernet** via
+  `LLM_CREDENTIALS_KEY` (`app/core/crypto.py`, `app/db/repositories/llm_keys.py`).
+- `resolve_llm_credentials` reads from server storage through
+  `app/services/credentials/service.py`; **client header overrides are not used**.
+- GET returns decrypted key to the **owner** for UI refill; new saves should treat
+  provider keys as sensitive. Desktop auto-provisions Fernet key in `runtime.json`.
+- Optional `base_url` and `model` support OpenAI-compatible and Ollama endpoints
+  (migration 006).
+
+Deploy `JWT_SECRET`, `LLM_CREDENTIALS_KEY`, and database credentials via env or
+desktop `runtime.json` — never commit real values.
+
+## Catalogue access (REST and MCP)
+
+| Surface | Auth | Data path |
+|---------|------|-----------|
+| `GET /api/v1/datasets*` | JWT (`require_user`) | `app/services/catalogue/query.py` → repositories |
+| MCP `search_datasets`, `get_metadata`, `get_table` | Configurable (`off` / `jwt` / `token`) | Same query module |
+
+Stdio MCP runs as the OS user who starts `python -m app.mcp`; treat as trusted
+operator access. HTTP MCP must be fronted with TLS and appropriate `MCP_HTTP_AUTH`
+in production.
+
+## Observability and operations
+
+- Health: `/api/live` (process), `/api/ready` (database).
+- Compose: separate **backend** and **worker** containers; worker required when
+  `DHARA_INLINE_JOBS` is false.
+- Desktop: rotating logs under `%LOCALAPPDATA%\Dhara\logs\`; pre-migrate backups in
+  `backups\` (see desktop README).
+- CORS and allowed hosts are configurable; desktop binds API to loopback.
+
+## Testing and CI
+
+`.github/workflows/backend-ci.yml`:
+
+- Unit tests: `pytest -q -m "not postgres and not slow"` (no live Postgres).
+- Integration job: Postgres service, `pytest -m postgres` for tenant and pipeline tests.
+
+Markers include `postgres` and `slow`. CI does not replace a full steward
+acceptance run on a disposable database with a real or mocked LLM.
+
+## Known gaps (honest summary)
+
+Product and engineering items not fully closed in this release:
+
+| Area | Current state |
+|------|----------------|
+| Transformation / validation stages | Partial UI and storage; full QA layer planned |
+| PDF route tenancy | Stronger org checks on every mutating PDF route still evolving |
+| MCP default auth | `off` for connector ergonomics; use `jwt` or `token` in production |
+| Legacy NULL `organisation_id` rows | Still visible under access rules until data backfill |
+| End-to-end automated demo test | Integration tests cover slices; full upload→MCP script is manual |
+
+Track stage-level maturity in [Pipeline overview — Implementation status](./pipeline/overview.md#implementation-status).
+
+## Related documents
+
+| Document | Topic |
+|----------|--------|
+| [Pipeline overview](./pipeline/overview.md) | Stages, Console mapping, status table |
+| [Deployment overview](./deployment/overview.md) | Choose desktop, Compose, or cloud |
+| [Configuration](./deployment/configuration.md) | Environment variables |
+| [Windows desktop](./deployment/desktop-windows.md) | Installer and Ollama |
+| [Root README](../README.md) | Quick start and structure |

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 _TITLE_CHROME_RE = re.compile(
     r"^(?:"
@@ -52,7 +52,8 @@ _CAPTION_LABEL_PREFIX_RE = re.compile(
     r"TABLE|TAB\.?|STATEMENT|ANNEX(?:URE)?|SCHEDULE|EXHIBIT|APPENDIX|"
     r"FIG(?:URE)?|CHART|BOX"
     r")\b\s*"
-    r"(?:[\w]+(?:[./\-][\w]+)*)?\s*"
+    r"(?:[\w]+(?:[./\-][\w]+)*)?"
+    r"\.?\s*"
     r"[:\-–—]\s*",
     re.I,
 )
@@ -74,9 +75,53 @@ _CONTEXT_META_LINE_RE = re.compile(
     re.I,
 )
 
+# Content-addressed upload stems (md5 / sha1 / sha256) and UUIDs.
+_HASH_FILE_STEM_RE = re.compile(r"^[0-9a-f]{32,64}$", re.I)
+_UUID_FILE_STEM_RE = re.compile(
+    r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+    re.I,
+)
+_DOC_FILE_EXT_RE = re.compile(r"\.(pdf|xlsx?|xls|csv|docx?)$", re.I)
+
 def _is_context_meta_line(line: str) -> bool:
     s = _normalize_title_line(line)
     return bool(s) and bool(_CONTEXT_META_LINE_RE.match(s))
+
+
+def _token_is_opaque_upload_filename(token: str) -> bool:
+    """True for hash/UUID upload names like ``cf5033…a1.pdf`` (not real captions)."""
+    t = (token or "").strip().strip(",;:").strip()
+    if not t:
+        return False
+    t = t.replace("\\", "/").split("/")[-1]
+    has_ext = bool(_DOC_FILE_EXT_RE.search(t))
+    stem = _DOC_FILE_EXT_RE.sub("", t) if has_ext else t
+    if not stem:
+        return False
+    if _HASH_FILE_STEM_RE.match(stem) or _UUID_FILE_STEM_RE.match(stem):
+        return True
+    # Long mostly-hex stems from content-addressed storage.
+    alnum = re.sub(r"[^0-9a-z]", "", stem.lower())
+    if len(alnum) >= 24:
+        hexish = sum(1 for c in alnum if c in "0123456789abcdef")
+        if hexish / len(alnum) >= 0.9:
+            return True
+    return False
+
+
+def _title_is_opaque_filename_list(title: str) -> bool:
+    """True when the whole title is one or more opaque upload filenames."""
+    s = _normalize_title_line(title)
+    if not s:
+        return False
+    # "hash.pdf, hash.pdf" / "hash.pdf; hash.pdf"
+    parts = [p.strip() for p in re.split(r"[,;]+", s) if p.strip()]
+    if parts and all(_token_is_opaque_upload_filename(p) for p in parts):
+        return True
+    # Single token (possibly with spaces stripped incorrectly upstream).
+    if _token_is_opaque_upload_filename(s):
+        return True
+    return False
 
 def _line_mentions_column(line: str, col_name: str) -> bool:
     """True when ``col_name`` appears as a whole token/phrase in ``line``.
@@ -90,16 +135,132 @@ def _line_mentions_column(line: str, col_name: str) -> bool:
         return False
     return bool(re.search(rf"(?<![a-z0-9]){re.escape(cue)}(?![a-z0-9])", low))
 
+# Full caption-kind words. A shorter token that is only a prefix ("Statem")
+# is a clipped "Statement", not a title.
+_CAPTION_KIND_STEMS = (
+    "statement",
+    "annexure",
+    "schedule",
+    "exhibit",
+    "appendix",
+    "figure",
+    "table",
+)
+# Complete words that happen to be prefixes of a caption kind.
+_CAPTION_KIND_ALLOW = frozenset({
+    "state", "annex", "figure", "chart", "table", "box",
+})
+# Short titles that stop on one of these are unfinished fragments ("AGE NOT").
+_DANGLING_TITLE_WORDS = frozenset({
+    "not", "of", "by", "and", "the", "for", "to", "with", "from",
+    "or", "per", "than", "nor", "but",
+})
+
+
+def _title_word_tokens(title: str) -> List[str]:
+    tokens = []
+    for word in (title or "").split():
+        tok = re.sub(r"^[^A-Za-z0-9]+|[^A-Za-z0-9]+$", "", word)
+        if tok:
+            tokens.append(tok)
+    return tokens
+
+
+# Body sentences that sit above a table. A caption does not quote a percent,
+# and it does not stop on "were" / "the" / "&".
+_NARRATIVE_CUE_RE = re.compile(
+    r"(?:"
+    r"\d+(?:\.\d+)?\s*%"
+    r"|accounted\s+for"
+    r"|devoted\s+to"
+    r"|this\s+section"
+    r"|in\s*case\s+of"
+    r"|out\s+of\s+(?:them|which|these)"
+    r"|comes\s+to"
+    r")",
+    re.I,
+)
+_NARRATIVE_END_RE = re.compile(
+    r"(?:&\s*|\b(?:and|or|the|a|an|of|for|to|in|on|with|by|from|under|"
+    r"were|was|is|are|be|been|that|which|their|its)\s*)$",
+    re.I,
+)
+
+
+def title_is_narrative(title: Optional[str]) -> bool:
+    """True when a line is a prose sentence, not a table caption.
+
+    Covers running text such as "accounted for 77.44%" and section intros
+    that wrap before the sentence finishes ("registered under the").
+    """
+    s = _normalize_title_line(title or "")
+    if not s:
+        return False
+    if _NARRATIVE_CUE_RE.search(s):
+        return True
+    words = s.split()
+    if len(words) >= 6 and _NARRATIVE_END_RE.search(s):
+        return True
+    return False
+
+
+def title_is_misleading(
+    title: Optional[str],
+    columns: Optional[Sequence[Any]] = None,
+) -> bool:
+    """True when a candidate caption is a fragment, not a table title.
+
+    Covers clipped caption words ("Statem" from Statement) and cut-off
+    headers ("AGE NOT" from AGE NOT STATED), including when the rest of
+    the phrase is a column name.
+    """
+    s = _normalize_title_line(title or "")
+    if not s:
+        return False
+    if title_is_narrative(s):
+        return True
+    for tok in _title_word_tokens(s):
+        low = tok.lower()
+        if len(low) < 4 or low in _CAPTION_KIND_ALLOW:
+            continue
+        for stem in _CAPTION_KIND_STEMS:
+            if stem.startswith(low) and low != stem:
+                return True
+    words = s.split()
+    if 1 <= len(words) <= 4 and len(s) <= 48:
+        last = re.sub(r"[^A-Za-z]", "", words[-1]).lower()
+        if last in _DANGLING_TITLE_WORDS:
+            return True
+    low = s.lower()
+    if len(low) <= 24 and columns:
+        for raw in columns:
+            bits: List[Any] = [raw]
+            if isinstance(raw, dict):
+                bits = [raw.get("name")]
+                path = raw.get("header_path") or []
+                if isinstance(path, (list, tuple)):
+                    bits.extend(path)
+            for bit in bits:
+                col = _normalize_title_line(str(bit or "")).lower()
+                if col and col.startswith(low) and col != low:
+                    return True
+    return False
+
+
 def title_looks_like_gibberish(title: Optional[str]) -> bool:
     """True for corrupted / nonsense titles that must never be shown as captions.
 
     Covers private-use glyphs, mojibake, sheet/source meta leftovers, extreme
-    symbol density, and repeated-token spam from bad merge-fill context.
+    symbol density, content-hash upload filenames (``cf5033….pdf``), and
+    repeated-token spam from bad merge-fill context.
     """
     s = _normalize_title_line(title or "")
     if not s:
         return False
     if _is_context_meta_line(s):
+        return True
+    # Uploaded object keys / hashes must never surface as table captions.
+    if _title_is_opaque_filename_list(s):
         return True
     # Private-use / replacement / common mojibake pairs.
     if re.search(r"[\ue000-\uf8ff\ufffd]", s):
@@ -111,10 +272,12 @@ def title_looks_like_gibberish(title: Optional[str]) -> bool:
         # Mostly non-letter noise (symbols / digits / punctuation).
         if len(letters) / max(len(s), 1) < 0.35 and len(s) >= 8:
             return True
-        # Random consonant soup with almost no vowels (latin scripts).
-        vowels = sum(1 for c in letters if c.lower() in "aeiou")
-        if len(letters) >= 10 and vowels / len(letters) < 0.12:
-            return True
+        # Random consonant soup with almost no vowels (latin scripts only).
+        # Devanagari captions have no Latin vowels and must not be flagged.
+        if not re.search(r"[\u0900-\u097F]", s):
+            vowels = sum(1 for c in letters if c.lower() in "aeiou")
+            if len(letters) >= 10 and vowels / len(letters) < 0.12:
+                return True
     words = s.split()
     if len(words) >= 4:
         uniq = {w.lower() for w in words}
@@ -197,7 +360,24 @@ def collapse_doubled_pdf_glyphs(text: str) -> str:
         else:
             out.append(c)
             i += 1
-    return "".join(out)
+    # Digits and punctuation are doubled the same way ("22..11..::" → "2.1.:").
+    # Letter pairs are already collapsed above; do the rest only after the
+    # letter-pair gate has passed, so "2001" and "All Ages" stay intact.
+    collapsed: list[str] = []
+    i = 0
+    while i < len(out):
+        c = out[i]
+        if (
+            not c.isalpha()
+            and i + 1 < len(out)
+            and out[i + 1] == c
+        ):
+            collapsed.append(c)
+            i += 2
+        else:
+            collapsed.append(c)
+            i += 1
+    return "".join(collapsed)
 
 def _normalize_title_line(line: str) -> str:
     return re.sub(r"\s+", " ", collapse_doubled_pdf_glyphs((line or "").strip()))
@@ -234,7 +414,10 @@ def _is_chrome_title_line(line: str) -> bool:
     if _TITLE_CHROME_RE.match(s):
         return True
     # Very long paragraph-like lines are body text, not headings.
+    # Bilingual / numbered table captions (chap10 stacks) often exceed 140.
     if len(s) > 140:
+        if re.search(r"(?:\d{1,2}\.|१०| / )", s):
+            return False
         return True
     return False
 
@@ -245,6 +428,8 @@ def _is_usable_inferred_title(title: str, columns: Optional[List[str]] = None) -
     """
     s = _normalize_title_line(title)
     if not s or len(s) < 4:
+        return False
+    if title_is_misleading(s, columns):
         return False
     if _is_chrome_title_line(s):
         return False
@@ -523,6 +708,36 @@ def _matches_extended_caption(line: str) -> bool:
         return False
     return any(p.match(s) for p in _EXTENDED_CAPTION_RES)
 
+def outline_index_from_toc(
+    toc: Optional[Sequence[Any]],
+    n_pages: int,
+) -> Dict[int, List[str]]:
+    """Build page→outline breadcrumb map from an already-loaded PDF TOC."""
+    if n_pages < 1:
+        return {}
+    items = sorted(
+        (
+            (int(e[0]), _normalize_title_line(str(e[1])), int(e[2]))
+            for e in (toc or [])
+            if isinstance(e, (list, tuple)) and len(e) >= 3 and str(e[1]).strip()
+        ),
+        key=lambda x: (x[2], x[0]),
+    )
+
+    stack: Dict[int, str] = {}
+    index: Dict[int, List[str]] = {}
+    item_idx = 0
+    for page in range(1, n_pages + 1):
+        while item_idx < len(items) and items[item_idx][2] <= page:
+            lvl, title, _ = items[item_idx]
+            stack[lvl] = title
+            for deeper in [k for k in stack if k > lvl]:
+                del stack[deeper]
+            item_idx += 1
+        index[page] = [stack[k] for k in sorted(stack)]
+    return index
+
+
 def build_pdf_outline_index(pdf_path: Union[str, Path]) -> Dict[int, List[str]]:
     """
     Map each 1-based page number to the outline/bookmark breadcrumb active on
@@ -545,27 +760,35 @@ def build_pdf_outline_index(pdf_path: Union[str, Path]) -> Dict[int, List[str]]:
     finally:
         doc.close()
 
-    items = sorted(
-        (
-            (int(e[0]), _normalize_title_line(str(e[1])), int(e[2]))
-            for e in toc
-            if isinstance(e, (list, tuple)) and len(e) >= 3 and str(e[1]).strip()
-        ),
-        key=lambda x: (x[2], x[0]),
-    )
+    return outline_index_from_toc(toc, n_pages)
 
-    stack: Dict[int, str] = {}
-    index: Dict[int, List[str]] = {}
-    item_idx = 0
-    for page in range(1, n_pages + 1):
-        while item_idx < len(items) and items[item_idx][2] <= page:
-            lvl, title, _ = items[item_idx]
-            stack[lvl] = title
-            for deeper in [k for k in stack if k > lvl]:
-                del stack[deeper]
-            item_idx += 1
-        index[page] = [stack[k] for k in sorted(stack)]
-    return index
+def _merge_same_line_blocks(blocks: List[Dict[str, float]]) -> List[Dict[str, float]]:
+    """Join fragments of one painted line, then collapse doubled glyphs.
+
+    Fake-bold captions are often two overlapping runs ("SSttaatteem" +
+    "meenntt  22..22..::  DDiissttrriibbuuttiioonn…"). Collapsing each run
+    alone yields "Statem" and a leftover "ment 2.2.: …", so the sentence
+    above the table wins. Adjacent runs on the same baseline are one line.
+    """
+    ordered = sorted(blocks, key=lambda b: (round(float(b["y0"]), 1), float(b["x0"])))
+    merged: List[Dict[str, float]] = []
+    for block in ordered:
+        if merged:
+            prev = merged[-1]
+            same_row = abs(float(block["y0"]) - float(prev["y0"])) <= 1.5
+            gap = float(block["x0"]) - float(prev["x1"])
+            if same_row and gap <= 12:
+                prev["text"] = str(prev["text"]) + str(block["text"])
+                prev["x0"] = min(float(prev["x0"]), float(block["x0"]))
+                prev["x1"] = max(float(prev["x1"]), float(block["x1"]))
+                prev["y0"] = min(float(prev["y0"]), float(block["y0"]))
+                prev["y1"] = max(float(prev["y1"]), float(block["y1"]))
+                continue
+        merged.append(dict(block))
+    for block in merged:
+        block["text"] = _normalize_title_line(str(block["text"]))
+    return [b for b in merged if b["text"]]
+
 
 def extract_page_text_blocks(doc: Any, page_num: int) -> List[Dict[str, float]]:
     """
@@ -586,8 +809,8 @@ def extract_page_text_blocks(doc: Any, page_num: int) -> List[Dict[str, float]]:
             continue
         for line in block.get("lines") or []:
             spans = line.get("spans") or []
-            text = _normalize_title_line("".join(str(s.get("text") or "") for s in spans))
-            if not text:
+            text = "".join(str(s.get("text") or "") for s in spans)
+            if not text.strip():
                 continue
             bbox = line.get("bbox") or block.get("bbox")
             if not bbox or len(bbox) < 4:
@@ -599,7 +822,7 @@ def extract_page_text_blocks(doc: Any, page_num: int) -> List[Dict[str, float]]:
                 "x1": float(bbox[2]),
                 "y1": float(bbox[3]),
             })
-    return blocks_out
+    return _merge_same_line_blocks(blocks_out)
 
 def _horizontal_overlap(a0: float, a1: float, b0: float, b1: float) -> float:
     return max(0.0, min(a1, b1) - max(a0, b0))
@@ -756,7 +979,7 @@ def _title_from_page_lines(
 def _looks_like_heading(line: str) -> bool:
     """Heuristic: short Title Case / ALL CAPS / few words, not a sentence."""
     s = _normalize_title_line(line)
-    if _is_context_meta_line(s) or _is_chrome_title_line(s):
+    if _is_context_meta_line(s) or _is_chrome_title_line(s) or title_is_narrative(s):
         return False
     # Truncated wrap from a column header (e.g. "Direc-") is not a heading.
     if re.search(r"[–—\-]$", s):
@@ -858,7 +1081,9 @@ __all__ = [
     "extract_page_text_blocks",
     "infer_title_from_page_text",
     "infer_title_meta_from_page_text",
+    "outline_index_from_toc",
     "strip_caption_label_prefix",
+    "title_is_misleading",
     "title_looks_like_gibberish",
     "title_needs_review",
 ]

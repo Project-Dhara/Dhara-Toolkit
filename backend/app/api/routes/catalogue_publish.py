@@ -26,6 +26,7 @@ from app.services.catalogue.query import (
     list_catalogue_datasets as query_catalogue_datasets,
     list_catalogue_groups as query_catalogue_groups,
 )
+from app.storage.upload_archive import archive_upload_bytes
 from app.services.classification.classifications import (
     _looks_like_index_or_toc_table,
     get_definition_facts,
@@ -77,13 +78,31 @@ def _parse_dataset_id_config_form(raw: Optional[str]) -> Optional[dict]:
 @router.post("/api/catalogue/batch-push")
 async def batch_push(
     request: Request,
-    groups_json: str = Form(...),
-    metadata_files: list[UploadFile] = File(None),
-    tables_blob: Optional[UploadFile] = File(None),
-    nmds_concepts_json: Optional[str] = Form(None),
-    batch_id: Optional[str] = Form(None),
-    pdf_job_id: Optional[str] = Form(None),
-    dataset_id_config: Optional[str] = Form(None),
+    groups_json: str = Form(
+        ...,
+        description=(
+            "JSON array of catalogue groups (metadata + matched table refs). "
+            "Paste a JSON string in /docs; the UI sends this via FormData."
+        ),
+    ),
+    metadata_files: list[UploadFile] = File(
+        None, description="Optional metadata workbook uploads keyed by group index"
+    ),
+    tables_blob: Optional[UploadFile] = File(
+        None, description="Optional JSON file of full table payloads (legacy sessions)"
+    ),
+    nmds_concepts_json: Optional[str] = Form(
+        None, description="Optional JSON object of NMDS/SDG concept metadata"
+    ),
+    batch_id: Optional[str] = Form(
+        None, description="Staging batch id from extract/match (preferred table source)"
+    ),
+    pdf_job_id: Optional[str] = Form(
+        None, description="PDF job id when publishing from PDF grouping"
+    ),
+    dataset_id_config: Optional[str] = Form(
+        None, description="Optional JSON string for dataset id configuration"
+    ),
     user: CurrentUser = Depends(require_roles(*MUTATING_ROLES)),
 ):
     user_email = user.email
@@ -118,7 +137,11 @@ async def batch_push(
     if metadata_files:
         for i, f in enumerate(metadata_files):
             if f and f.filename:
-                metadata_by_index[i] = (f.filename, await f.read())
+                content = await f.read()
+                metadata_by_index[i] = (f.filename, content)
+                # Side-effect only: keep original metadata workbook as uploaded.
+                if content:
+                    archive_upload_bytes(f.filename, content)
 
     blob_by_uid: dict = {}
     if tables_blob and tables_blob.filename:
@@ -143,10 +166,17 @@ async def batch_push(
                 from app.services.catalogue import extract_staging as _staging
                 staged = _staging.load_staging_tables(session, batch_id)
             if pdf_job_id:
+                from app.services.ingestion.review_tables import compose_review_table
+
                 job = pdf_jobs_repo.get_job(session, pdf_job_id)
                 if job:
                     job_id_cfg = dataset_id_config_from_job(job)
+                reviews = pdf_jobs_repo.get_job_reviews(session, pdf_job_id)
                 for t in pdf_jobs_repo.list_active_tables(session, pdf_job_id):
+                    # Same precedence as Preview: a newer review beats a stale cache row.
+                    t = compose_review_table(
+                        None, t, reviews.get(str(t.get("table_id") or ""))
+                    )
                     tid = str(t.get("id") or "")
                     if tid:
                         pdf_tables[tid] = t
@@ -281,6 +311,13 @@ async def batch_push(
                     dataset_id_config=id_cfg,
                 )
                 results.append(result)
+            if pdf_job_id:
+                pdf_jobs_repo.set_job_metadata_ids(
+                    session,
+                    pdf_job_id,
+                    user_email,
+                    [r.get("metadata_id") for r in results if r.get("metadata_id")],
+                )
         return results
 
     try:

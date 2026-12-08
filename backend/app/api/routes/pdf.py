@@ -22,7 +22,20 @@ from app.api.dependencies import (
     require_user_email,
     resolve_llm_credentials,
 )
+from app.core.exceptions import AppError
 from app.db.session import session_scope
+from app.schemas.pdf import (
+    AiSearchRequest,
+    GroupingProposeRequest,
+    GroupingSaveRequest,
+    PersistApprovedRequest,
+    ReviewTablePatch,
+    TableIdsRequest,
+)
+from app.services.jobs.enqueue import dispatch_extraction
+from app.services.jobs.ram_gate import ensure_enough_ram_for_pdf
+from app.services.jobs.pdf_review import persist_approved_and_group
+from app.storage.upload_archive import archive_upload_bytes
 from app.workers.extraction_jobs import (
     _get_pdf_job,
     _hydrate_user_pdf_jobs,
@@ -33,12 +46,15 @@ from app.workers.extraction_jobs import (
     _pdf_table_header_key,
     _pdf_table_sort_key,
     _pdf_tables_from_job,
-    _run_extraction_job,
     _save_pdf_job,
+    cancel_extraction_job,
     job_extraction_complete,
-    queue_extraction_job,
 )
-from app.services.ingestion.wizard.table_export import safe_download_stem, table_to_excel_bytes
+from app.services.ingestion.wizard.table_export import (
+    content_disposition_attachment,
+    safe_download_stem,
+    table_to_excel_bytes,
+)
 
 router = APIRouter(tags=["PDF"])
 
@@ -76,16 +92,21 @@ async def pdf_upload(
     if not file.filename.lower().endswith(".pdf"):
         raise HTTPException(400, "Only .pdf files are supported")
 
+    ensure_enough_ram_for_pdf()
+
     content = await file.read()
     if not content:
         raise HTTPException(400, "Uploaded file is empty")
+
+    # Side-effect only: keep a local copy under data/pdf_uploads/ (type-split archive).
+    archive_upload_bytes(file.filename or "upload.pdf", content)
 
     job_id = uuid.uuid4().hex
     id_cfg = _parse_dataset_id_config_form(dataset_id_config)
 
     # Worker decrypts the caller's stored llm_api_keys row at run time.
     # Optional — without a key, PDF extraction falls back to heuristics.
-    queue_extraction_job(
+    return dispatch_extraction(
         job_id=job_id,
         filename=file.filename,
         user_email=user.email,
@@ -95,9 +116,6 @@ async def pdf_upload(
         user_id=str(user.id),
         dataset_id_config=id_cfg,
     )
-
-    asyncio.create_task(asyncio.to_thread(_run_extraction_job, job_id, content, "pdf"))
-    return {"job_id": job_id, "source_type": "pdf"}
 
 
 @router.get("/api/pdf/jobs", include_in_schema=False)
@@ -124,6 +142,19 @@ async def pdf_job_status(job_id: str, user: CurrentUser = Depends(require_user))
         return _pdf_job_public(job)
 
 
+@router.post("/api/pdf/jobs/{job_id}/cancel")
+async def pdf_job_cancel(job_id: str, user: CurrentUser = Depends(require_user)):
+    """Cancel a queued/running extraction so Start over can abandon the job."""
+    with _pdf_jobs_lock:
+        job = _get_pdf_job(job_id)
+        if not _job_visible_to(job, user):
+            raise HTTPException(404, "Job not found")
+    cancelled = await asyncio.to_thread(cancel_extraction_job, job_id)
+    if cancelled is None:
+        raise HTTPException(404, "Job not found")
+    return {"ok": True, "job": cancelled}
+
+
 @router.get("/api/pdf/jobs/{job_id}/result")
 async def pdf_job_result(job_id: str, user: CurrentUser = Depends(require_user)):
     """Flattens the pipeline's page-keyed output into one list of tables for
@@ -144,19 +175,67 @@ async def pdf_job_result(job_id: str, user: CurrentUser = Depends(require_user))
 
 
 @router.patch("/api/pdf/jobs/{job_id}/tables/{table_id}")
-async def pdf_review_table(job_id: str, table_id: str, request: Request, user_email: str = Depends(require_user_email)):
+async def pdf_review_table(
+    job_id: str,
+    table_id: str,
+    body: ReviewTablePatch,
+    request: Request,
+    user_email: str = Depends(require_user_email),
+):
     """Saves a reviewer's edits to one table (classification, columns, rows,
-    structure). Merged onto the original table when /result is next fetched."""
-    payload = await request.json()
-    if not isinstance(payload, dict):
-        raise HTTPException(400, "Body must be a JSON object")
+    structure). The review is the authoritative copy; /result, Continue and
+    push all compose from it. Revisioned clients send ``base_rev``,
+    ``client_instance_id`` and ``edit_seq`` (header ``X-Dhara-Review-Protocol: 2``).
+    """
+    from fastapi.responses import JSONResponse
+
+    from app.services.jobs.review_store import (
+        PROTOCOL_HEADER,
+        ReviewProtocolError,
+        ReviewStoreUnavailable,
+        apply_review_patch,
+        commit_reviews_update,
+        sync_cache_after_write,
+    )
+
+    payload = body.model_dump()
+    protocol = request.headers.get(PROTOCOL_HEADER)
     with _pdf_jobs_lock:
         job = _get_pdf_job(job_id)
         if not job or job.get("user_email") != user_email:
             raise HTTPException(404, "Job not found")
-        job.setdefault("reviews", {})[table_id] = {**job["reviews"].get(table_id, {}), **payload}
-        _save_pdf_job(job)
-    return {"ok": True}
+        cached_copy = dict(job)
+
+    def _commit():
+        return commit_reviews_update(
+            job_id,
+            lambda reviews: apply_review_patch(
+                reviews, table_id, payload, protocol=protocol
+            ),
+            cached_job=cached_copy,
+        )
+
+    try:
+        outcome = await asyncio.to_thread(_commit)
+    except ReviewProtocolError as e:
+        return JSONResponse(status_code=e.status_code, content=e.body())
+    except ReviewStoreUnavailable as e:
+        raise HTTPException(503, str(e)) from e
+    except AppError as e:
+        raise HTTPException(e.status_code, e.message) from e
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(500, f"Could not save table edits: {e}") from e
+
+    response = dict(outcome.response)
+    cache_synced = True
+    if outcome.changed_table_ids:
+        cache_synced = await asyncio.to_thread(
+            sync_cache_after_write, job_id, table_id, int(response.get("review_rev") or 0)
+        )
+    response["cache_synced"] = cache_synced
+    return response
 
 
 @router.get("/api/pdf/jobs/{job_id}/tables/{table_id}/snapshot")
@@ -223,13 +302,84 @@ async def pdf_table_snapshot(job_id: str, table_id: str, user_email: str = Depen
     )
 
 
+@router.get("/api/pdf/jobs/{job_id}/tables/{table_id}/source-preview")
+async def spreadsheet_table_source_preview(
+    job_id: str, table_id: str, user_email: str = Depends(require_user_email)
+):
+    """Original sheet cells for an Excel/CSV table (the spreadsheet analogue of
+    ``/snapshot``), so review can compare the extracted grid with the file."""
+    from app.db.repositories import pdf_jobs as pdf_jobs_repo
+    from app.db.session import session_scope
+    from app.services.ingestion.source_preview import build_source_preview
+    from app.services.ingestion.table_ids import find_table_in_job_result, physical_page_value
+
+    with _pdf_jobs_lock:
+        job = _get_pdf_job(job_id)
+        if not job or job.get("user_email") != user_email:
+            raise HTTPException(404, "Job not found")
+        if not job_extraction_complete(job.get("status")):
+            raise HTTPException(409, f"Job not finished yet (status={job.get('status')})")
+        deleted = set(job.get("deleted_table_ids") or [])
+        job_snapshot = dict(job)
+
+    if table_id in deleted:
+        raise HTTPException(404, "Table was deleted")
+
+    located = find_table_in_job_result(job_snapshot, table_id)
+    if not located:
+        raise HTTPException(404, "Table not found")
+    page_key, _idx, table = located
+
+    source_type = str(table.get("source_type") or job_snapshot.get("source_type") or "").lower()
+    if source_type not in ("excel", "csv"):
+        raise HTTPException(400, "Source preview is only available for Excel and CSV tables")
+
+    # Batch tables point at the child job that holds the uploaded file bytes.
+    storage_job_id = str(table.get("source_file_id") or job_id)
+    filename = str(
+        table.get("source_filename")
+        or (job_snapshot.get("filename") if storage_job_id == job_id else "")
+        or ""
+    )
+    try:
+        unit: Optional[int] = physical_page_value(table, page_key) or None
+    except (TypeError, ValueError):
+        unit = None
+
+    def _load_bytes() -> Optional[bytes]:
+        with session_scope() as session:
+            return pdf_jobs_repo.get_pdf_bytes(session, storage_job_id)
+
+    try:
+        content = await asyncio.to_thread(_load_bytes)
+    except Exception as e:
+        raise HTTPException(500, f"Could not load source file: {e}") from e
+
+    payload, err = await asyncio.to_thread(
+        build_source_preview,
+        content or b"",
+        filename=filename,
+        source_type=source_type,
+        sheet=table.get("sheet"),
+        unit=unit,
+        cache_key=storage_job_id,
+    )
+    if not payload:
+        status = 404 if err and ("no longer available" in err or "not found" in err) else 500
+        raise HTTPException(status, err or "Source preview unavailable")
+    return payload
+
+
 @router.post("/api/pdf/jobs/{job_id}/tables/delete")
-async def pdf_delete_tables(job_id: str, request: Request, user_email: str = Depends(require_user_email)):
+async def pdf_delete_tables(
+    job_id: str,
+    body: TableIdsRequest,
+    user_email: str = Depends(require_user_email),
+):
     """Soft-deletes one or more extracted tables from a finished job.
     table_id values stay stable (page-index), so deletions are recorded in
     deleted_table_ids rather than reshuffling the result payload."""
-    payload = await request.json()
-    table_ids = payload.get("table_ids") if isinstance(payload, dict) else None
+    table_ids = body.table_ids
     if not isinstance(table_ids, list) or not table_ids:
         raise HTTPException(400, "Body must include a non-empty table_ids array")
     ids = [str(tid) for tid in table_ids if tid is not None and str(tid).strip()]
@@ -250,6 +400,16 @@ async def pdf_delete_tables(job_id: str, request: Request, user_email: str = Dep
             reviews.pop(tid, None)
         job["reviews"] = reviews
         _save_pdf_job(job)
+    # Keep durable pdf_tables in sync for reopen-after-Continue Preview.
+    try:
+        from app.db import pdf_store
+
+        with session_scope() as session:
+            pdf_store.soft_delete_tables_by_table_ids(
+                session, job_id=job_id, table_ids=ids
+            )
+    except Exception:
+        pass
     return {"ok": True, "deleted": ids, "deleted_count": len(ids)}
 
 
@@ -257,6 +417,7 @@ async def pdf_delete_tables(job_id: str, request: Request, user_email: str = Dep
 async def pdf_ai_search_tables(
     job_id: str,
     request: Request,
+    body: AiSearchRequest = AiSearchRequest(),
     user_email: str = Depends(require_user_email),
     db: Session = Depends(get_db),
 ):
@@ -267,13 +428,8 @@ async def pdf_ai_search_tables(
     """
     from app.services.extraction.pdf.suggest_search import suggest_tables_from_prompt
 
-    try:
-        body = await request.json()
-    except Exception:
-        body = {}
-    if not isinstance(body, dict):
-        body = {}
-    prompt = str(body.get("prompt") or body.get("query") or "").strip()
+    data = body.model_dump()
+    prompt = str(data.get("prompt") or data.get("query") or "").strip()
     if not prompt:
         raise HTTPException(400, "prompt is required")
 
@@ -320,14 +476,17 @@ async def pdf_ai_search_tables(
 
 
 @router.post("/api/pdf/jobs/{job_id}/tables/merge")
-async def pdf_merge_tables(job_id: str, request: Request, user_email: str = Depends(require_user_email)):
+async def pdf_merge_tables(
+    job_id: str,
+    body: TableIdsRequest,
+    user_email: str = Depends(require_user_email),
+):
     """
     Concatenate rows from 2+ Preview tables that share the same column headers
     (cross-page continuations of one logical table). Keeps the earliest table
     as survivor, soft-deletes the rest. Does not change extraction prompts.
     """
-    payload = await request.json()
-    table_ids = payload.get("table_ids") if isinstance(payload, dict) else None
+    table_ids = body.table_ids
     if not isinstance(table_ids, list) or len(table_ids) < 2:
         raise HTTPException(400, "Body must include table_ids with at least 2 ids")
     ids = [str(tid) for tid in table_ids if tid is not None and str(tid).strip()]
@@ -456,10 +615,17 @@ async def pdf_download_table(job_id: str, table_id: str, user_email: str = Depen
     xlsx = table_to_excel_bytes(table)
     stem = safe_download_stem(table, fallback=f"table_{table_id}")
     filename = f"{stem}.xlsx"
+    display = str(table.get("title") or filename).strip() or filename
+    if not display.lower().endswith(".xlsx"):
+        display = f"{display}.xlsx"
     return Response(
         content=xlsx,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={
+            "Content-Disposition": content_disposition_attachment(
+                filename, display_filename=display,
+            ),
+        },
     )
 
 
@@ -499,22 +665,21 @@ async def pdf_download_tables_zip(job_id: str, user_email: str = Depends(require
     return Response(
         content=payload,
         media_type="application/zip",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={
+            "Content-Disposition": content_disposition_attachment(filename),
+        },
     )
 
 
 @router.post("/api/pdf/jobs/{job_id}/tables/download-zip")
 async def pdf_download_tables_zip_selected(
-    job_id: str, request: Request, user_email: str = Depends(require_user_email)
+    job_id: str,
+    body: TableIdsRequest = TableIdsRequest(),
+    user_email: str = Depends(require_user_email),
 ):
     """Download selected tables as a ZIP. Body: { table_ids: string[] }.
     If table_ids is omitted or empty, downloads all non-deleted tables."""
-    body = {}
-    try:
-        body = await request.json()
-    except Exception:
-        body = {}
-    raw_ids = body.get("table_ids") if isinstance(body, dict) else None
+    raw_ids = body.table_ids
     id_filter = None
     if isinstance(raw_ids, list) and raw_ids:
         id_filter = {str(tid) for tid in raw_ids if tid is not None and str(tid).strip()}
@@ -537,7 +702,9 @@ async def pdf_download_tables_zip_selected(
     return Response(
         content=payload,
         media_type="application/zip",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={
+            "Content-Disposition": content_disposition_attachment(filename),
+        },
     )
 
 
@@ -545,6 +712,7 @@ async def pdf_download_tables_zip_selected(
 async def pdf_persist_approved(
     job_id: str,
     request: Request,
+    body: PersistApprovedRequest = PersistApprovedRequest(),
     user_email: str = Depends(require_user_email),
     db: Session = Depends(get_db),
 ):
@@ -552,78 +720,30 @@ async def pdf_persist_approved(
     Continue from Preview: write approved tables to Postgres and propose
     title-based groups (same base-title rule as Excel; SDG jobs by goal).
 
-    Optional JSON body `{ "tables": [ { table_id, title, rows, columns, … } ] }`
-    overlays the in-memory job reviews so Preview edits that haven't been
-    PATCHed yet (or failed silently) still reach grouping.
+    Optional JSON body `{ "tables": [ { table_id, review_rev, title, rows,
+    columns, … } ] }` is folded into the job reviews per table only when its
+    `review_rev` is current; a newer saved edit is never overwritten and the
+    table is listed in `stale_tables`.
+
+    Optional `approved_table_ids: string[]` limits which tables are written for
+    grouping. Preview can keep showing every table; only the listed IDs proceed.
+    When omitted, every job table is persisted (previous behaviour).
     """
-    from app.db import pdf_store
-    from app.services.grouping import pdf_grouping
+    from app.services.jobs.review_store import PROTOCOL_HEADER, ReviewStoreUnavailable
 
-    api_key, _provider = resolve_llm_credentials(request, user_email, db=db)
-    body = {}
+    creds = resolve_llm_credentials(request, user_email, db=db)
+    data = body.model_dump()
     try:
-        body = await request.json()
-    except Exception:
-        body = {}
-    if not isinstance(body, dict):
-        body = {}
-
-    with _pdf_jobs_lock:
-        job = _get_pdf_job(job_id)
-        if not job or job.get("user_email") != user_email:
-            raise HTTPException(404, "Job not found")
-        if not job_extraction_complete(job["status"]):
-            raise HTTPException(409, f"Job not finished yet (status={job['status']})")
-        tables = _pdf_tables_from_job(job)
-        filename = job.get("filename")
-
-        # Overlay client Preview state (titles etc.) onto job tables + reviews.
-        client_tables = body.get("tables")
-        if isinstance(client_tables, list) and client_tables:
-            by_id = {
-                str(t.get("table_id")): t
-                for t in client_tables
-                if isinstance(t, dict) and t.get("table_id")
-            }
-            overlay_keys = (
-                "title",
-                "rows",
-                "columns",
-                "classification",
-                "human_review_needed",
-                "human_review_reason",
-                "semantic_status",
-            )
-            reviews = dict(job.get("reviews") or {})
-            for t in tables:
-                tid = str(t.get("table_id") or "")
-                override = by_id.get(tid)
-                if not override:
-                    continue
-                patch = {k: override[k] for k in overlay_keys if k in override}
-                t.update(patch)
-                reviews[tid] = {**reviews.get(tid, {}), **patch}
-            job["reviews"] = reviews
-            _save_pdf_job(job)
-
-    with session_scope() as session:
-        persisted = pdf_store.persist_approved_tables(
-            session,
+        return persist_approved_and_group(
             job_id=job_id,
             user_email=user_email,
-            filename=filename,
-            tables=tables,
+            credentials=creds,
+            tables_overlay=data.get("tables"),
+            approved_table_ids=data.get("approved_table_ids"),
+            protocol=request.headers.get(PROTOCOL_HEADER),
         )
-        proposal = pdf_grouping.propose_groups(
-            session, job_id, api_key=api_key, reindex=True
-        )
-        grouping = pdf_grouping.apply_proposal_to_db(session, job_id, proposal)
-        return {
-            "ok": True,
-            "job_id": job_id,
-            "table_count": len(persisted),
-            "grouping": grouping,
-        }
+    except ReviewStoreUnavailable as e:
+        raise HTTPException(503, str(e)) from e
 
 
 @router.get("/api/pdf/jobs/{job_id}/grouping")
@@ -641,19 +761,42 @@ async def pdf_get_grouping(job_id: str, user_email: str = Depends(require_user_e
             raise HTTPException(409, "Tables not persisted yet — click Continue on Preview.")
         grouping = pdf_store.load_grouping(session, job_id)
         tables = pdf_store.list_active_tables(session, job_id)
+        from app.services.grouping.embeddings import suggest_untitled_merges
+
         return {
             "job_id": job_id,
             "filename": job_row.get("filename"),
             "grouping_status": job_row.get("grouping_status"),
             "table_count": len(tables),
             **grouping,
+            "suggested_merges": suggest_untitled_merges(tables),
         }
+
+
+@router.get("/api/pdf/jobs/{job_id}/metadata-groups")
+async def pdf_job_metadata_groups(job_id: str, user_email: str = Depends(require_user_email)):
+    """Catalogue metadata groups this upload was pushed into (for Classify resume)."""
+    from app.db.repositories import pdf_jobs as pdf_jobs_repo
+
+    def _run():
+        with session_scope() as session:
+            job_row = pdf_jobs_repo.get_job(session, job_id)
+            if not job_row or job_row.get("user_email") != user_email:
+                return None
+            return pdf_jobs_repo.get_job_metadata_ids(session, job_id, user_email)
+
+    found = await asyncio.to_thread(_run)
+    if found is None:
+        raise HTTPException(404, "Job not found")
+    ids, source = found
+    return {"job_id": job_id, "metadata_ids": ids, "source": source}
 
 
 @router.post("/api/pdf/jobs/{job_id}/grouping/propose")
 async def pdf_propose_grouping(
     job_id: str,
     request: Request,
+    body: GroupingProposeRequest = GroupingProposeRequest(),
     user_email: str = Depends(require_user_email),
     db: Session = Depends(get_db),
 ):
@@ -661,34 +804,41 @@ async def pdf_propose_grouping(
     from app.db import pdf_store
     from app.services.grouping import pdf_grouping
 
-    api_key, _provider = resolve_llm_credentials(request, user_email, db=db)
-    body = {}
-    try:
-        body = await request.json()
-    except Exception:
-        body = {}
-    reindex = bool(body.get("reindex")) if isinstance(body, dict) else False
+    creds = resolve_llm_credentials(request, user_email, db=db)
+    reindex = bool(body.reindex)
 
     with session_scope() as session:
         job_row = pdf_store.get_job(session, job_id)
         if not job_row or job_row.get("user_email") != user_email:
             raise HTTPException(404, "Job not found — continue from Preview first.")
-        proposal = pdf_grouping.propose_groups(
-            session, job_id, api_key=api_key, reindex=reindex
-        )
+        from app.services.llm_client import llm_credentials_context
+
+        with llm_credentials_context(
+            creds.api_key,
+            provider=creds.provider,
+            base_url=creds.base_url,
+            model=creds.model,
+        ):
+            proposal = pdf_grouping.propose_groups(
+                session,
+                job_id,
+                api_key=(creds.api_key or "").strip() or None,
+                reindex=reindex,
+            )
         grouping = pdf_grouping.apply_proposal_to_db(session, job_id, proposal)
         return {"ok": True, "job_id": job_id, **grouping}
 
 
 @router.put("/api/pdf/jobs/{job_id}/grouping")
-async def pdf_save_grouping(job_id: str, request: Request, user_email: str = Depends(require_user_email)):
+async def pdf_save_grouping(
+    job_id: str,
+    body: GroupingSaveRequest,
+    user_email: str = Depends(require_user_email),
+):
     """Persist human-edited groups. Body: { groups: [{ name, table_ids: [uuid...] }] }."""
     from app.db import pdf_store
 
-    payload = await request.json()
-    if not isinstance(payload, dict):
-        raise HTTPException(400, "Body must be a JSON object")
-    groups_in = payload.get("groups")
+    groups_in = body.groups
     if not isinstance(groups_in, list):
         raise HTTPException(400, "groups must be an array")
 

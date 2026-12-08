@@ -1,0 +1,22 @@
+{
+  "_comment": "Header → expected display-only rules. Shared by backend pytest and frontend classifyColumns.test.mjs so the two implementations cannot drift.",
+  "cases": [
+    {"header": "Industry", "industry_display": true, "occupation": false},
+    {"header": "Industry group", "industry_display": true, "occupation": false},
+    {"header": "Industries", "industry_display": true, "occupation": false},
+    {"header": "Industrial category", "industry_display": true, "occupation": false},
+    {"header": "NIC code description", "industry_display": true, "occupation": false},
+    {"header": "NIC_2008", "industry_display": true, "occupation": false},
+    {"header": "Economic activity", "industry_display": false, "occupation": false},
+    {"header": "Economic Activities", "industry_display": false, "occupation": false},
+    {"header": "Activity", "industry_display": false, "occupation": false},
+    {"header": "Activities", "industry_display": false, "occupation": false},
+    {"header": "Description", "industry_display": false, "occupation": false},
+    {"header": "Panic level", "industry_display": false, "occupation": false},
+    {"header": "Occupation", "industry_display": false, "occupation": true},
+    {"header": "Mother's job", "industry_display": false, "occupation": true},
+    {"header": "Job ID", "industry_display": false, "occupation": false},
+    {"header": "Industry ID", "industry_display": false, "occupation": false},
+    {"header": "Sex", "industry_display": false, "occupation": false}
+  ]
+}

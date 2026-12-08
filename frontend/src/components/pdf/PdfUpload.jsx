@@ -6,13 +6,14 @@ import FileUpload from '../FileUpload'
 import ErrorBanner from '../ui/ErrorBanner'
 import Button from '../ui/Button'
 import LlmKeyRequiredBanner from '../LlmKeyRequiredBanner'
+import DatasetIdConfigRequiredBanner from '../DatasetIdConfigRequiredBanner'
 import { withAuthHeaders } from '../../lib/auth'
 import { withLlmKeyHeaders } from '../../lib/llmKey'
-import { datasetIdConfigPayload } from '../../lib/settingsConfig'
+import { datasetIdConfigPayload, isDatasetIdConfigComplete } from '../../lib/settingsConfig'
 import { useApp } from '../../context/AppContext'
 
 // Upload only. Processing progress and review now live on their own routed
-// pages (/console/processing/:jobId, /console/review/:jobId) -- this
+// pages (/console/processing?jobId=, /console/review?jobId=) -- this
 // component's only job is picking a file, POSTing it, and navigating away.
 export default function PdfUpload({ onGoSettings }) {
   const [uploading, setUploading] = useState(false)
@@ -20,8 +21,10 @@ export default function PdfUpload({ onGoSettings }) {
   const router = useRouter()
   const { keySaved } = useApp()
   const hasLlmKey = keySaved
+  const datasetIdReady = isDatasetIdConfigComplete()
 
   const handleUpload = async (file) => {
+    if (!datasetIdReady) return
     setError('')
     setUploading(true)
     try {
@@ -34,7 +37,7 @@ export default function PdfUpload({ onGoSettings }) {
         throw new Error(err.detail || 'Upload failed')
       }
       const { job_id } = await res.json()
-      router.push(`/console/processing/${job_id}`)
+      router.push(`/console/processing?jobId=${encodeURIComponent(job_id)}`)
     } catch (e) {
       setError(e.message)
       setUploading(false)
@@ -43,14 +46,22 @@ export default function PdfUpload({ onGoSettings }) {
 
   return (
     <div className="mx-auto flex max-w-[760px] flex-col gap-3">
+      {!datasetIdReady && (
+        <DatasetIdConfigRequiredBanner onGoSettings={() => router.push('/settings?tab=dataset')} />
+      )}
       {!hasLlmKey && (
         <LlmKeyRequiredBanner onGoSettings={onGoSettings || (() => router.push('/settings'))} />
       )}
       <FileUpload
         onUpload={handleUpload}
         loading={uploading}
+        disabled={!datasetIdReady}
         label="Drop your file here"
-        hint="Drag and drop or browse"
+        hint={
+          !datasetIdReady
+            ? 'Configure Dataset ID in Settings before uploading.'
+            : 'Drag and drop or browse'
+        }
         accept=".pdf"
         extensionRegex={/\.pdf$/i}
       />

@@ -107,6 +107,7 @@ Rules:
 - 3 to {_MAX_TITLE_WORDS} words, Title Case or ALL CAPS if the data is vital-statistics style.
 - Summarize what the table measures (topic + key breakdown if clear).
 - Do NOT include TABLE/Statement ids (e.g. "TABLE: D-14", "D-12").
+- Do NOT use the source filename, upload hash, or object key as the title.
 - Do NOT list column headers or join them with commas / " — ".
 - Do NOT invent geography or years that are not supported by headers/rows/context.
 - Prefer a clear noun phrase (e.g. "Infant Deaths by Age and Sex (Urban)").
@@ -121,9 +122,11 @@ Context:
 """
 
     try:
-        client = openai.OpenAI(api_key=key)
+        from app.services.llm_client import make_openai_client, resolve_chat_model
+
+        client = make_openai_client(key)
         response = client.chat.completions.create(
-            model=model,
+            model=resolve_chat_model(),
             messages=[{"role": "user", "content": prompt}],
             temperature=0,
             max_tokens=120,
@@ -163,8 +166,17 @@ Context:
         return None
 
 
+def _is_trusted_in_grid_banner(table: Dict[str, Any]) -> bool:
+    """Layout Excel/PDF in-grid captions — keep even when long / bilingual."""
+    src = str(table.get("title_source") or "")
+    title = str(table.get("title") or "").strip()
+    return src == "heuristic_in_grid_banner" and bool(title)
+
+
 def _clear_unusable_title(table: Dict[str, Any]) -> None:
     """Drop gibberish / unusable titles so Preview does not show junk."""
+    if _is_trusted_in_grid_banner(table):
+        return
     title = table.get("title")
     cols = table.get("columns") or []
     if not title_needs_review(title, cols) and not title_looks_like_gibberish(title):
@@ -181,6 +193,8 @@ def apply_ai_title_fill(
     api_key: Optional[str] = None,
 ) -> bool:
     """Fill a missing/bad title via LLM. Returns True when an AI title was set."""
+    if _is_trusted_in_grid_banner(table):
+        return False
     cols = table.get("columns") or []
     needs = title_needs_review(table.get("title"), cols) or title_looks_like_gibberish(
         table.get("title")
@@ -229,6 +243,8 @@ def ensure_usable_titles_on_pages(
     jobs: List[Dict[str, Any]] = []
     for page in (validated_by_page or {}).values():
         for table in page.get("tables") or []:
+            if _is_trusted_in_grid_banner(table):
+                continue
             cols = table.get("columns") or []
             if title_needs_review(table.get("title"), cols) or title_looks_like_gibberish(
                 table.get("title")

@@ -150,18 +150,27 @@ def filter_candidate_pages(pages_grouped: Dict[int, List[Dict[str, Any]]]) -> Di
 
     Drops text-only false positives (prose misread as tables) while retaining
     real grids whose lines are too light/partial for lines_strict alone.
-    Also drops chart/figure false positives (wide numeric crumb grids).
+    Also drops chart/figure false positives (wide numeric crumb grids),
+    Highlights-style bullet lists, and contents / list-of-tables / index pages.
     """
     from app.services.extraction.pdf.confidence_validation.table_confidence import (
+        looks_like_bullet_list_candidate,
         looks_like_chart_candidate,
+        looks_like_toc_or_index_candidate,
     )
 
     out: Dict[int, List[Dict[str, Any]]] = {}
     for page_num, candidates in pages_grouped.items():
-        kept = [
-            c for c in candidates
-            if not looks_like_chart_candidate(c.get("df"), bbox=c.get("bbox"))[0]
-        ]
+        kept = []
+        for c in candidates:
+            df = c.get("df")
+            if looks_like_chart_candidate(df, bbox=c.get("bbox"))[0]:
+                continue
+            if looks_like_bullet_list_candidate(df)[0]:
+                continue
+            if looks_like_toc_or_index_candidate(df)[0]:
+                continue
+            kept.append(c)
         if any(
             str(c.get("method") or "") in ("pymupdf_lines_strict", "pymupdf_lines")
             for c in kept
@@ -217,69 +226,41 @@ def _bboxes_same_table(a: Optional[List[float]], b: Optional[List[float]]) -> bo
     return _bbox_iou(a, b) >= 0.55 or _bbox_overlap_frac(a, b) >= 0.65
 
 
-_BARE_INDEX_COL_RE = re.compile(r"^\d{1,3}$")
-
-
-def _substantive_column_count(df: Any) -> int:
-    """Count real measure/label columns, ignoring phantom index-leaf splits.
-
-    The loose ``lines`` strategy often invents empty interstitial columns whose
-    leaf name is just ``3`` / ``4`` under the real header. Counting those as
-    "richer" made dedupe prefer a 47-col mess over a clean 18-col lines_strict
-    grid (land-utilisation / crop tables).
-    """
-    if df is None or getattr(df, "empty", True):
-        return 0
-    meta = list(getattr(df, "attrs", {}).get("dhara_column_meta") or [])
-    n = 0
-    for i, col in enumerate(df.columns):
-        name = re.sub(r"\s*\(\d+\)\s*$", "", str(col).strip())
-        if not name or re.match(r"^Col_\d+$", name, re.I):
-            continue
-        if _BARE_INDEX_COL_RE.match(name):
-            continue
-        if meta and i < len(meta):
-            path = [
-                str(p).strip()
-                for p in (meta[i].get("header_path") or [])
-                if str(p).strip()
-            ]
-            # ``Forest / 4`` phantom leaf — not a real extra column.
-            if len(path) >= 2 and _BARE_INDEX_COL_RE.match(path[-1]):
-                continue
-        n += 1
-    return n
-
-
-def _grid_nonempty_ratio(df: Any) -> float:
-    if df is None or getattr(df, "empty", True) or int(df.size) == 0:
-        return 0.0
-    filled = 0
-    total = int(df.size)
-    for v in df.values.ravel():
-        if v is None:
-            continue
-        s = str(v).strip()
-        if not s or s.lower() in ("nan", "none"):
-            continue
-        filled += 1
-    return filled / total
-
-
 def _candidate_grid_score(cand: Dict[str, Any]) -> Tuple[int, int, int]:
-    """Rank overlapping strategy hits by *real* columns, then fill, then method.
-
-    Raw column count is a poor signal: phantom interstitial columns inflate
-    ``lines`` grids without adding information.
-    """
+    """Rank overlapping strategy hits: more columns win, then more cells, then method."""
     df = cand.get("df")
     if df is None or getattr(df, "empty", True):
         return (0, 0, 0)
-    sub = _substantive_column_count(df)
-    fill = int(round(_grid_nonempty_ratio(df) * 1000))
+    n_rows, n_cols = int(df.shape[0]), int(df.shape[1])
     method = str(cand.get("method") or "")
     method_bonus = max(0, 3 - _METHOD_RANK.get(method, 9))
-    return (sub, fill, method_bonus)
+    return (n_cols, n_rows * n_cols, method_bonus)
+
+
+def _cell_nonempty(v: Any) -> bool:
+    if v is None:
+        return False
+    if isinstance(v, float) and pd.isna(v):
+        return False
+    s = str(v).strip()
+    return bool(s) and s.lower() not in {"nan", "none", "<na>"}
+
+
+def _candidate_fill_density(cand: Dict[str, Any]) -> float:
+    """Share of non-empty cells — phantom-wide grids score much lower."""
+    df = cand.get("df")
+    if df is None or getattr(df, "empty", True):
+        return 0.0
+    n_rows, n_cols = int(df.shape[0]), int(df.shape[1])
+    total = n_rows * n_cols
+    if total <= 0:
+        return 0.0
+    filled = 0
+    for i in range(n_cols):
+        for v in df.iloc[:, i].tolist():
+            if _cell_nonempty(v):
+                filled += 1
+    return filled / total
 
 
 def _is_substantially_richer(challenger: Dict[str, Any], incumbent: Dict[str, Any]) -> bool:
@@ -288,20 +269,24 @@ def _is_substantially_richer(challenger: Dict[str, Any], incumbent: Dict[str, An
     Common failure: lines_strict returns only the stub/label columns while
     lines recovers the full month/measure grid; the stub bbox sits inside the
     full table so naive method-rank dedupe kept the fragment.
-
-    Counter-failure we also guard: lines returns many more *phantom* columns
-    than lines_strict while substantive headers stay the same — that must NOT
-    count as richer.
     """
     sc = _candidate_grid_score(challenger)
     si = _candidate_grid_score(incumbent)
-    # Need clearly more real columns (not just interstitial index leaves).
-    if sc[0] >= si[0] + 3 and sc[1] >= int(si[1] * 0.75):
-        return True
-    if sc[0] > si[0] and sc[1] >= si[1] + 80:
-        return True
-    if sc[0] == si[0] and sc[1] >= si[1] + 150:
-        # Same real width but much denser fill (stub vs full body).
+    dens_c = _candidate_fill_density(challenger)
+    dens_i = _candidate_fill_density(incumbent)
+    # Wider + emptier = bisected/phantom columns (land-use 29-col lines vs
+    # clean 18-col lines_strict). Require density to stay within ~10%.
+    if sc[0] > si[0] and dens_c + 0.02 < dens_i * 0.9:
+        return False
+    # Extra columns only count when they add real cells. A looser strategy
+    # that bisects the same ruled cells (Wet in one column, its values in the
+    # next) is wider on paper but not a fuller table — and it must not replace
+    # a clean lines_strict grid.
+    if sc[0] >= si[0] + 3 and sc[1] >= si[1] * 1.35 and sc[1] > si[1]:
+        return dens_c + 0.02 >= dens_i * 0.9
+    if sc[0] > si[0] and sc[1] >= max(si[1] * 2, si[1] + 20):
+        return dens_c + 0.02 >= dens_i * 0.9
+    if sc[0] == si[0] and sc[1] >= si[1] * 2 + 10:
         return True
     return False
 
@@ -336,17 +321,22 @@ def dedupe_candidates_by_bbox(
         method = str(cand.get("method") or "")
         # Text strategy that overlaps already-kept ruled regions = merge artifact
         # unless it is the only hit (handled below via richness).
+        page = cand.get("page")
         if method == "pymupdf_text" and kept:
             ruled_hits = sum(
                 1 for prev in kept
-                if str(prev.get("method") or "").startswith("pymupdf_lines")
+                if prev.get("page") == page
+                and str(prev.get("method") or "").startswith("pymupdf_lines")
                 and _bboxes_same_table(bb, prev.get("bbox"))
             )
             if ruled_hits >= 1:
                 continue
+        # Same-page bbox overlap only — identical margins on page N+1 are a
+        # new table, not a strategy duplicate of page N.
         conflicts = [
             i for i, prev in enumerate(kept)
-            if _bboxes_same_table(bb, prev.get("bbox"))
+            if prev.get("page") == page
+            and _bboxes_same_table(bb, prev.get("bbox"))
         ]
         if not conflicts:
             kept.append(cand)

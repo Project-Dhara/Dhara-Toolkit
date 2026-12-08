@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import KydsSummaryCard from '../KydsSummaryCard'
 import TableViewer from '../TableViewer'
 import SqlUpload from './SqlUpload'
@@ -11,19 +12,42 @@ import ConsoleStatusPlaceholder from './ConsoleStatusPlaceholder'
 import { INVENTORY_CRUMBS, METADATA_CRUMBS, StageSidebar } from './ConsoleStages'
 import { tableCode, tablePickerLabel } from '../../lib/postPreview'
 import { UploadChoice } from './ConsoleUploadChoice'
+import FilesReturnChoiceDialog from './FilesReturnChoiceDialog'
 import { useConsolePipeline } from './useConsolePipeline'
 import ClassifyBreadcrumb from './classify/ClassifyBreadcrumb'
 import StageSubstepBreadcrumb from './StageSubstepBreadcrumb'
 import LlmKeyRequiredBanner from '../LlmKeyRequiredBanner'
+import DatasetIdConfigRequiredBanner from '../DatasetIdConfigRequiredBanner'
+import Button from '../ui/Button'
 import { useApp } from '../../context/AppContext'
+import { isDatasetIdConfigComplete } from '../../lib/settingsConfig'
+import {
+  goToConsoleFiles,
+  leaveAppendFilesToPdfStep,
+  pdfPipelineMaxStepReached,
+} from '../../lib/consoleSession'
+import { namesFromPreviewDatasets } from '../../lib/existingDatasetNames'
 
 export default function Console({ hasKey, onGoSettings, onGoDashboard, onGoCatalogue, onUploadAnother }) {
   const { keySaved } = useApp()
   const hasLlmKey = hasKey || keySaved
+  const datasetIdReady = isDatasetIdConfigComplete()
+  // LLM key is optional at upload (banner warns); Dataset ID config is required.
+  const uploadsReady = datasetIdReady
+  const router = useRouter()
+  const [filesReturnOpen, setFilesReturnOpen] = useState(false)
+  const goToDatasetIdSettings = useCallback(
+    () => router.push('/settings?tab=dataset'),
+    [router],
+  )
   const {
     STATUS_TRANSITIONS,
     addPendingDatasetFiles,
     addStep1MetadataFiles,
+    appendFilesMode,
+    retainedDatasetNames,
+    cancelAppendFilesMode,
+    enterLocalAppendMode,
     applyReconcile,
     autoMatchResultRef,
     batchAllTables,
@@ -95,13 +119,44 @@ export default function Console({ hasKey, onGoSettings, onGoDashboard, onGoCatal
   const step1Processing = pdfUploading
 
   const handleStartStep1Processing = useCallback(() => {
-    if (step1Processing || !hasLlmKey) return
+    if (step1Processing || !uploadsReady) return
     if (pendingDatasetFiles.length > 0) startDatasetProcessing()
-  }, [step1Processing, hasLlmKey, pendingDatasetFiles.length, startDatasetProcessing])
+  }, [step1Processing, uploadsReady, pendingDatasetFiles.length, startDatasetProcessing])
 
   const requestHarmonisation = () => {
     if (goToHarmRef.current) goToHarmRef.current()
     else if (classificationComplete) setStep(6)
+  }
+
+  const appendReturnPath = appendFilesMode?.returnPath || null
+  const appendJobId = appendFilesMode?.jobId || ''
+  // PDF "add more" clears console state, so local maxStepReached is ~1 — use
+  // the PDF pipeline max (and at least Preview) so stages stay clickable.
+  const appendPdfMax = appendReturnPath && appendJobId
+    ? Math.max(pdfPipelineMaxStepReached(appendJobId), 3)
+    : 0
+  const effectiveMaxStep = Math.max(maxStepReached, appendPdfMax)
+
+  const leaveAppendMode = (targetStep) => {
+    const jobId = appendJobId
+    const returnPath = appendReturnPath
+    const hadMatch = Boolean(matchResult)
+    const max = maxStepReached
+    cancelAppendFilesMode()
+    if (returnPath && jobId) {
+      leaveAppendFilesToPdfStep(router, {
+        jobId,
+        targetStep,
+        returnPath,
+      })
+      return
+    }
+    if (hadMatch && max >= 2) {
+      const dest = targetStep != null && targetStep >= 2 && targetStep <= max
+        ? targetStep
+        : 2
+      setStep(dest)
+    }
   }
 
   const goToStepGuarded = (targetStep) => {
@@ -109,25 +164,71 @@ export default function Console({ hasKey, onGoSettings, onGoDashboard, onGoCatal
       requestHarmonisation()
       return
     }
+    // Abandoning append without uploading — return to the prior pipeline stage.
+    if (appendUi && targetStep !== 1 && (appendReturnPath || (matchResult && maxStepReached >= 2))) {
+      leaveAppendMode(targetStep)
+      return
+    }
+    if (targetStep === 1 && step > 1 && (matchResult || maxStepReached >= 2 || appendFilesMode)) {
+      setFilesReturnOpen(true)
+      return
+    }
     goToStep(targetStep)
   }
 
+  const confirmAddMoreFiles = () => {
+    setFilesReturnOpen(false)
+    const jobId = matchResult?.pdf_job_id || appendFilesMode?.jobId || ''
+    const fromPreview = namesFromPreviewDatasets(previewDatasets)
+    const names = fromPreview.length
+      ? fromPreview
+      : namesFromPreviewDatasets(retainedDatasetNames || appendFilesMode?.existingFilenames || [])
+    enterLocalAppendMode({ jobId, existingFilenames: names })
+  }
+
+  const confirmStartOverFiles = () => {
+    setFilesReturnOpen(false)
+    goToConsoleFiles(router)
+  }
+
+  const appendUi = Boolean(appendFilesMode?.jobId || retainedDatasetNames.length > 0)
+  const cancelAppendLabel = appendReturnPath?.includes('/grouping/')
+    ? 'Back to grouping'
+    : appendReturnPath || (matchResult && maxStepReached >= 2)
+      ? 'Back to preview'
+      : 'Cancel'
+
   return (
     <div className="flex flex-col gap-5">
+      <FilesReturnChoiceDialog
+        open={filesReturnOpen}
+        onCancel={() => setFilesReturnOpen(false)}
+        onAddMore={confirmAddMoreFiles}
+        onStartOver={confirmStartOverFiles}
+      />
       <StageSidebar
         stageIdx={stageIdx}
         step={step}
-        maxStepReached={maxStepReached}
+        maxStepReached={effectiveMaxStep}
         expandedStage={expandedStage}
         setExpandedStage={setExpandedStage}
         goToStep={goToStepGuarded}
         isStepReachable={(s) => {
           if (s === 6) return classificationComplete
-          return s <= maxStepReached
+          return s <= effectiveMaxStep
         }}
       />
 
-      <div key={step === 5 || step === 6 ? 'classify-harmonise' : step} className="dhara-page-enter flex min-w-0 flex-1 flex-col gap-[18px]">
+      <div
+        key={
+          step === 5 || step === 6
+            ? 'classify-harmonise'
+            : step === 3 || step === 4
+              ? 'metadata-workspace'
+              : step
+        }
+        className="dhara-page-enter flex min-w-0 flex-1 flex-col gap-[18px]"
+      >
         {/* Page header — title / purpose stay above the content panel */}
         {!statusPage && (
         <div className="flex flex-col">
@@ -149,9 +250,9 @@ export default function Console({ hasKey, onGoSettings, onGoDashboard, onGoCatal
                   activeId={step === 2 ? 'preview' : 'files'}
                   onNavigate={(next) => {
                     if (next === 'preview') goToStepGuarded(2)
-                    else setStep(1)
+                    else goToStepGuarded(1)
                   }}
-                  isReachable={(crumb) => crumb.id === 'files' || maxStepReached >= 2}
+                  isReachable={(crumb) => crumb.id === 'files' || effectiveMaxStep >= 2}
                   ariaLabel="Dataset inventory"
                   size="page"
                 />
@@ -163,7 +264,7 @@ export default function Console({ hasKey, onGoSettings, onGoDashboard, onGoCatal
                     if (next === 'metadata') goToStepGuarded(4)
                     else setStep(3)
                   }}
-                  isReachable={(crumb) => crumb.id === 'grouping' || maxStepReached >= 4}
+                  isReachable={(crumb) => crumb.id === 'grouping' || effectiveMaxStep >= 4}
                   ariaLabel="Metadata workspace"
                   size="page"
                 />
@@ -196,6 +297,9 @@ export default function Console({ hasKey, onGoSettings, onGoDashboard, onGoCatal
         <div style={{ display: statusPage ? 'none' : undefined }}>
         {step === 1 && (
           <div className="flex flex-col gap-6">
+            {!datasetIdReady && (
+              <DatasetIdConfigRequiredBanner onGoSettings={goToDatasetIdSettings} />
+            )}
             {!hasLlmKey && <LlmKeyRequiredBanner onGoSettings={onGoSettings} />}
             <UploadChoice
               choice={uploadChoice}
@@ -211,7 +315,17 @@ export default function Console({ hasKey, onGoSettings, onGoDashboard, onGoCatal
               metadataFiles={step1MetadataFiles}
               onMetadataFilesAdd={addStep1MetadataFiles}
               onMetadataFileRemove={removeStep1MetadataFile}
-              disabled={!hasLlmKey}
+              disabled={!uploadsReady}
+              disabledTitle="Dataset ID not configured"
+              disabledBody="Set prefix, separator, and data category in Settings before uploading."
+              appendMode={appendUi}
+              onCancelAppend={appendUi ? () => leaveAppendMode() : undefined}
+              cancelAppendLabel={cancelAppendLabel}
+              existingDatasetNames={
+                retainedDatasetNames.length
+                  ? retainedDatasetNames
+                  : (appendFilesMode?.existingFilenames || [])
+              }
               sqlPanel={(
                 <SqlUpload
                   onMatched={handleMatched}
@@ -221,6 +335,29 @@ export default function Console({ hasKey, onGoSettings, onGoDashboard, onGoCatal
                 />
               )}
             />
+          </div>
+        )}
+
+        {step === 2 && previewTables.length === 0 && (
+          <div className="flex flex-col gap-4 rounded-lg border border-dashed border-line px-4 py-10 text-center">
+            <div className="text-[15px] font-semibold text-ink">No tables found</div>
+            <p className="m-0 text-[13px] leading-relaxed text-ink-soft">
+              No tables were extracted from this upload. Upload another file or try again.
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <Button
+                variant="secondary"
+                onClick={() => (onUploadAnother ? onUploadAnother() : goToConsoleFiles(router))}
+              >
+                Try again
+              </Button>
+              <Button
+                variant="primary"
+                onClick={() => (onUploadAnother ? onUploadAnother() : goToConsoleFiles(router))}
+              >
+                Upload another file
+              </Button>
+            </div>
           </div>
         )}
 

@@ -5,6 +5,10 @@ import { createPortal } from 'react-dom'
 import { Loader2, X, ZoomIn, ZoomOut } from 'lucide-react'
 import { withAuthHeaders } from '../../lib/auth'
 import Button from '../ui/Button'
+import {
+  resolveDisplayBodySpans,
+  spanDisplayValue,
+} from '../../lib/pdfReviewHelpers'
 import { ExtractedTableHead } from './ExtractedTableGrid'
 
 /** PDF page/table crop for side-by-side review comparison. */
@@ -76,6 +80,140 @@ export function PdfTableSnapshot({ jobId, tableId, maxHeightClass = 'max-h-[420p
 }
 
 
+/**
+ * Original Excel/CSV cells for a table (spreadsheet analogue of PdfTableSnapshot).
+ * Drawn as a sheet: column letters, row numbers, merges, and display text as in the file.
+ */
+export function SpreadsheetSourceSnapshot({ jobId, tableId, maxHeightClass = 'max-h-[420px]', zoom = 1 }) {
+  const [data, setData] = useState(null)
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+    setError('')
+    setData(null)
+    fetch(`/api/pdf/jobs/${jobId}/tables/${encodeURIComponent(tableId)}/source-preview`, withAuthHeaders())
+      .then(async (res) => {
+        const body = await res.json().catch(() => ({}))
+        if (!res.ok) {
+          throw new Error(typeof body.detail === 'string' ? body.detail : 'Source preview unavailable')
+        }
+        return body
+      })
+      .then((body) => {
+        if (cancelled) return
+        setData(body)
+        setLoading(false)
+      })
+      .catch((e) => {
+        if (cancelled) return
+        setError(e.message || 'Source preview unavailable')
+        setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [jobId, tableId])
+
+  if (loading) {
+    return (
+      <div className="flex min-h-[160px] items-center justify-center gap-2 rounded-lg border border-dashed border-line bg-[#FFFCF6] text-[12.5px] text-ink-soft">
+        <Loader2 className="h-4 w-4 animate-spin text-teal" aria-hidden />
+        Loading original sheet…
+      </div>
+    )
+  }
+  if (error || !data) {
+    return (
+      <div className="rounded-lg border border-dashed border-line bg-[#FFFCF6] px-3 py-4 text-[12.5px] leading-snug text-ink-soft">
+        {error || 'No source preview available. Re-upload the file to enable comparison.'}
+      </div>
+    )
+  }
+
+  const rows = data.rows || []
+  const nCols = (data.col_letters || []).length
+  // covered[r][c] → skip (inside a merge, not its origin); origin → spans.
+  const spans = rows.map(() => Array.from({ length: nCols }, () => ({ rowSpan: 1, colSpan: 1 })))
+  for (const [r0, c0, r1, c1] of data.merges || []) {
+    if (!spans[r0]?.[c0]) continue
+    for (let r = r0; r <= r1; r += 1) {
+      for (let c = c0; c <= c1; c += 1) {
+        if (spans[r]?.[c]) spans[r][c] = null
+      }
+    }
+    spans[r0][c0] = { rowSpan: r1 - r0 + 1, colSpan: c1 - c0 + 1 }
+  }
+  const contextRows = Number(data.context_rows) || 0
+  const z = Math.max(0.4, Math.min(3, Number(zoom) || 1))
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="text-[11px] text-ink-soft">
+        Sheet <span className="font-semibold text-ink">{data.sheet}</span>
+        {' · '}
+        {data.scope === 'sheet' ? `whole sheet ${data.cell_range}` : `cells ${data.cell_range}`}
+        {data.truncated ? ' · showing first part only' : ''}
+      </div>
+      <div className={`overflow-auto rounded-lg border border-line bg-white ${maxHeightClass === 'max-h-none' ? '' : maxHeightClass}`}>
+        <div style={{ zoom: z }}>
+          <table className="border-collapse text-[12px]">
+            <thead>
+              <tr>
+                <th className="sticky left-0 top-0 z-[2] border border-[#c5d4d2] bg-[#D5E4E2] px-1.5 py-0.5" />
+                {(data.col_letters || []).map((l) => (
+                  <th
+                    key={l}
+                    className="sticky top-0 z-[1] min-w-[64px] border border-[#c5d4d2] bg-[#E8F0EF] px-1.5 py-0.5 text-center text-[10.5px] font-semibold text-ink-soft"
+                  >
+                    {l}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, r) => (
+                <tr key={r} className={r < contextRows ? 'bg-[#FFFCF6]' : 'bg-white'}>
+                  <th className="sticky left-0 z-[1] border border-[#c5d4d2] bg-[#E8F0EF] px-1.5 py-0.5 text-right text-[10.5px] font-semibold tabular-nums text-ink-soft">
+                    {data.row_numbers?.[r]}
+                  </th>
+                  {row.map((value, c) => {
+                    const span = spans[r]?.[c]
+                    if (span == null) return null
+                    const merged = span.rowSpan > 1 || span.colSpan > 1
+                    return (
+                      <td
+                        key={c}
+                        rowSpan={span.rowSpan > 1 ? span.rowSpan : undefined}
+                        colSpan={span.colSpan > 1 ? span.colSpan : undefined}
+                        className={`max-w-[320px] whitespace-pre-wrap break-words border border-[#d8e0de] px-1.5 py-0.5 text-ink ${
+                          merged ? 'text-center align-middle' : 'align-top'
+                        }`}
+                      >
+                        {value}
+                      </td>
+                    )
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+
+/** PDF page crop or original sheet cells, depending on the table's source. */
+export function SourceReferenceSnapshot({ sourceKind = 'pdf', ...props }) {
+  if (sourceKind === 'spreadsheet') return <SpreadsheetSourceSnapshot {...props} />
+  return <PdfTableSnapshot {...props} />
+}
+
+
 export function EditorZoomControls({ zoom, onChange, label }) {
   const pct = Math.round((zoom || 1) * 100)
   return (
@@ -114,7 +252,10 @@ export function EditorZoomControls({ zoom, onChange, label }) {
 /** Read-only frozen extraction for Original tab. */
 export function OriginalExtractionGrid({ columns, rows, maxRows = 8 }) {
   const cols = columns || []
-  const preview = (rows || []).slice(0, maxRows)
+  const allRows = rows || []
+  const preview = allRows.slice(0, maxRows)
+  // Same display path as preview / view / edit (full-grid resolve, then clip).
+  const spans = resolveDisplayBodySpans(allRows, cols, [], false, preview.length)
   return (
     <div className="overflow-x-auto rounded-lg border border-line bg-white">
       <table className="w-full min-w-[480px] table-fixed border-collapse text-[12.5px]">
@@ -122,18 +263,32 @@ export function OriginalExtractionGrid({ columns, rows, maxRows = 8 }) {
         <tbody>
           {preview.map((row, r) => (
             <tr key={r}>
-              {cols.map((_, c) => (
-                <td key={c} className="max-w-0 border border-line px-2 py-1 break-words [overflow-wrap:anywhere] align-top text-ink">
-                  {row?.[c] == null || row[c] === '' ? <span className="text-[#a49c8e]">—</span> : String(row[c])}
-                </td>
-              ))}
+              {cols.map((_, c) => {
+                const span = spans[r]?.[c]
+                if (span == null) return null
+                const merged = (span.rowSpan || 1) > 1 || (span.colSpan || 1) > 1
+                const value = spanDisplayValue(allRows, r, c, span)
+                const empty = value == null || value === ''
+                return (
+                  <td
+                    key={c}
+                    rowSpan={span.rowSpan > 1 ? span.rowSpan : undefined}
+                    colSpan={span.colSpan > 1 ? span.colSpan : undefined}
+                    className={`max-w-0 border border-line px-2 py-1 break-words [overflow-wrap:anywhere] text-ink ${
+                      merged ? 'align-middle text-center' : 'align-top'
+                    }`}
+                  >
+                    {empty ? <span className="text-[#a49c8e]">—</span> : String(value)}
+                  </td>
+                )
+              })}
             </tr>
           ))}
         </tbody>
       </table>
-      {(rows || []).length > preview.length && (
+      {allRows.length > preview.length && (
         <div className="border-t border-line px-2.5 py-1.5 text-[11px] text-ink-soft">
-          Showing {preview.length} of {rows.length} original rows
+          Showing {preview.length} of {allRows.length} original rows
         </div>
       )}
     </div>
@@ -142,7 +297,15 @@ export function OriginalExtractionGrid({ columns, rows, maxRows = 8 }) {
 
 
 /** Popup modal for PDF snapshot / original extraction reference. */
-export function ReferencePopupModal({ jobId, tableId, originalSnapshot, initialTab = 'pdf', onClose }) {
+export function ReferencePopupModal({
+  jobId,
+  tableId,
+  originalSnapshot,
+  initialTab = 'pdf',
+  sourceKind = 'pdf',
+  sourceLabel = 'PDF',
+  onClose,
+}) {
   const [tab, setTab] = useState(initialTab)
   const [mounted, setMounted] = useState(false)
 
@@ -180,7 +343,7 @@ export function ReferencePopupModal({ jobId, tableId, originalSnapshot, initialT
             </div>
             <div className="mt-1 flex flex-wrap gap-1.5">
               {[
-                { id: 'pdf', label: 'PDF snapshot' },
+                { id: 'pdf', label: `${sourceLabel} snapshot` },
                 { id: 'original', label: 'Original extraction' },
               ].map((t) => (
                 <button
@@ -208,9 +371,14 @@ export function ReferencePopupModal({ jobId, tableId, originalSnapshot, initialT
         <div className="min-h-0 flex-1 overflow-auto p-4 sm:p-5">
           {tab === 'pdf' ? (
             jobId && tableId ? (
-              <PdfTableSnapshot jobId={jobId} tableId={tableId} maxHeightClass="max-h-[min(70vh,720px)]" />
+              <SourceReferenceSnapshot
+                sourceKind={sourceKind}
+                jobId={jobId}
+                tableId={tableId}
+                maxHeightClass="max-h-[min(70vh,720px)]"
+              />
             ) : (
-              <div className="text-[13px] text-ink-soft">PDF snapshot unavailable</div>
+              <div className="text-[13px] text-ink-soft">{sourceLabel} snapshot unavailable</div>
             )
           ) : (
             <OriginalExtractionGrid
@@ -230,7 +398,13 @@ export function ReferencePopupModal({ jobId, tableId, originalSnapshot, initialT
 }
 
 
-export function ReferenceComparePanel({ jobId, tableId, originalSnapshot }) {
+export function ReferenceComparePanel({
+  jobId,
+  tableId,
+  originalSnapshot,
+  sourceKind = 'pdf',
+  sourceLabel = 'PDF',
+}) {
   const [popupTab, setPopupTab] = useState(null)
   return (
     <>
@@ -241,7 +415,7 @@ export function ReferenceComparePanel({ jobId, tableId, originalSnapshot }) {
           onClick={() => setPopupTab('pdf')}
           className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1.5 text-[12px] font-semibold text-teal shadow-[0_1px_2px_rgba(16,64,63,0.06)] transition-colors hover:border-teal hover:bg-sage"
         >
-          PDF snapshot
+          {sourceLabel} snapshot
         </button>
         <button
           type="button"
@@ -257,6 +431,8 @@ export function ReferenceComparePanel({ jobId, tableId, originalSnapshot }) {
           tableId={tableId}
           originalSnapshot={originalSnapshot}
           initialTab={popupTab}
+          sourceKind={sourceKind}
+          sourceLabel={sourceLabel}
           onClose={() => setPopupTab(null)}
         />
       )}

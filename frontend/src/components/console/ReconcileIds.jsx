@@ -220,7 +220,7 @@ export default function ReconcileIds({ tables, onContinue, extraAction, visibleI
               : 'hover:bg-sage/50'
 
           const hint = status === 'fix'
-            ? `${scopedMismatched.length} table${scopedMismatched.length !== 1 ? 's' : ''} require Source Table ID / Title verification before grouping.`
+            ? `${scopedMismatched.length} table${scopedMismatched.length !== 1 ? 's' : ''} require Source Table ID / Title verification before continuing.`
             : status === 'ai'
               ? 'Source Table ID and/or Title were completed by AI and require confirmation.'
               : 'Source Table ID and Title match validation. Open this panel to make changes if needed.'
@@ -343,7 +343,7 @@ export default function ReconcileIds({ tables, onContinue, extraAction, visibleI
       )}
       <div className="flex items-center justify-end gap-4">
         {extraAction}
-        {allCorrected && (
+        {allCorrected && tables.length > 0 && (
           <Button onClick={handleContinue} className="inline-flex items-center gap-1.5">
             {mismatched.length > 0 ? 'Apply corrections & continue' : 'Continue'}
             <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden />

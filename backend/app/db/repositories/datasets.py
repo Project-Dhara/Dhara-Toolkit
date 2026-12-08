@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.db.repositories.catalogue import tag_publish_organisation
 from app.services.classification.classifications import (
     _classifications_from_table_data,
+    _filter_classification_dict,
     _looks_like_index_or_toc_table,
     _merge_classifications,
     _merge_real_classifications,
@@ -26,6 +27,7 @@ from app.services.ingestion.table_ids import (
     looks_like_uuid,
     normalize_dataset_id_config,
 )
+from app.services.ingestion.wizard.table_export import build_columns_schema
 
 logger = logging.getLogger(__name__)
 
@@ -326,6 +328,121 @@ def _extract_sl_no(row, row_index: int) -> str:
     return str(row_index + 1)
 
 
+def _prior_dataset_classifications(
+    session: Session, dataset_id: str
+) -> tuple[Optional[str], dict]:
+    """(metadata_id, classifications) of an already-published dataset, if any."""
+    try:
+        with session.begin_nested():
+            row = session.execute(
+                text(
+                    "SELECT metadata_id, classifications FROM datasets "
+                    "WHERE dataset_id = :ds LIMIT 1"
+                ),
+                {"ds": dataset_id},
+            ).first()
+    except Exception:
+        logger.exception("Could not read prior classifications for %s", dataset_id)
+        return None, {}
+    if not row:
+        return None, {}
+    cls = row[1] or {}
+    if isinstance(cls, str):
+        try:
+            cls = json.loads(cls) or {}
+        except Exception:
+            cls = {}
+    return (str(row[0]) if row[0] else None), (cls if isinstance(cls, dict) else {})
+
+
+def _prior_group_classifications(session: Session, metadata_ids: list[str]) -> dict:
+    """Union of stored group lists for the groups these datasets belonged to."""
+    from app.services.classification.reconcile import value_key
+
+    merged: dict[str, list] = {}
+    for mid in metadata_ids:
+        try:
+            with session.begin_nested():
+                row = session.execute(
+                    text(
+                        "SELECT classifications FROM metadata_groups "
+                        "WHERE metadata_id = :mid"
+                    ),
+                    {"mid": mid},
+                ).first()
+        except Exception:
+            logger.exception("Could not read prior group classifications for %s", mid)
+            continue
+        cls = (row[0] if row else None) or {}
+        if isinstance(cls, str):
+            try:
+                cls = json.loads(cls) or {}
+            except Exception:
+                cls = {}
+        if not isinstance(cls, dict):
+            continue
+        for name, entries in cls.items():
+            bucket = merged.setdefault(str(name), [])
+            have = {value_key((e or {}).get("value") if isinstance(e, dict) else e) for e in bucket}
+            for e in entries or []:
+                key = value_key(e.get("value") if isinstance(e, dict) else e)
+                if key and key not in have:
+                    bucket.append(e)
+                    have.add(key)
+    return merged
+
+
+def _union_value_lists(per_table: list[dict]) -> dict:
+    """Group-wide value set per column: union of every table's values."""
+    from app.services.classification.reconcile import value_key
+
+    out: dict[str, list] = {}
+    seen: dict[str, set] = {}
+    for cls in per_table:
+        for name, entries in (cls or {}).items():
+            bucket = out.setdefault(str(name), [])
+            keys = seen.setdefault(str(name), set())
+            for e in entries or []:
+                key = value_key(e.get("value") if isinstance(e, dict) else e)
+                if key and key not in keys:
+                    keys.add(key)
+                    bucket.append(e)
+    return out
+
+
+def _build_classifications(
+    table_cls: dict,
+    enriched_cls: dict,
+    real_cls: Optional[dict],
+    stored: Optional[dict],
+) -> tuple[dict, list]:
+    """Classification lists for push: today's merge, reconciled against prior lists.
+
+    Without prior stored lists (first push) this is exactly today's merge, with
+    origin tags added. With prior lists, workbook lists stay authoritative and
+    table-derived columns are reconciled value by value.
+    """
+    from app.services.classification.reconcile import (
+        ORIGIN_TABLE,
+        ORIGIN_WORKBOOK,
+        reconcile_classifications,
+        tag_origin,
+    )
+
+    tagged_table = {k: tag_origin(v, ORIGIN_TABLE) for k, v in (table_cls or {}).items()}
+    real = _merge_real_classifications(enriched_cls or {}, real_cls)
+    tagged_real = {k: tag_origin(v, ORIGIN_WORKBOOK) for k, v in (real or {}).items()}
+    if not stored:
+        return (
+            _filter_classification_dict(
+                _merge_real_classifications(tagged_table, tagged_real)
+            ),
+            [],
+        )
+    reconciled, log = reconcile_classifications(tagged_table, stored, tagged_real)
+    return _filter_classification_dict(reconciled), log
+
+
 def push_to_catalogue(
     session: Session,
     tables,
@@ -379,6 +496,9 @@ def push_to_catalogue(
             "skipped_index_tables": True,
         }
 
+    prior_metadata_ids: list[str] = []
+    reconcile_log: list[dict] = []
+    group_current: list[dict] = []
     for i, table in enumerate(tables):
         enriched = enriched_data[i] if i < len(enriched_data) else {}
         ds_id = resolve_catalogue_dataset_id(
@@ -429,14 +549,23 @@ def push_to_catalogue(
         table_cls = _classifications_from_table_data(
             [{"columns": col_names, "rows": rows}]
         )
-        classifications = _merge_real_classifications(
+        group_current.append(table_cls)
+        prior_mid, prior_ds_cls = _prior_dataset_classifications(session, ds_id)
+        if prior_mid and prior_mid not in prior_metadata_ids:
+            prior_metadata_ids.append(prior_mid)
+        classifications, ds_log = _build_classifications(
             table_cls,
-            _merge_real_classifications(
-                enriched.get("classifications") or {},
-                meta_real_classifications,
-            ),
+            enriched.get("classifications") or {},
+            meta_real_classifications,
+            prior_ds_cls,
         )
+        for entry in ds_log:
+            logger.info(
+                "event=classification_reconcile dataset_id=%s column=%s value=%s code=%s action=%s",
+                ds_id, entry.get("column"), entry.get("value"), entry.get("code"), entry.get("action"),
+            )
         age_column_keys = enriched.get("age_column_keys") or {}
+        columns_schema = build_columns_schema(table)
 
         session.execute(
             text(
@@ -446,13 +575,15 @@ def push_to_catalogue(
                     title, short_description, long_description,
                     category, geography, frequency, time_period,
                     data_source, units, classifications, concepts, age_column_keys,
-                    source_excel, original_excel, user_email, organisation_id
+                    columns_schema, source_excel, original_excel, user_email,
+                    organisation_id
                 ) VALUES (
                     :dataset_id, :unique_dataset_id, :table_id, :metadata_id,
                     :title, :short_description, :long_description,
                     :category, :geography, :frequency, :time_period,
                     :data_source, :units, CAST(:classifications AS jsonb),
                     :concepts, CAST(:age_column_keys AS jsonb),
+                    CAST(:columns_schema AS jsonb),
                     :source_excel, :original_excel, :user_email,
                     CAST(:organisation_id AS uuid)
                 )
@@ -472,6 +603,7 @@ def push_to_catalogue(
                     classifications = EXCLUDED.classifications,
                     concepts = EXCLUDED.concepts,
                     age_column_keys = EXCLUDED.age_column_keys,
+                    columns_schema = EXCLUDED.columns_schema,
                     source_excel = EXCLUDED.source_excel,
                     original_excel = EXCLUDED.original_excel,
                     user_email = EXCLUDED.user_email,
@@ -499,6 +631,7 @@ def push_to_catalogue(
                 "classifications": json.dumps(classifications),
                 "concepts": STANDARD_CONCEPTS,
                 "age_column_keys": json.dumps(age_column_keys),
+                "columns_schema": json.dumps(columns_schema),
                 "source_excel": table.get("source_excel_url"),
                 "original_excel": table.get("original_excel_url"),
                 "user_email": user_email,
@@ -539,13 +672,21 @@ def push_to_catalogue(
             f"AUTO-{re.sub(r'[^A-Z0-9]', '-', (meta_title or 'DATA').upper())[:20]}"
             f"-{uuid.uuid4().hex[:6]}"
         )
-        group_classifications = _merge_real_classifications(
-            _classifications_from_table_data(tables),
-            _merge_real_classifications(
-                _merge_classifications(enriched_data),
-                meta_real_classifications,
-            ),
+        prior_group = _prior_group_classifications(session, prior_metadata_ids)
+        group_classifications, reconcile_log = _build_classifications(
+            # Reconcile needs every table's current values (rows normalised to
+            # dicts, as per dataset); a first push keeps today's derivation.
+            _union_value_lists(group_current) if prior_group
+            else _classifications_from_table_data(tables),
+            _merge_classifications(enriched_data),
+            meta_real_classifications,
+            prior_group,
         )
+        for entry in reconcile_log:
+            logger.info(
+                "event=classification_reconcile metadata_id=%s column=%s value=%s code=%s action=%s",
+                metadata_id, entry.get("column"), entry.get("value"), entry.get("code"), entry.get("action"),
+            )
         full_record = {
             "metadata": {
                 "metadata_id": metadata_id,
@@ -682,4 +823,5 @@ def push_to_catalogue(
         "metadata_id": metadata_id,
         "dataset_ids": dataset_ids,
         "tables_pushed": len(tables),
+        "reconcile_log": reconcile_log,
     }

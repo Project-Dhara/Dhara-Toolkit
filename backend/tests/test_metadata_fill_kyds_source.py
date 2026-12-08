@@ -1,14 +1,21 @@
-"""Blank / partial groups must still be LLM-filled; workbook values stay."""
+"""Blank groups must still be LLM-filled after KYDS writes Source."""
 import json
 
 from app.services.metadata.metadata_fill import _fill_empty_group_metadata
 
 
 class _FakeExtractor:
-    def __init__(self, skip_llm=False, payload=None):
+    def __init__(self, skip_llm=False):
         self.skip_llm = skip_llm
         self.calls = 0
-        self.payload = payload or {
+        self._self_hosted = False
+        self.base_url = None
+        self.model_override = None
+        self._raw_provider = "openai"
+
+    def _complete(self, prompt, max_tokens, **kwargs):
+        self.calls += 1
+        return json.dumps({
             "title": "Births",
             "product": "Vital statistics",
             "category": "Health",
@@ -21,11 +28,7 @@ class _FakeExtractor:
             "future_release": None,
             "key_statistics": "1,200 births",
             "remarks": None,
-        }
-
-    def _complete(self, prompt, max_tokens):
-        self.calls += 1
-        return json.dumps(self.payload)
+        })
 
 
 def _blank_group():
@@ -56,23 +59,21 @@ def _blank_group():
     }
 
 
-def _priority_complete_meta(**overrides):
-    meta = {
-        "title": "Births",
-        "product": "From workbook",
-        "category": "Health",
-        "geography": "Delhi",
-        "frequency": "Annual",
-        "time_period": "2023",
-        "data_source": "Department of Health and Welfare",
-        "description": "Already mapped",
-        "last_updated": "",
-        "future_release": "",
-        "key_statistics": "1,200 births",
-        "remarks": "",
-    }
-    meta.update(overrides)
-    return meta
+def test_blank_group_is_filled_without_kyds():
+    """A missing Know Your Dataset entry must not skip Stage 4."""
+    groups = [_blank_group()]
+    extractor = _FakeExtractor()
+    skipped, errors = _fill_empty_group_metadata(groups, {}, None, extractor)
+    assert skipped is False
+    assert errors == []
+    assert extractor.calls == 1
+    assert groups[0]["_llm_filled"] is True
+    assert groups[0]["metadata"]["product"] == "Vital statistics"
+    assert groups[0]["metadata"]["description"] == "Registered births."
+    assert groups[0]["metadata"]["key_statistics"] == "1,200 births"
+    assert groups[0]["metadata"]["remarks"]
+    # Filename-like Source is still cleared when KYDS has no department.
+    assert groups[0]["metadata"]["data_source"] == ""
 
 
 def test_blank_group_is_filled_even_after_kyds_source_injection():
@@ -113,9 +114,40 @@ def test_source_only_group_is_still_filled():
 
 
 def test_workbook_metadata_is_not_overwritten():
-    """Fully mapped priority fields skip the LLM and stay untouched."""
+    """Existing workbook values stay; blank priority fields still get an LLM pass."""
     group = _blank_group()
-    group["metadata"] = _priority_complete_meta()
+    group["metadata"]["product"] = "From workbook"
+    group["metadata"]["description"] = "Already mapped"
+    groups = [group]
+    extractor = _FakeExtractor()
+    skipped, errors = _fill_empty_group_metadata(
+        groups,
+        {},
+        {"department": "Department of Health and Welfare"},
+        extractor,
+    )
+    assert skipped is False
+    assert errors == []
+    assert extractor.calls == 1
+    assert groups[0]["metadata"]["product"] == "From workbook"
+    assert groups[0]["metadata"]["description"] == "Already mapped"
+    assert groups[0]["metadata"]["category"] == "Health"
+    assert groups[0]["metadata"]["remarks"]
+
+
+def test_complete_workbook_group_skips_llm():
+    """When every priority field is already set, Stage 4 does not call the LLM."""
+    group = _blank_group()
+    group["metadata"].update({
+        "product": "From workbook",
+        "category": "Health",
+        "geography": "Delhi",
+        "frequency": "Annual",
+        "time_period": "2023",
+        "description": "Already mapped",
+        "key_statistics": "n = 10",
+        "remarks": "Workbook note",
+    })
     groups = [group]
     extractor = _FakeExtractor()
     skipped, errors = _fill_empty_group_metadata(
@@ -131,84 +163,48 @@ def test_workbook_metadata_is_not_overwritten():
     assert groups[0]["metadata"]["description"] == "Already mapped"
 
 
-def test_partial_workbook_still_fills_empty_description():
-    """Product from workbook must not block filling a blank Description."""
-    group = _blank_group()
-    group["metadata"]["product"] = "From workbook"
-    group["metadata"]["description"] = ""
-    groups = [group]
-    extractor = _FakeExtractor()
-    skipped, errors = _fill_empty_group_metadata(
-        groups,
-        {},
-        {"department": "Department of Health and Welfare", "description": "KYDS dataset overview."},
-        extractor,
-    )
-    assert skipped is False
-    assert errors == []
-    assert extractor.calls == 1
-    assert groups[0]["metadata"]["product"] == "From workbook"
-    assert groups[0]["metadata"]["description"] == "Registered births."
-    assert "description" in groups[0]["_llm_filled_fields"]
-    assert "product" not in groups[0]["_llm_filled_fields"]
+def test_llm_nulls_get_catalogue_fallbacks():
+    """Product / description / key_statistics / remarks are filled even if the model returns null."""
 
+    class _SparseExtractor(_FakeExtractor):
+        def _complete(self, prompt, max_tokens, **kwargs):
+            self.calls += 1
+            return json.dumps({
+                "title": "Births",
+                "product": None,
+                "category": "Health",
+                "geography": None,
+                "frequency": None,
+                "time_period": None,
+                "data_source": None,
+                "description": None,
+                "last_updated": None,
+                "future_release": None,
+                "key_statistics": None,
+                "remarks": None,
+            })
 
-def test_null_llm_description_falls_back_to_kyds():
     groups = [_blank_group()]
-    extractor = _FakeExtractor(payload={
-        "title": "Births",
-        "product": "Vital statistics",
-        "category": "Health",
-        "geography": "Delhi",
-        "frequency": "Annual",
-        "time_period": "2023",
-        "data_source": "Department of Health and Welfare",
-        "description": None,
-        "last_updated": None,
-        "future_release": None,
-        "key_statistics": "1,200 births",
-        "remarks": None,
-    })
+    extractor = _SparseExtractor()
     skipped, errors = _fill_empty_group_metadata(
         groups,
         {},
         {
+            "datasetName": "Vital statistics register",
+            "description": "Birth registrations for the year.",
+            "notes": "Provisional figures.",
             "department": "Department of Health and Welfare",
-            "description": "Civil registration births for Delhi.",
         },
         extractor,
     )
     assert skipped is False
     assert errors == []
-    assert groups[0]["metadata"]["description"] == "Civil registration births for Delhi."
-
-
-def test_null_llm_and_kyds_description_falls_back_to_title():
-    groups = [_blank_group()]
-    extractor = _FakeExtractor(payload={
-        "title": "Births",
-        "product": "Vital statistics",
-        "category": "Health",
-        "geography": "Delhi",
-        "frequency": "Annual",
-        "time_period": "2023",
-        "data_source": "Department of Health and Welfare",
-        "description": None,
-        "last_updated": None,
-        "future_release": None,
-        "key_statistics": "1,200 births",
-        "remarks": None,
-    })
-    skipped, errors = _fill_empty_group_metadata(
-        groups,
-        {},
-        {"department": "Department of Health and Welfare"},
-        extractor,
-    )
-    assert skipped is False
-    assert errors == []
-    assert "Births" in groups[0]["metadata"]["description"]
-    assert "Births by age" in groups[0]["metadata"]["description"]
+    assert extractor.calls == 1
+    meta = groups[0]["metadata"]
+    assert meta["product"] == "Vital statistics register"
+    assert meta["description"] == "Birth registrations for the year."
+    assert meta["remarks"] == "Provisional figures."
+    assert meta["data_source"] == "Department of Health and Welfare"
 
 
 def test_multiple_blank_groups_are_filled_in_parallel():

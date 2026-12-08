@@ -3,22 +3,26 @@
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, List, Optional, Sequence, Tuple
 
 from app.services.extraction.pdf.utils.caption import (
-    _TABLE_BANNER_RE,
     _TABLE_ID_THEN_TITLE_RE,
     _blank,
     _cell_str,
     _is_descriptive_in_grid_title,
+    _is_measurement_number,
+    _is_mid_grid_table_split_id,
     _is_numeric_cell,
-    _is_table_id_only,
     _pad_row,
     _row_is_full_width_banner,
 )
 
 def _row_table_id_label(row: Sequence[Any]) -> Optional[str]:
-    """Return the TABLE/STATEMENT/ANNEX id if this row is a caption marker."""
+    """Return the TABLE/STATEMENT/ANNEX id if this row starts a new table block.
+
+    Uses the stricter mid-grid id check so disease serials like ``E48`` in the
+    S.No. column do not look like a glued second-table caption.
+    """
     non_empty = [_cell_str(v) for v in row if _cell_str(v)]
     if not non_empty:
         return None
@@ -27,7 +31,7 @@ def _row_table_id_label(row: Sequence[Any]) -> Optional[str]:
     combined = _TABLE_ID_THEN_TITLE_RE.match(label)
     if combined and _is_descriptive_in_grid_title(combined.group("title")):
         return _cell_str(combined.group("id"))
-    if _is_table_id_only(label) or _TABLE_BANNER_RE.match(label):
+    if _is_mid_grid_table_split_id(label):
         return label
     return None
 
@@ -79,8 +83,23 @@ def _split_hybrid_table_marker_row(
             numeric_row[i] = cells[i]
     return banner_row, numeric_row
 
+def _row_looks_like_sex_pair_body(row: Sequence[Any]) -> bool:
+    """True for cause-of-death style body rows (code + name + M/F + measures)."""
+    cells = [_cell_str(v) for v in row]
+    nonempty = [v for v in cells if v]
+    if len(nonempty) < 4:
+        return False
+    sexish = sum(1 for v in nonempty if v.upper() in {"M", "F", "T", "MALE", "FEMALE"})
+    nums = sum(1 for v in nonempty if _is_numeric_cell(v))
+    # Long stub text (disease name) plus sex + measures → body, not a caption.
+    long_text = sum(1 for v in nonempty if len(v) >= 12 and not _is_numeric_cell(v))
+    return sexish >= 1 and nums >= 3 and long_text >= 1
+
+
 def _row_is_new_table_marker(row: Sequence[Any]) -> bool:
     """True when a row is an in-grid TABLE/STATEMENT caption starting a block."""
+    if _row_looks_like_sex_pair_body(row):
+        return False
     if _row_table_id_label(row) is None:
         return False
     hybrid_banner, hybrid_nums = _split_hybrid_table_marker_row(row)
@@ -157,6 +176,199 @@ def split_extracted_rows_on_table_markers(
             segments.append((chunk, start, end))
     return segments or [(padded, 0, len(padded))]
 
+def extract_pymupdf_table_rows(page: Any, tab: Any) -> Optional[List[List[Any]]]:
+    """Read each ruled cell via ``get_textbox`` instead of ``tab.extract()``.
+
+    PyMuPDF's default extract often glues vertical header labels into one cell
+    (``Analysed Prior harvest…``) and parks index numbers together
+    (``4 5 6 7``). Cell-clip textboxes keep Planned / Analysed / reason leaves
+    in their own columns when the grid geometry is correct.
+    """
+    if page is None or tab is None:
+        return None
+    row_objs = getattr(tab, "rows", None) or []
+    if not row_objs:
+        return None
+    try:
+        import pymupdf as _fitz
+    except Exception:
+        return None
+
+    out: List[List[Any]] = []
+    for row_obj in row_objs:
+        cells = getattr(row_obj, "cells", None)
+        if cells is None:
+            return None
+        row: List[Any] = []
+        for cell in cells:
+            if cell is None:
+                row.append(None)
+                continue
+            try:
+                txt = page.get_textbox(_fitz.Rect(cell)).strip()
+            except Exception:
+                txt = ""
+            txt = " ".join(txt.split()) if txt else ""
+            row.append(txt or None)
+        out.append(row)
+    return out if out else None
+
+
+def _glued_numeric_token_count(rows: Optional[List[List[Any]]]) -> int:
+    """How many space-joined numeric packs appear in the leading grid band."""
+    if not rows:
+        return 0
+    n = 0
+    for row in rows[:10]:
+        for cell in row or []:
+            parts = _glued_numeric_parts(cell)
+            if parts:
+                n += len(parts)
+    return n
+
+
+def _distinct_non_numeric_labels(rows: Optional[List[List[Any]]]) -> int:
+    if not rows:
+        return 0
+    labels = set()
+    for row in rows[:8]:
+        for cell in row or []:
+            s = _cell_str(cell)
+            if s and not _is_numeric_cell(s):
+                labels.add(s.upper())
+    return len(labels)
+
+
+def _index_strip_fill_count(rows: Optional[List[List[Any]]]) -> int:
+    """How many bare 1..N tokens sit on the leading column-index strip."""
+    if not rows:
+        return 0
+    from app.services.extraction.pdf.utils.caption import (
+        _col_index_nums_from_row,
+        _row_is_column_number_strip,
+    )
+
+    n_cols = max((len(r) for r in rows), default=0)
+    for row in rows[:12]:
+        if _row_is_column_number_strip(row, n_cols):
+            nums = _col_index_nums_from_row(row) or []
+            return len(nums)
+    return 0
+
+
+def extract_needs_cell_clip(rows: Optional[List[List[Any]]]) -> bool:
+    """Cheap scan: True when ``tab.extract()`` looks vertically glued.
+
+    Per-cell ``get_textbox`` is expensive on wide grids; only pay that cost
+    when extract already shows glued index packs or mashed header leaves.
+    Full-width caption banners are ignored (they are long but not glue).
+    """
+    if not rows:
+        return False
+    if _glued_numeric_token_count(rows) >= 2:
+        return True
+    # Vertical leaves jammed into one cell beside other header cells, e.g.
+    # "Analysed Prior harvest of the cultivator Other Reasons".
+    leaf_toks = (
+        "planned",
+        "analysed",
+        "analyzed",
+        "prior harvest",
+        "other reasons",
+        "sampling error",
+        "productivity",
+        "non avail",
+        "unreli",
+        "discrep",
+        "late receipt",
+        "no.of exp",
+        "no. of exp",
+        "area(ha)",
+        "area (ha)",
+    )
+    for row in rows[:8]:
+        nonempty = [_cell_str(c) for c in (row or []) if _cell_str(c)]
+        # Captions / titles are a single spanning cell — not vertical glue.
+        if len(nonempty) < 2:
+            continue
+        for s in nonempty:
+            if _is_numeric_cell(s):
+                continue
+            parts = s.split()
+            low = s.lower()
+            leaf_hits = sum(1 for tok in leaf_toks if tok in low)
+            if leaf_hits >= 2 and len(parts) >= 4:
+                return True
+    return False
+
+
+def prefer_cell_extracted_rows(
+    extracted: Optional[List[List[Any]]],
+    by_cells: Optional[List[List[Any]]],
+) -> List[List[Any]]:
+    """Choose cell textboxes only when they clearly beat ``tab.extract()``.
+
+    Cell clips fix vertical-header glue on non-response annexures, but can
+    scramble other grids (crumb letter stacks). Prefer cells when extract has
+    glued index/measure packs, a gappier 1..N strip, or far fewer header labels.
+    """
+    if by_cells and not extracted:
+        return by_cells
+    if extracted and not by_cells:
+        return extracted
+    if not extracted and not by_cells:
+        return []
+    glued_ex = _glued_numeric_token_count(extracted)
+    glued_cells = _glued_numeric_token_count(by_cells)
+    if glued_ex > glued_cells:
+        return by_cells  # type: ignore[return-value]
+    # Fill a missing Planned "3" (and similar) without always switching grids.
+    idx_ex = _index_strip_fill_count(extracted)
+    idx_cells = _index_strip_fill_count(by_cells)
+    if idx_cells > idx_ex and glued_cells <= glued_ex:
+        return by_cells  # type: ignore[return-value]
+    labels_ex = _distinct_non_numeric_labels(extracted)
+    labels_cells = _distinct_non_numeric_labels(by_cells)
+    if labels_cells >= labels_ex + 3 and glued_cells <= glued_ex:
+        return by_cells  # type: ignore[return-value]
+    return extracted  # type: ignore[return-value]
+
+
+def fold_header_label_wrap_rows(rows: List[List[Any]]) -> List[List[Any]]:
+    """Merge lowercase wrap lines into the parent header cell above.
+
+    Non-response annexures split ``Experiments not`` / ``conducted due to``
+    across two ruled rows. The continuation looks like a full-width body band
+    and stops header absorption unless folded first.
+    """
+    if not rows:
+        return rows
+    n_cols = max((len(r) for r in rows), default=0)
+    if n_cols == 0:
+        return rows
+    out: List[List[Any]] = []
+    i = 0
+    while i < len(rows):
+        row = _pad_row(rows[i], n_cols)
+        if i + 1 < len(rows):
+            nxt = _pad_row(rows[i + 1], n_cols)
+            idxs = [j for j, v in enumerate(nxt) if _cell_str(v)]
+            if len(idxs) == 1:
+                j = idxs[0]
+                cont = _cell_str(nxt[j])
+                parent = _cell_str(row[j])
+                # Lowercase start marks a wrapped continuation of the cell above.
+                if cont and cont[0].islower() and parent:
+                    merged = list(row)
+                    merged[j] = f"{parent} {cont}".strip()
+                    out.append(merged)
+                    i += 2
+                    continue
+        out.append(row)
+        i += 1
+    return out
+
+
 def repair_glued_numeric_cells(rows: List[List[Any]]) -> List[List[Any]]:
     """
     Spread space-joined numbers into adjacent empty cells.
@@ -211,8 +423,23 @@ def repair_glued_numeric_cells(rows: List[List[Any]]) -> List[List[Any]]:
     return out
 
 def _glued_numeric_parts(cell: Any) -> Optional[List[str]]:
-    s = _cell_str(cell)
-    if not s or " " not in s:
+    """Space-joined numbers in one line that belong in neighbouring columns.
+
+    A cell of ``167\\n268\\n306`` is a vertical stack (one value per data row).
+    ``_cell_str`` flattens those newlines, so it must not be treated as
+    horizontal glue — that sent the grid to per-cell textboxes and collapsed
+    Rural/Urban/Total headers.
+    """
+    if cell is None:
+        return None
+    raw = str(cell).replace("\r\n", "\n").replace("\r", "\n").strip()
+    if not raw or raw.lower() in {"nan", "none", "<na>"}:
+        return None
+    lines = [ln.strip() for ln in raw.split("\n") if ln.strip()]
+    if len(lines) != 1:
+        return None
+    s = lines[0]
+    if " " not in s:
         return None
     parts = s.split()
     if len(parts) < 2:
@@ -220,6 +447,147 @@ def _glued_numeric_parts(cell: Any) -> Optional[List[str]]:
     if not all(_is_numeric_cell(p) for p in parts):
         return None
     return parts
+
+
+def collapse_split_grid_columns(rows: List[List[Any]]) -> List[List[Any]]:
+    """Repair a ruled grid that split one physical column into several.
+
+    PyMuPDF's looser ``lines`` strategy bisects cells: serials and names
+    alternate across two columns, and a leaf label (Wet, Dry, Total, Male)
+    lands in its own column to the right of the values. Header detection then
+    reads body rows as extra header levels and glues Block into the name
+    column. Empty columns are dropped, shifted leaf labels move back onto
+    their value column, and adjacent columns that never share a row are merged.
+    Columns that are both filled on the same rows (real side-by-side measures,
+    or numbers already unglued into neighbours) are left alone.
+    """
+    if not rows:
+        return rows
+    n_cols = max((len(r) for r in rows), default=0)
+    if n_cols < 2:
+        return [list(r) for r in rows]
+    grid = [_pad_row(r, n_cols) for r in rows]
+
+    def _col_texts(c: int) -> List[Tuple[int, str]]:
+        found: List[Tuple[int, str]] = []
+        for i, row in enumerate(grid):
+            s = _cell_str(row[c] if c < len(row) else None)
+            if s:
+                found.append((i, s))
+        return found
+
+    keep = [c for c in range(n_cols) if _col_texts(c)]
+    if keep and len(keep) < n_cols:
+        grid = [[row[c] for c in keep] for row in grid]
+        n_cols = len(keep)
+    if n_cols < 2:
+        return grid
+
+    def _is_shifted_leaf(c: int) -> bool:
+        texts = _col_texts(c)
+        if not texts or len(texts) > 2:
+            return False
+        band = min(8, max(4, len(grid) // 4))
+        if any(i >= band for i, _s in texts):
+            return False
+        for _i, s in texts:
+            if _is_measurement_number(s) or len(s) > 32:
+                return False
+        return True
+
+    guard = 0
+    while guard < n_cols:
+        guard += 1
+        moved = False
+        c = 1
+        while c < n_cols:
+            if not _is_shifted_leaf(c):
+                c += 1
+                continue
+            texts = _col_texts(c)
+            if any(_cell_str(grid[i][c - 1]) for i, _s in texts):
+                c += 1
+                continue
+            label_rows = {i for i, _s in texts}
+            below = max(label_rows)
+            left_body = sum(
+                1 for i, row in enumerate(grid)
+                if i > below and i not in label_rows and _cell_str(row[c - 1])
+            )
+            if left_body < 2:
+                c += 1
+                continue
+            for i, s in texts:
+                grid[i][c - 1] = s
+            for row in grid:
+                del row[c]
+            n_cols -= 1
+            moved = True
+        if not moved:
+            break
+
+    guard = 0
+    while guard < n_cols:
+        guard += 1
+        merged = False
+        c = 0
+        while c < n_cols - 1:
+            a = _col_texts(c)
+            b = _col_texts(c + 1)
+            if len(a) < 2 or len(b) < 2:
+                c += 1
+                continue
+            a_rows = {i for i, _s in a}
+            b_rows = {i for i, _s in b}
+            both = a_rows & b_rows
+            either = len(a_rows | b_rows)
+            # Real neighbours are filled together. A split column alternates.
+            if either == 0 or len(both) > max(1, int(either * 0.12)):
+                c += 1
+                continue
+            # Distinct labels on the same row (Planned | Analysed) are parallel.
+            distinct_parallel = False
+            for i in both:
+                sa = _cell_str(grid[i][c])
+                sb = _cell_str(grid[i][c + 1])
+                if sa and sb and sa.upper() != sb.upper():
+                    distinct_parallel = True
+                    break
+            if distinct_parallel:
+                c += 1
+                continue
+            # Header-only / sparse neighbours of a filled measure column
+            # (Sub Total beside Analysed, or empty reason leaves) must stay.
+            band = min(8, max(4, len(grid) // 4))
+            a_hdr = [(i, s) for i, s in a if i < band]
+            b_hdr = [(i, s) for i, s in b if i < band]
+            a_body = [(i, s) for i, s in a if i >= band]
+            b_body = [(i, s) for i, s in b if i >= band]
+            hdr_labels = {s.upper() for _i, s in a_hdr + b_hdr if s}
+            if (
+                a_hdr
+                and b_hdr
+                and len(hdr_labels) >= 2
+                and not any(_is_measurement_number(s) for _i, s in a_hdr + b_hdr)
+                and len(a_body) <= 1
+                and len(b_body) <= 1
+            ):
+                c += 1
+                continue
+            if (len(a_body) >= 2 and len(b_body) <= 1 and b_hdr) or (
+                len(b_body) >= 2 and len(a_body) <= 1 and a_hdr
+            ):
+                c += 1
+                continue
+            for i in range(len(grid)):
+                grid[i][c] = _coalesce_split_cell_values(grid[i][c], grid[i][c + 1])
+            for row in grid:
+                del row[c + 1]
+            n_cols -= 1
+            merged = True
+        if not merged:
+            break
+    return grid
 
 _SEX_TOKEN_RE = re.compile(r"^[MF]$", re.I)
 
@@ -293,11 +661,6 @@ def _coalesce_split_cell_values(left: Any, right: Any) -> Optional[str]:
         return b
     if b in a:
         return a
-    # Decimal split across a hairline column: "30708.2" + "5" → "30708.25".
-    if re.fullmatch(r"-?\d+\.\d+", a) and re.fullmatch(r"\d{1,3}", b):
-        return f"{a}{b}"
-    if re.fullmatch(r"-?\d+\.", a) and re.fullmatch(r"\d+", b):
-        return f"{a}{b}"
     # Mid-word split across adjacent phantom columns ("Septicae" + "mia",
     # "originati" + "ng in the"). Glue when the right fragment is a short
     # lowercase/continuation tail; otherwise space-join.
@@ -305,114 +668,6 @@ def _coalesce_split_cell_values(left: Any, right: Any) -> Optional[str]:
         if b[0].islower() or (len(b) <= 6 and " " not in b and not b[0].isdigit()):
             return f"{a}{b}"
     return f"{a} {b}".strip()
-
-
-def collapse_index_leaf_phantom_columns(df):
-    """Merge ``Forest`` + phantom ``4`` leaf columns from loose ``lines`` extracts.
-
-    When the header path is ``[Name]`` next to ``[Name, "4"]`` (or a bare
-    numeric column name under the same parent), collapse into one column and
-    glue split decimal fragments in the body.
-    """
-    import pandas as pd
-
-    if df is None or getattr(df, "empty", True) or df.shape[1] < 2:
-        return df
-
-    meta = list(getattr(df, "attrs", {}).get("dhara_column_meta") or [])
-    if meta and len(meta) != df.shape[1]:
-        meta = []
-
-    def _path(i: int) -> List[str]:
-        if meta and i < len(meta):
-            return [
-                str(p).strip()
-                for p in (meta[i].get("header_path") or [])
-                if str(p).strip()
-            ]
-        return [str(df.columns[i])]
-
-    def _is_index_leaf(i: int) -> bool:
-        name = re.sub(r"\s*\(\d+\)\s*$", "", str(df.columns[i]).strip())
-        if re.fullmatch(r"\d{1,3}", name):
-            return True
-        path = _path(i)
-        return bool(path) and bool(re.fullmatch(r"\d{1,3}", path[-1]))
-
-    keep_idx: List[int] = []
-    absorb_into: Dict[int, List[int]] = {}
-    i = 0
-    n = df.shape[1]
-    while i < n:
-        if i + 1 < n and not _is_index_leaf(i) and _is_index_leaf(i + 1):
-            left_path = _path(i)
-            right_path = _path(i + 1)
-            left_key = [p.lower() for p in left_path]
-            right_parent = [p.lower() for p in right_path[:-1]] if len(right_path) >= 2 else left_key
-            # Same parent banner, or right is bare index next to a labelled col.
-            same_family = (
-                left_key == right_parent
-                or (
-                    len(right_path) == 1
-                    and re.fullmatch(r"\d{1,3}", right_path[0] or "")
-                )
-                or (
-                    len(left_path) == 1
-                    and len(right_path) == 2
-                    and left_path[0].lower() == right_path[0].lower()
-                )
-            )
-            if same_family:
-                run = [i + 1]
-                j = i + 2
-                while j < n and _is_index_leaf(j):
-                    jp = _path(j)
-                    if len(jp) >= 2 and [p.lower() for p in jp[:-1]] == right_parent:
-                        run.append(j)
-                        j += 1
-                        continue
-                    if len(jp) == 1 and re.fullmatch(r"\d{1,3}", jp[0] or ""):
-                        run.append(j)
-                        j += 1
-                        continue
-                    break
-                keep_idx.append(i)
-                absorb_into[i] = run
-                i = j
-                continue
-        keep_idx.append(i)
-        i += 1
-
-    if not absorb_into:
-        return df
-
-    series_list: List[List[Optional[str]]] = []
-    new_meta: List[dict] = []
-    new_cols: List[Any] = []
-    for i in keep_idx:
-        vals = [_cell_str(v) or None for v in df.iloc[:, i].tolist()]
-        for j in absorb_into.get(i, []):
-            right_vals = df.iloc[:, j].tolist()
-            vals = [
-                _coalesce_split_cell_values(vals[r], right_vals[r])
-                for r in range(len(vals))
-            ]
-        series_list.append(vals)
-        new_cols.append(df.columns[i])
-        if meta:
-            new_meta.append(dict(meta[i]))
-
-    out = pd.DataFrame(
-        [list(vals) for vals in zip(*series_list)] if series_list else [],
-        columns=new_cols,
-    )
-    for key, val in getattr(df, "attrs", {}).items():
-        if key == "dhara_column_meta":
-            continue
-        out.attrs[key] = val
-    if new_meta and len(new_meta) == out.shape[1]:
-        out.attrs["dhara_column_meta"] = new_meta
-    return out
 
 def _header_path_key(meta: Optional[dict], fallback_name: str) -> Tuple[str, ...]:
     if not meta:
@@ -1512,10 +1767,14 @@ __all__ = [
     "_sex_tokens_from_cell",
     "_split_measure_cell_to_n",
     "coalesce_phantom_grid_columns",
-    "collapse_index_leaf_phantom_columns",
+    "collapse_split_grid_columns",
     "expand_collapsed_sex_pair_rows",
+    "extract_needs_cell_clip",
+    "extract_pymupdf_table_rows",
+    "fold_header_label_wrap_rows",
     "fold_label_wrap_continuation_rows",
     "fold_orphan_parenthetical_share_rows",
+    "prefer_cell_extracted_rows",
     "repair_glued_numeric_cells",
     "repair_sex_pair_next_row_label_bleed",
     "split_extracted_rows_on_table_markers",

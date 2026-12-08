@@ -12,7 +12,7 @@ from dotenv import load_dotenv
 # confidence_validation → pdf → extraction → services → app → backend
 load_dotenv(Path(__file__).resolve().parents[5] / ".env")
 
-from app.services.llm_prompts import BATCH_SIZE, CPU_WORKERS, OPENAI_WORKERS, OUTPUT_DIR, PDF_PATH
+from app.services.llm_prompts import BATCH_SIZE, OPENAI_WORKERS, OUTPUT_DIR, PDF_PATH, resolve_cpu_workers
 from app.services.extraction.pdf.confidence_validation.confidence_split import (
     _llm_pages_missing_tables,
     split_by_confidence,
@@ -22,7 +22,6 @@ from app.services.extraction.pdf.confidence_validation.llm import (
     _log_representative_examples,
     validate_all_pages_batched,
 )
-from app.services.extraction.pdf.confidence_validation.table_confidence import build_pdf_outline_index
 from app.services.extraction.pdf.utils.pymupdf import (
     classify_pages,
     extract_all_tables,
@@ -46,7 +45,7 @@ def main():
 
     log(f"Stage 1: classifying pages in {PDF_PATH.name}")
     t0 = time.time()
-    text_pages, page_text = classify_pages(PDF_PATH)
+    text_pages, page_text, outline_index = classify_pages(PDF_PATH)
     log(f"  {len(text_pages)} text-bearing page(s) found in {time.time() - t0:.1f}s")
 
     if args.pages:
@@ -58,9 +57,9 @@ def main():
         target_pages = text_pages
     log(f"Running on {len(target_pages)} page(s)")
 
-    log(f"Stage 2: extracting tables with pymupdf ({CPU_WORKERS} workers)")
+    log(f"Stage 2: extracting tables with pymupdf ({resolve_cpu_workers()} workers)")
     t0 = time.time()
-    all_tables = extract_all_tables(PDF_PATH, target_pages)
+    all_tables = extract_all_tables(PDF_PATH, target_pages, page_text=page_text)
     log(f"  {len(all_tables)} table candidate(s) found in {time.time() - t0:.1f}s")
 
     pages_grouped = group_by_page(all_tables)
@@ -74,20 +73,13 @@ def main():
 
     log("Stage 3: confidence-classifying pages (no LLM)")
     t0 = time.time()
-    outline_index = build_pdf_outline_index(PDF_PATH)
-    high_results, llm_pages, reason_counts, llm_tiers = split_by_confidence(
+    high_results, llm_pages, reason_counts = split_by_confidence(
         pages_grouped,
         page_text,
         pdf_path=PDF_PATH,
         outline_index=outline_index,
     )
-    n_header = sum(1 for t in llm_tiers.values() if t == "header")
-    n_full = len(llm_pages) - n_header
-    log(
-        f"  {len(high_results)} page(s) auto-accepted (no LLM call), "
-        f"{len(llm_pages)} page(s) need OpenAI validation "
-        f"({n_header} header-fix, {n_full} full), in {time.time() - t0:.1f}s"
-    )
+    log(f"  {len(high_results)} page(s) auto-accepted (no LLM call), {len(llm_pages)} page(s) need OpenAI validation, in {time.time() - t0:.1f}s")
     for reason, count in sorted(reason_counts.items(), key=lambda kv: -kv[1]):
         log(f"    [llm bucket] {count}x: {reason}")
 
@@ -96,22 +88,9 @@ def main():
     if args.skip_validation:
         log(f"Skipping OpenAI validation (--skip-validation) -- output only has the {len(high_results)} auto-accepted page(s).")
     else:
-        log(
-            f"Stage 4: validating/restructuring {len(llm_pages)} page(s) with OpenAI "
-            f"(batches of {BATCH_SIZE}, {OPENAI_WORKERS} workers; reconstruct-only)"
-        )
+        log(f"Stage 4: validating/restructuring {len(llm_pages)} page(s) with OpenAI (batches of {BATCH_SIZE}, {OPENAI_WORKERS} workers)")
         t0 = time.time()
-        llm_results: Dict[int, Dict[str, Any]] = {}
-        header_pages = {p: c for p, c in llm_pages.items() if llm_tiers.get(p) == "header"}
-        full_pages = {p: c for p, c in llm_pages.items() if llm_tiers.get(p) != "header"}
-        if header_pages:
-            llm_results.update(
-                validate_all_pages_batched(header_pages, page_text, mode="header")
-            )
-        if full_pages:
-            llm_results.update(
-                validate_all_pages_batched(full_pages, page_text, mode="full")
-            )
+        llm_results = validate_all_pages_batched(llm_pages, page_text)
         log(f"  validated {len(llm_results)} page(s) in {time.time() - t0:.1f}s")
         validated_by_page.update(llm_results)
         missing = _llm_pages_missing_tables(llm_pages, llm_results)

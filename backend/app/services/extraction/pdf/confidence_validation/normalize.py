@@ -27,11 +27,11 @@ from app.services.extraction.pdf.confidence_validation.alignment import (
     _looks_garbled,
     _rows_look_garbled,
     _uncertain_note_is_alignment_mismatch,
-    _uncertain_note_is_review_exempt,
 )
 from app.services.extraction.pdf.confidence_validation.table_confidence import (
     dedupe_column_names,
     strip_caption_label_prefix,
+    strip_trailing_placeholder_rows,
     title_needs_review,
 )
 
@@ -70,6 +70,16 @@ def _coerce_reason(raw: Any) -> Optional[str]:
     return None
 
 
+# Column "clearer role" signals — historically set by mechanical name uniquify
+# (Percentage (2) / Percentage (Number of Deaths)) and bare role==unknown.
+# Stewards found them confusing and redundant when the grid already matches
+# the PDF; drop them so they never drive Review needed.
+_DROPPED_COLUMN_ROLE_REASONS = frozenset({
+    "ambiguous_column",
+    "uncertain_semantic_role",
+})
+
+
 def _normalize_review_flag(human_review_needed: Any, human_review_reason: Any) -> tuple[bool, Optional[str]]:
     """Normalizes one (human_review_needed, human_review_reason) pair.
     human_review_needed=false always forces reason to null. A true flag
@@ -80,6 +90,8 @@ def _normalize_review_flag(human_review_needed: Any, human_review_reason: Any) -
         return False, None
     reason = _coerce_reason(human_review_reason)
     if reason is None:
+        return False, None
+    if reason in _DROPPED_COLUMN_ROLE_REASONS:
         return False, None
     return True, reason
 
@@ -254,8 +266,11 @@ def _normalize_table(table: Dict[str, Any]) -> Dict[str, Any]:
             header_path = None
             if isinstance(raw_path, (list, tuple)):
                 header_path = [str(p).strip() for p in raw_path if str(p).strip()]
+            # Path leaf is the display name; drop pandas-style "Total (2)" when
+            # the multi-level path already has the real leaf.
+            display_name = header_path[-1] if header_path else c.get("name", "")
             col_out = {
-                "name": c.get("name", ""),
+                "name": display_name,
                 "role": c.get("role") or "unknown",
                 "concept": c.get("concept"),
                 "description": c.get("description"),
@@ -290,6 +305,10 @@ def _normalize_table(table: Dict[str, Any]) -> Dict[str, Any]:
             row.append(None)
         rows.append(row)
 
+    # LLM often pads District Total with a run of dash-only ghost rows.
+    # Trim only a trailing placeholder run; mid-table NA rows stay.
+    rows = strip_trailing_placeholder_rows(rows)
+
     columns = dedupe_column_names(columns)
 
     return {
@@ -315,10 +334,10 @@ def derive_human_review_needed(table: Dict[str, Any]) -> tuple[bool, Optional[st
         or ADDED column_alignment_mismatch from the post-LLM grid guard
       - semantic classification uncertainty -> a classification field or
         column marked human_review_needed=true (each keeping its own
-        reason), or a column whose role genuinely couldn't be determined
-        (role == "unknown" -> uncertain_semantic_role, material to
-        understanding the table regardless of whether the model itself
-        flagged it)
+        reason). A bare ``role == "unknown"`` without a column-level
+        review flag is NOT enough — stamp/LLM defaults leave many clear
+        headers (Sl.No., age bands, measures) as unknown and that was
+        flooding Preview with false "clearer role" reviews.
       - missing / unusable title -> uncertain_title (also applies on the
         deterministic no-LLM path so Preview's Review needed filter sees it)
 
@@ -343,64 +362,55 @@ def derive_human_review_needed(table: Dict[str, Any]) -> tuple[bool, Optional[st
     elif title_needs_review(table.get("title"), table.get("columns") or []):
         reasons_present.add("uncertain_title")
 
-    uncertain_cells = table.get("uncertain_cells") or []
-    # Restore / missing-row hints stay in uncertain_cells for display but do not
-    # count toward extraction review (temporary: treat as no review needed).
-    actionable_uncertain = [
-        n for n in uncertain_cells if not _uncertain_note_is_review_exempt(n)
-    ]
-    soft_alignment_only = bool(uncertain_cells) and not actionable_uncertain
-    rows = table.get("rows") or []
-
-    def _add_extraction_reasons() -> None:
-        if actionable_uncertain:
-            if any(_uncertain_note_is_alignment_mismatch(note) for note in actionable_uncertain):
-                # Notes written by _apply_column_alignment_guard (legacy + human wording).
-                reasons_present.add("column_alignment_mismatch")
-            if any(_looks_garbled(note) for note in actionable_uncertain) or _rows_look_garbled(rows):
-                reasons_present.add("garbled_extracted_value")
-            elif any(
-                " vs " in str(note) and not _uncertain_note_is_alignment_mismatch(note)
-                for note in actionable_uncertain
-            ):
-                # Matches this pipeline's own uncertain_cells note format (see
-                # TASK_A_RECONSTRUCTION_RULES / uncertain_cells example) --
-                # "row X, col Y: candidateA=... vs candidateB=...".
-                # Alignment-guard notes are excluded so fill-rate comparisons are
-                # not misread as cell conflicts.
-                reasons_present.add("conflicting_extraction")
-            elif "column_alignment_mismatch" not in reasons_present:
-                reasons_present.add("uncertain_extraction")
-        elif _rows_look_garbled(rows):
-            # Garbled values can show up even without an explicit uncertain_cells
-            # note, e.g. a private-use-area glyph both candidates agreed on.
-            reasons_present.add("garbled_extracted_value")
-
     if table.get("semantic_status") != "classified":
-        # Auto-accepted / reconstruct-only upload path: title + extraction
-        # signals only — do not flag role=="unknown" (Task B not run yet).
-        _add_extraction_reasons()
-        if not reasons_present:
-            return False, None
-        reason = min(reasons_present, key=lambda r: _REASON_PRIORITY.get(r, len(REVIEW_REASONS)))
-        return True, reason
+        # Auto-accepted path: only surface title-related review.
+        if "title_filled_by_ai" in reasons_present:
+            return True, "title_filled_by_ai"
+        if "uncertain_title" in reasons_present:
+            return True, "uncertain_title"
+        return False, None
 
-    _add_extraction_reasons()
+    uncertain_cells = table.get("uncertain_cells") or []
+    rows = table.get("rows") or []
+    if uncertain_cells:
+        if any(_uncertain_note_is_alignment_mismatch(note) for note in uncertain_cells):
+            # Notes written by _apply_column_alignment_guard (legacy + human wording).
+            reasons_present.add("column_alignment_mismatch")
+        if any(_looks_garbled(note) for note in uncertain_cells) or _rows_look_garbled(rows):
+            reasons_present.add("garbled_extracted_value")
+        elif any(
+            " vs " in str(note) and not _uncertain_note_is_alignment_mismatch(note)
+            for note in uncertain_cells
+        ):
+            # Matches this pipeline's own uncertain_cells note format (see
+            # TASK_A_RECONSTRUCTION_RULES / uncertain_cells example) --
+            # "row X, col Y: candidateA=... vs candidateB=...".
+            # Alignment-guard notes are excluded so fill-rate comparisons are
+            # not misread as cell conflicts.
+            reasons_present.add("conflicting_extraction")
+        elif "column_alignment_mismatch" not in reasons_present:
+            reasons_present.add("uncertain_extraction")
+    elif _rows_look_garbled(rows):
+        # Garbled values can show up even without an explicit uncertain_cells
+        # note, e.g. a private-use-area glyph both candidates agreed on.
+        reasons_present.add("garbled_extracted_value")
 
     classification = table.get("classification") or {}
     for f in classification.values():
         if isinstance(f, dict) and f.get("human_review_needed") and f.get("human_review_reason"):
-            reasons_present.add(f["human_review_reason"])
+            r = f["human_review_reason"]
+            if r not in _DROPPED_COLUMN_ROLE_REASONS:
+                reasons_present.add(r)
 
     for col in table.get("columns", []):
         if col.get("human_review_needed") and col.get("human_review_reason"):
-            reason = col["human_review_reason"]
-            # Soft restore / missing-rows notes alone: ignore alignment column flags.
-            if soft_alignment_only and reason == "column_alignment_mismatch":
-                continue
-            reasons_present.add(reason)
-        if col.get("role") == "unknown":
-            reasons_present.add("uncertain_semantic_role")
+            r = col["human_review_reason"]
+            if r not in _DROPPED_COLUMN_ROLE_REASONS:
+                reasons_present.add(r)
+        # Do not escalate from role=="unknown" alone. Clearer-role /
+        # ambiguous_column flags are dropped entirely (see
+        # _DROPPED_COLUMN_ROLE_REASONS) — they confused stewards when the
+        # extracted grid already matched the PDF.
 
     if not reasons_present:
         return False, None

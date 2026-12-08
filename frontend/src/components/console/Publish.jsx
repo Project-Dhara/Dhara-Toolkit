@@ -1,28 +1,36 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { ArrowRight, Check } from 'lucide-react'
+import { ArrowRight, Check, Download } from 'lucide-react'
 import Button from '../ui/Button'
-import { publicApiDatasetsUrl, publicMcpUrl } from '../../lib/publicUrls'
+import { downloadCatalogueGroupsZip } from '../../lib/catalogueDownload'
+import { publicMcpUrl } from '../../lib/publicUrls'
 
 // Confirmation screen after Continue to publish writes the release to Postgres.
 
 const PUBLISH_STEPS = [
   'Validating harmonised columns',
   'Writing metadata record',
-  'Registering API endpoint',
   'Registering MCP endpoint',
 ]
 
 const MCP_TOOLS = ['search_datasets', 'get_table', 'get_metadata']
 
-export default function Publish({ datasetLabel, metadataId, onGoDashboard, onUploadAnother, onGoCatalogue }) {
+export default function Publish({
+  datasetLabel,
+  metadataId,
+  metadataIds,
+  onGoDashboard,
+  onUploadAnother,
+  onGoCatalogue,
+}) {
   const [publishing, setPublishing] = useState(true)
   const [doneSteps, setDoneSteps] = useState(0)
   const [access, setAccess] = useState('Public')
   const [licence, setLicence] = useState('GODL — India')
   const [version, setVersion] = useState('v1')
   const [copied, setCopied] = useState(null)
+  const [downloading, setDownloading] = useState(false)
 
   useEffect(() => {
     if (!publishing) return
@@ -34,14 +42,32 @@ export default function Publish({ datasetLabel, metadataId, onGoDashboard, onUpl
     return () => clearTimeout(t)
   }, [publishing, doneSteps])
 
-  const idBase = metadataId || 'DHARA_NEW_RELEASE'
-  const apiUrl = publicApiDatasetsUrl(idBase)
+  const sessionIds = (() => {
+    const fromList = (Array.isArray(metadataIds) ? metadataIds : [])
+      .map((id) => String(id || '').trim())
+      .filter(Boolean)
+    if (fromList.length) return [...new Set(fromList)]
+    const one = String(metadataId || '').trim()
+    return one ? [one] : []
+  })()
   const mcpUrl = publicMcpUrl()
 
   const copy = (label, text) => {
     navigator.clipboard?.writeText(text).catch(() => {})
     setCopied(label)
     setTimeout(() => setCopied(null), 1500)
+  }
+
+  const onDownload = async () => {
+    if (!sessionIds.length || downloading) return
+    setDownloading(true)
+    try {
+      await downloadCatalogueGroupsZip(sessionIds, datasetLabel || sessionIds[0])
+    } catch (err) {
+      alert(err?.message || 'Could not download this release')
+    } finally {
+      setDownloading(false)
+    }
   }
 
   const selectClass = 'h-[42px] rounded-md border border-line bg-white px-3 font-sans text-[15px] text-ink'
@@ -80,40 +106,65 @@ export default function Publish({ datasetLabel, metadataId, onGoDashboard, onUpl
           <div className="text-xs font-semibold uppercase tracking-wide text-[#4a5f3c]">{datasetLabel}</div>
           <div className="text-[19px] font-semibold text-[#3d5230]">Published to the catalogue</div>
         </div>
-        <button className="inline-flex h-10 items-center gap-1.5 rounded-md border border-[#b9cfa9] bg-white px-4 text-sm font-semibold text-[#3d5230]" onClick={onGoCatalogue}>
-          Open in catalogue
-          <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden />
-        </button>
+        <div className="flex flex-none flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className="inline-flex h-10 items-center gap-1.5 rounded-md border border-[#b9cfa9] bg-white px-4 text-sm font-semibold text-[#3d5230] disabled:opacity-50"
+            disabled={!sessionIds.length || downloading}
+            onClick={() => { void onDownload() }}
+            title={
+              !sessionIds.length
+                ? 'Release id not available yet'
+                : sessionIds.length > 1
+                  ? `Download all tables from ${sessionIds.length} groups (Metadata and NMDS included)`
+                  : 'Download tables with Metadata and NMDS sheets'
+            }
+          >
+            <Download className="h-4 w-4" strokeWidth={2} aria-hidden />
+            {downloading ? 'Preparing…' : 'Download'}
+          </button>
+          <button className="inline-flex h-10 items-center gap-1.5 rounded-md border border-[#b9cfa9] bg-white px-4 text-sm font-semibold text-[#3d5230]" onClick={onGoCatalogue}>
+            Open in catalogue
+            <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden />
+          </button>
+        </div>
       </div>
 
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-3.5">
-        <div className="flex min-w-0 flex-col gap-3 rounded-[10px] border border-line bg-white p-5">
-          <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-[#8E9398]"><span className="h-2 w-2 flex-none rounded-sm bg-green" />API endpoint</div>
-          <div className="text-sm leading-relaxed text-ink-soft">List tables in this published group as JSON.</div>
-          <div className="flex items-center gap-2">
-            <div className="flex-1 truncate rounded-md border border-line bg-[#F7F3EA] px-2.5 py-2.5 text-[11.5px] text-ink">{apiUrl}</div>
-            <button className="flex h-[34px] flex-none items-center rounded-md border border-line bg-white px-3.5 text-[13px] font-semibold text-teal" onClick={() => copy('api', apiUrl)}>{copied === 'api' ? 'Copied' : 'Copy'}</button>
-          </div>
-          <div className="text-[11.5px] text-[#8E9398]">GET · token in Authorization header</div>
+      <div className="flex flex-col gap-3 rounded-[10px] border border-line bg-white px-[22px] py-5">
+        <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-[#8E9398]">
+          <span className="h-2 w-2 flex-none rounded-sm bg-teal" />
+          MCP endpoint
         </div>
-
-        <div className="flex min-w-0 flex-col gap-3 rounded-[10px] border border-line bg-white p-5">
-          <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-[#8E9398]"><span className="h-2 w-2 flex-none rounded-sm bg-teal" />MCP endpoint</div>
-          <div className="text-sm leading-relaxed text-ink-soft">Point an assistant at the catalogue and it can query this release.</div>
-          <div className="flex items-center gap-2">
-            <div className="flex-1 truncate rounded-md border border-line bg-[#F7F3EA] px-2.5 py-2.5 text-[11.5px] text-ink">{mcpUrl}</div>
-            <button className="flex h-[34px] flex-none items-center rounded-md border border-line bg-white px-3.5 text-[13px] font-semibold text-teal" onClick={() => copy('mcp', mcpUrl)}>{copied === 'mcp' ? 'Copied' : 'Copy'}</button>
+        <div className="text-sm leading-relaxed text-ink-soft">
+          Point an assistant at the catalogue and it can query this release.
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1 truncate rounded-md border border-line bg-[#F7F3EA] px-2.5 py-2.5 text-[11.5px] text-ink">
+            {mcpUrl}
           </div>
-          <div className="text-[11.5px] text-[#8E9398]">Streamable HTTP · published reads open (set MCP_HTTP_AUTH=jwt to lock)</div>
-          <div className="flex flex-wrap gap-1.5">
-            {MCP_TOOLS.map((t) => <span className="rounded-full border border-line bg-cream px-2.5 py-1 text-[11.5px] text-ink-soft" key={t}>{t}</span>)}
-          </div>
+          <button
+            type="button"
+            className="flex h-[34px] flex-none items-center rounded-md border border-line bg-white px-3.5 text-[13px] font-semibold text-teal"
+            onClick={() => copy('mcp', mcpUrl)}
+          >
+            {copied === 'mcp' ? 'Copied' : 'Copy'}
+          </button>
+        </div>
+        <div className="text-[11.5px] text-[#8E9398]">
+          Streamable HTTP · published reads open (set MCP_HTTP_AUTH=jwt to lock)
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {MCP_TOOLS.map((t) => (
+            <span className="rounded-full border border-line bg-cream px-2.5 py-1 text-[11.5px] text-ink-soft" key={t}>
+              {t}
+            </span>
+          ))}
         </div>
       </div>
 
       <div className="flex flex-col gap-3.5 rounded-[10px] border border-line bg-white px-[22px] py-5">
         <div className="text-[15px] font-semibold text-ink">Release details</div>
-        <div className="grid grid-cols-[1fr_1.4fr_0.6fr] gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_1.4fr_0.6fr]">
           <div className="flex flex-col gap-1.5">
             <label className={fieldLabelClass}>Access</label>
             <select className={selectClass} value={access} onChange={(e) => setAccess(e.target.value)}>
@@ -126,7 +177,6 @@ export default function Publish({ datasetLabel, metadataId, onGoDashboard, onUpl
             <label className={fieldLabelClass}>Licence</label>
             <select className={selectClass} value={licence} onChange={(e) => setLicence(e.target.value)}>
               <option value="GODL — India">Government Open Data Licence — India</option>
-              <option value="CC BY 4.0">CC BY 4.0</option>
               <option value="Departmental terms">Departmental terms</option>
             </select>
           </div>

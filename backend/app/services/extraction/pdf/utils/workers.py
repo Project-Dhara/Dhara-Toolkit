@@ -65,36 +65,72 @@ def _candidates_from_pymupdf_table(
 ) -> List[Dict[str, Any]]:
     """Build one candidate per physical table; split glued multi-TABLE grids."""
     from app.services.extraction.pdf.utils.header_utils import dataframe_from_extracted_rows, split_extracted_rows_on_table_markers
-    from app.services.extraction.pdf.confidence_validation.table_confidence import looks_like_chart_candidate
+    from app.services.extraction.pdf.utils.caption import _is_descriptive_in_grid_title
+    from app.services.extraction.pdf.utils.grid_repair import (
+        extract_needs_cell_clip,
+        extract_pymupdf_table_rows,
+        prefer_cell_extracted_rows,
+    )
+    from app.services.extraction.pdf.confidence_validation.table_confidence import (
+        looks_like_bullet_list_candidate,
+        looks_like_chart_candidate,
+        looks_like_toc_or_index_candidate,
+    )
 
-    rows = tab.extract()
+    # tab.extract() first. Per-cell get_textbox is only used when extract()
+    # already looks vertically glued — otherwise it dominates extract time.
+    extracted = tab.extract()
+    by_cells = None
+    if page is not None and extract_needs_cell_clip(extracted):
+        by_cells = extract_pymupdf_table_rows(page, tab)
+    rows = prefer_cell_extracted_rows(extracted, by_cells)
     if not rows:
         return []
-    from app.services.extraction.pdf.utils.vertical_headers import repair_vertical_header_rows
-
-    rows, vertical_meta = repair_vertical_header_rows(rows, page=page, tab=tab)
     bb = tab.bbox
     fallback = [float(bb[0]), float(bb[1]), float(bb[2]), float(bb[3])]
     segments = split_extracted_rows_on_table_markers(rows)
+    # Additive: same-schema district stacks (no TABLE: markers) stay one
+    # marker segment — split them without touching marker / repair logic.
+    if len(segments) == 1:
+        from app.services.extraction.pdf.utils.stacked_block_split import (
+            looks_like_stacked_schema_blocks,
+            split_stacked_schema_blocks,
+        )
+
+        only_rows, _, _ = segments[0]
+        if looks_like_stacked_schema_blocks(only_rows):
+            segments = split_stacked_schema_blocks(only_rows)
     out: List[Dict[str, Any]] = []
+    inherited_marriage_report: Optional[str] = None
     for seg_rows, start, end in segments:
-        df = dataframe_from_extracted_rows(seg_rows)
+        df = dataframe_from_extracted_rows(
+            seg_rows,
+            inherited_marriage_report=inherited_marriage_report,
+        )
         if df is None or getattr(df, "empty", True):
             continue
-        if vertical_meta.get("repaired"):
-            try:
-                df.attrs["dhara_vertical_headers_repaired"] = True
-                df.attrs["dhara_vertical_headers_repaired_cells"] = int(
-                    vertical_meta.get("repaired_cells") or 0
-                )
-            except Exception:
-                pass
+        # Carry Act-wise report title into later district-only stacked blocks.
+        cap = str(getattr(df, "attrs", {}).get("dhara_table_caption") or "").strip()
+        if cap:
+            parts = [p.strip() for p in cap.split(" — ") if p.strip()]
+            for part in parts:
+                if _is_descriptive_in_grid_title(part):
+                    inherited_marriage_report = part
+                    break
         bbox = _bbox_for_row_slice(tab, start, end, fallback)
         is_chart, reason = looks_like_chart_candidate(
             df, page=page, bbox=bbox, page_text=page_text,
         )
         if is_chart:
             print(f"[pymupdf:{method}] page {page_num} skipped chart-like region: {reason}")
+            continue
+        is_bullets, bullet_reason = looks_like_bullet_list_candidate(df)
+        if is_bullets:
+            print(f"[pymupdf:{method}] page {page_num} skipped bullet/prose list: {bullet_reason}")
+            continue
+        is_toc, toc_reason = looks_like_toc_or_index_candidate(df, page_text=page_text)
+        if is_toc:
+            print(f"[pymupdf:{method}] page {page_num} skipped contents/index: {toc_reason}")
             continue
         cand: Dict[str, Any] = {
             "page": page_num,

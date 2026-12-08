@@ -7,11 +7,21 @@ _SERIAL_NAME_HINTS = (
     "sl no", "sl.no", "sl_no", "s.no", "s_no", "serial", "sr no", "sr.no",
     "sr_no", "row no", "row_no", "row#", "#",
 )
-# TOC / index / free-text columns that should never become Classify chips.
+# TOC / index columns that should never become Classify chips.
+# Values-based keep decides free-text vs catalogue match — do not deny
+# description/caption headers by name alone.
 _NON_CLASSIFICATION_NAME_HINTS = (
     "contents", "content", "page no", "page_no", "page no.", "pageno",
     "page number", "chapter", "particulars", "remarks", "remark", "notes",
-    "note", "description", "list of tables", "table of contents",
+    "note", "list of tables", "table of contents",
+)
+# Row / record identifiers — never classification dimensions.
+_IDENTIFIER_COMPACT_NAMES = frozenset({
+    "recordid", "rowid", "uuid", "guid", "pk", "id",
+})
+_IDENTIFIER_NAME_RE = re.compile(
+    r"\b(?:record\s*id|row\s*id|uuid|guid)\b|(?:^|_)(?:record_?id|row_?id)(?:_|$)",
+    re.I,
 )
 # Whole-title match for Contents / Index pages — avoid "Price Index" false hits.
 _TOC_TITLE_RE = re.compile(
@@ -25,6 +35,14 @@ _PAGE_VALUE_RE = re.compile(
 )
 _NEAR_DUP_JACCARD = 0.85
 _NEAR_DUP_CONTAINMENT = 0.9
+# Deterministic categorical keep thresholds (fixed; not UI-tunable).
+_UNIQUENESS_REJECT = 0.85
+# High enough for large occupation/job title lists in employee extracts.
+_LABEL_LIKE_MAX = 5000
+_CATEGORICAL_LABEL_SHARE = 0.8
+_STORED_ID_TOKEN_MIN = 8
+_ID_TOKEN_RE = re.compile(r"^[A-Za-z0-9._\-]+$")
+_OCCUPATION_ID_TOKENS = frozenset({"id", "code", "number", "no", "num", "key"})
 # PDF/Excel placeholder headers (failed header detect) and bare numeric leaf names.
 _PLACEHOLDER_COL_RE = re.compile(
     r"^(?:col|column)[_\s-]?\d+$|^unnamed(?:[:\s._-]*\d+)?$",
@@ -35,6 +53,7 @@ _NUMERIC_COL_RE = re.compile(
     r"|^\d{4}\s*[-–/]\s*\d{2,4}$"  # 2023-24 measure year headers
     r"|^\(\d+\)$"  # (1)(2) column-index strip labels
 )
+_NUMERIC_CELL_RE = re.compile(r"^[-+]?\d+(?:[.,]\d+)?$")
 
 
 def _normalize_col_key(name: str) -> str:
@@ -59,6 +78,19 @@ def _looks_like_serial_column_name(name: str) -> bool:
     return any(hint in lowered for hint in _SERIAL_NAME_HINTS)
 
 
+def _looks_like_identifier_column_name(name: str) -> bool:
+    """True for recordid / uuid / bare id — row keys, not categories."""
+    compact = _normalize_col_key(name)
+    if compact in _IDENTIFIER_COMPACT_NAMES:
+        return True
+    if compact.endswith("recordid") or compact.endswith("rowid"):
+        return True
+    lowered = re.sub(r"[\s_\-./]+", " ", str(name or "").lower()).strip()
+    if _IDENTIFIER_NAME_RE.search(lowered):
+        return True
+    return False
+
+
 def _looks_like_placeholder_or_numeric_column_name(name: str) -> bool:
     """True for Col_1 / Unnamed / bare numbers — not real classification dims."""
     s = str(name or "").strip()
@@ -76,6 +108,8 @@ def _looks_like_non_classification_column_name(name: str) -> bool:
         return True
     if _looks_like_serial_column_name(name):
         return True
+    if _looks_like_identifier_column_name(name):
+        return True
     lowered = re.sub(r"[\s_\-./]+", " ", str(name or "").lower()).strip()
     compact = _normalize_col_key(name)
     if compact in {"page", "pages", "pageno", "pagenumber", "contents", "content", "chapter"}:
@@ -83,6 +117,10 @@ def _looks_like_non_classification_column_name(name: str) -> bool:
     if lowered in {"page", "pages", "title"}:
         return True
     return any(hint in lowered for hint in _NON_CLASSIFICATION_NAME_HINTS)
+
+
+def _is_numeric_cell(value: str) -> bool:
+    return bool(_NUMERIC_CELL_RE.fullmatch(str(value or "").strip().replace(",", "")))
 
 
 def _column_names_from_table(table) -> list:
@@ -169,24 +207,155 @@ def _values_look_like_free_text(values: list, n_non_empty: int) -> bool:
     return False
 
 
-def _should_keep_classification_column(name: str, values: list, n_non_empty: int) -> bool:
+def _value_texts(values: list) -> list[str]:
+    out = []
+    for e in values or []:
+        if isinstance(e, dict):
+            t = str(e.get("value") or "").strip()
+        else:
+            t = str(e).strip()
+        if t:
+            out.append(t)
+    return out
+
+
+_UUID_VALUE_RE = re.compile(
+    r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+)
+
+
+def _value_looks_like_id_token(text: str) -> bool:
+    """True for code/id tokens (REC001, uuid) — not plain category words (Delhi)."""
+    t = str(text or "").strip()
+    if not t or " " in t or len(t) > 64:
+        return False
+    if not _ID_TOKEN_RE.fullmatch(t):
+        return False
+    if _UUID_VALUE_RE.fullmatch(t):
+        return True
+    # Digits in a compact token → identifier/code, not a place/sex label.
+    return any(c.isdigit() for c in t)
+
+
+def _values_look_like_id_tokens(values: list) -> bool:
+    """Mostly compact id/code tokens — used for value-based identifier rejection."""
+    texts = _value_texts(values)
+    if len(texts) < _STORED_ID_TOKEN_MIN:
+        return False
+    idish = sum(1 for t in texts if _value_looks_like_id_token(t))
+    return (idish / len(texts)) >= 0.8
+
+
+def _is_occupation_name(name):
+    """Occupation and job columns are owned by NCO matching."""
+    text = name or ""
+    if re.search(r"occupat", text, re.I):
+        return True
+    tokens = re.findall(r"[a-z]+", text.lower())
+    if "job" not in tokens and "jobs" not in tokens:
+        return False
+    return not any(tok in _OCCUPATION_ID_TOKENS for tok in tokens)
+
+
+def _probe_column_values(values: list) -> dict:
+    """Run values-based match probe; never raises into rebuild paths."""
+    try:
+        from app.services.classification.column_match_probe import (
+            probe_column_values,
+            probe_result_to_suggest_meta,
+        )
+        texts = _value_texts(values)
+        return probe_result_to_suggest_meta(probe_column_values(texts))
+    except Exception as exc:
+        print(f"[classify-probe] probe failed: {exc}")
+        return {
+            "matchable": False,
+            "suggest_candidates": [],
+            "domain_key": None,
+            "domain_confidence": "inconclusive",
+            "selected_standard_id": None,
+            "auto_selected": False,
+            "sample_hash": "",
+        }
+
+
+def _is_categorical_column(
+    name: str,
+    values: list,
+    n_non_empty: int,
+    n_label: int | None = None,
+    *,
+    allow_probe_rescue: bool = True,
+) -> bool:
+    """Keep categorical dimensions via value shape; name deny-list is a safety net.
+
+    Value-based confidence (primary):
+      - mostly non-numeric labels
+      - not long free-text (unless match-probe finds a qualifying catalogue)
+      - not near-unique id/code tokens (works even if column is renamed)
+      - absolute distinct cap so runaway sets are dropped
+    Occupation/job columns are always kept when they have a real value list
+    (NCO dimensions; titles are often numerous and near-unique in employee files).
+    Name deny-list (additional): recordid/uuid/serial/TOC/etc.
+    """
     if not values or len(values) < 2:
         return False
     if _looks_like_non_classification_column_name(name):
         return False
-    if len(values) > 80:
+    n_non_empty = max(int(n_non_empty or 0), 1)
+    if n_label is not None and (n_label / n_non_empty) < _CATEGORICAL_LABEL_SHARE:
         return False
-    if _values_look_like_free_text(values, n_non_empty):
+
+    # Occupation / job titles are classification dimensions even when nearly
+    # unique in employee microdata (many distinct role strings).
+    if _is_occupation_name(name):
+        return True
+
+    free_text = _values_look_like_free_text(values, n_non_empty)
+    if free_text:
+        # Free-text alone must not drop industry / activity columns that
+        # match a configured catalogue (NIC/NCO). Deny-list still applies above.
+        if allow_probe_rescue:
+            meta = _probe_column_values(values)
+            if meta.get("matchable"):
+                return True
+            # Joined multi-line stub labels (e.g. "Metal products and Parts,
+            # Machinery & Transport, …") rarely clear the full-match bar but
+            # still hit the catalogue; Classify shows such partial matches.
+            if int(meta.get("best_hits") or 0) >= 1 or meta.get("partial_candidates"):
+                return True
         return False
-    return True
+
+    n_unique = len(values)
+    uniqueness = n_unique / n_non_empty
+
+    # Primary value-based ID filter: near-unique + id/code-shaped values.
+    # Plain category words (Delhi, Male) are not id tokens, so codebooks stay.
+    if (
+        n_non_empty >= _STORED_ID_TOKEN_MIN
+        and uniqueness >= _UNIQUENESS_REJECT
+        and _values_look_like_id_tokens(values)
+    ):
+        return False
+
+    # Absolute cap only — avoids dropping real high-cardinality categories.
+    return n_unique <= _LABEL_LIKE_MAX
+
+
+def _should_keep_classification_column(
+    name: str,
+    values: list,
+    n_non_empty: int,
+    n_label: int | None = None,
+) -> bool:
+    return _is_categorical_column(name, values, n_non_empty, n_label=n_label)
 
 
 def _filter_classification_dict(classifications: dict) -> dict:
-    """Drop serial/TOC/page dimensions from a stored or rebuilt map.
+    """Drop serial/TOC/page/identifier dimensions from a stored or rebuilt map.
 
-    Does not apply row-level free-text uniqueness heuristics — stored code
-    lists are already unique values, and legitimate dimensions (e.g. cause of
-    death) can be long and numerous.
+    Stored lists have unique values only (no row counts), so uniqueness bands
+    are not applied here — deny-list + page/id-token shape filters only.
     """
     out = {}
     for name, codes in (classifications or {}).items():
@@ -200,6 +369,8 @@ def _filter_classification_dict(classifications: dict) -> dict:
             if _PAGE_VALUE_RE.match(str(e.get("value") or "").strip())
         )
         if pageish >= max(2, int(0.8 * len(norm))):
+            continue
+        if _values_look_like_id_tokens(norm):
             continue
         out[str(name)] = norm
     return _collapse_near_duplicate_dimensions(out)
@@ -251,6 +422,10 @@ def _collapse_near_duplicate_dimensions(classifications: dict) -> dict:
     return merged
 
 
+# Steward / reconcile bookkeeping kept on stored code entries when present.
+ENTRY_PASSTHROUGH_KEYS = ("origin", "in_current_data", "confirmed")
+
+
 def _normalize_code_entry(entry):
     """A classification entry is normally {code, value, definition} (from the
     real metadata-excel parse). But when no metadata-excel sheet covered a
@@ -271,7 +446,8 @@ def _normalize_code_entry(entry):
             value = code
             code = ""
         # Identity placeholders only when still unfilled (no definition yet).
-        # After Fill with AI, code === value with a definition is intentional.
+        # Code may equal value when the steward typed it; Fill with AI no longer
+        # copies value → code (only NCO matching auto-fills codes).
         if (
             code not in (None, "")
             and value not in (None, "")
@@ -279,11 +455,15 @@ def _normalize_code_entry(entry):
             and not str(definition or "").strip()
         ):
             code = ""
-        return {
+        out = {
             "code": "" if code is None else code,
             "value": value,
             "definition": definition,
         }
+        for key in ENTRY_PASSTHROUGH_KEYS:
+            if key in entry:
+                out[key] = entry[key]
+        return out
     # Plain string = observed value only; steward fills code later.
     return {"code": "", "value": entry, "definition": None}
 
@@ -334,12 +514,12 @@ def get_metadata_group_classifications(conn, metadata_id):
         norm = _normalize_classification_values(codes)
         if not norm:
             continue
-        columns.append({
+        columns.append(_enrich_column_with_probe({
             "name": name,
             "concept": name,
             "note": "",
             "codes": norm,
-        })
+        }))
     if not columns:
         # Last resort: rebuild from linked dataset rows (SQL / no workbook).
         try:
@@ -356,13 +536,162 @@ def get_metadata_group_classifications(conn, metadata_id):
         for name, codes in rebuilt.items():
             norm = _normalize_classification_values(codes)
             if norm:
-                columns.append({
+                columns.append(_enrich_column_with_probe({
                     "name": name,
                     "concept": name,
                     "note": "",
                     "codes": norm,
-                })
-    return columns
+                }))
+    # Suggest-only chips: drop Sex/Age/etc. with no catalogue/LGD/occupation path.
+    return _filter_columns_to_suggest_chips(columns)
+
+
+def _enrich_column_with_probe(column: dict) -> dict:
+    """Attach matchable / suggest_candidates / domain metadata from values probe."""
+    if not isinstance(column, dict):
+        return column
+    codes = column.get("codes") or []
+    meta = _probe_column_values(codes)
+    column = {**column, **meta}
+    return column
+
+
+# Geography / LGD chip eligibility (mirrors frontend classifyColumns LGD heuristics).
+_LGD_ID_TOKENS = frozenset({"id", "code", "number", "no", "num", "key"})
+_LGD_NAME_RE = re.compile(
+    r"(?:^|_)(?:state|district|sub[_\s-]?districts?|tehsils?|taluks?|blocks?|"
+    r"villages?|wards?|local[_\s-]?bod(?:y|ies)|municipalit(?:y|ies)|"
+    r"corporations?|cantonments?|panchayats?|lgd)(?:_|$)",
+    re.I,
+)
+_LGD_VALUE_PHRASE_RE = re.compile(
+    r"\b(?:local\s*bod(?:y|ies)|municipal(?:ity|ities)?|corporations?|councils?|"
+    r"panchayats?|cantonments?|wards?|districts?|tehsils?|taluks?|villages?|"
+    r"sub[-\s]?districts?)\b",
+    re.I,
+)
+_LGD_VALUE_COMPACT_ABBREVS = frozenset({
+    "mcd", "ndmc", "edmc", "sdmc", "dmc", "ncmc", "mcg", "ulb",
+})
+
+
+def _is_lgd_column_name(name: str) -> bool:
+    raw = str(name or "").strip()
+    if not raw or _is_occupation_name(raw):
+        return False
+    if re.search(r"lgd", raw, re.I):
+        return True
+    underscored = raw.replace(" ", "_")
+    if not _LGD_NAME_RE.search(raw) and not _LGD_NAME_RE.search(underscored):
+        return False
+    tokens = re.findall(r"[a-z0-9]+", raw.lower())
+    if len(tokens) <= 2 and any(t in _LGD_ID_TOKENS for t in tokens):
+        geo = any(
+            re.fullmatch(
+                r"state|district|subdistrict|tehsil|taluk|block|village|ward|"
+                r"municipality|corporation|cantonment|panchayat|lgd",
+                t,
+            )
+            or t in {"local", "body", "bodies"}
+            for t in tokens
+        )
+        if geo and any(t in _LGD_ID_TOKENS for t in tokens):
+            return False
+    return True
+
+
+def _values_look_like_lgd(codes) -> bool:
+    distinct = []
+    seen = set()
+    for row in codes or []:
+        if isinstance(row, dict):
+            v = str(row.get("value") or "").strip()
+        else:
+            v = str(row or "").strip()
+        if not v:
+            continue
+        key = v.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        distinct.append(v)
+    if not distinct:
+        return False
+    hits = 0
+    for value in distinct:
+        if _LGD_VALUE_PHRASE_RE.search(value):
+            hits += 1
+            continue
+        compact = re.sub(r"[^a-z0-9]+", "", value.lower())
+        if compact and compact in _LGD_VALUE_COMPACT_ABBREVS:
+            hits += 1
+    if hits >= 2:
+        return True
+    if len(distinct) >= 3 and hits / len(distinct) >= 0.4:
+        return True
+    return False
+
+
+# Identifier headers ("Industry ID") never get the industry name shortcut.
+_INDUSTRY_ID_TOKENS = frozenset({"id", "ids", "uuid", "guid"})
+
+
+def _is_industry_display_name(name) -> bool:
+    """Display-only header shortcut for industry / NIC columns.
+
+    Tokens: lower-case, split on non-alphanumerics. A token starting with
+    ``industr`` or equal to ``nic`` qualifies. "Economic activity" and a lone
+    "activity"/"activities" get no shortcut (they go through value probing).
+    Does not affect Suggest availability or matching.
+    """
+    tokens = [t for t in re.split(r"[^a-z0-9]+", str(name or "").lower()) if t]
+    if any(t in _INDUSTRY_ID_TOKENS for t in tokens):
+        return False
+    return any(t.startswith("industr") or t == "nic" for t in tokens)
+
+
+def _is_classify_display_column(column: dict) -> bool:
+    """Whether a column is shown in Classify. Steps 1–2 (structural and
+    value-shape exclusions) run earlier in ``_filter_classification_dict``;
+    the order here is fixed:
+
+    3. Header exemptions: occupation/job, industry/NIC.
+    4. Value probe: ``matchable`` or ``suggest_candidates``; LGD geography.
+    5. Partial-hit retention: at least one probe hit.
+    6. Everything else is excluded.
+    """
+    if not isinstance(column, dict):
+        return False
+    name = column.get("name") or ""
+    codes = column.get("codes") or []
+    if _is_occupation_name(name) or _is_industry_display_name(name):
+        return True
+    if column.get("matchable") is True:
+        return True
+    cands = column.get("suggest_candidates")
+    if isinstance(cands, list) and len(cands) > 0:
+        return True
+    if _is_lgd_column_name(name) or _values_look_like_lgd(codes):
+        return True
+    try:
+        if int(column.get("best_hits") or 0) >= 1:
+            return True
+    except (TypeError, ValueError):
+        pass
+    partial = column.get("partial_candidates")
+    if isinstance(partial, list) and len(partial) > 0:
+        return True
+    return False
+
+
+def _offers_classify_chip(column: dict) -> bool:
+    """Classify display rule (see ``_is_classify_display_column``)."""
+    return _is_classify_display_column(column)
+
+
+def _filter_columns_to_suggest_chips(columns: list) -> list:
+    """Drop Classify chips with no Suggest path (NCO/NIC matchable, occupation, LGD)."""
+    return [c for c in (columns or []) if _offers_classify_chip(c)]
 
 
 def get_definition_facts(conn, metadata_id):
@@ -426,15 +755,26 @@ def _classifications_from_linked_datasets(conn, metadata_id):
     merged = {}
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT classifications FROM datasets WHERE metadata_id = %s",
+            "SELECT classifications FROM datasets WHERE metadata_id = %s ORDER BY dataset_id",
             (metadata_id,),
         )
+        seen: dict = {}
         for (ds_cls,) in cur.fetchall():
             for name, codes in (ds_cls or {}).items():
-                if name not in merged and codes:
-                    merged[name] = codes
+                norm = _normalize_classification_values(codes)
+                if not norm:
+                    continue
+                # Same-named columns across the group's tables form one dimension.
+                keys = seen.setdefault(name, set())
+                bucket = merged.setdefault(name, [])
+                for e in norm:
+                    key = str(e.get("value") or e.get("code") or "").strip().lower()
+                    if key and key not in keys:
+                        keys.add(key)
+                        bucket.append(e)
         if merged:
-            return merged
+            # Strip identifiers (RecordID etc.) persisted before the categorical filter.
+            return _filter_classification_dict(merged)
         cur.execute("""
             SELECT dr.row_data
             FROM datasets d
@@ -489,13 +829,13 @@ def _normalize_classification_values(vals) -> list:
 
 
 def _classifications_from_table_data(tables):
-    """Treat low-cardinality non-numeric columns as classification dimensions.
+    """Treat categorical (non-numeric label) columns as classification dimensions.
 
     Used for Excel without a classifications workbook and for SQL extracts,
     where there is no metadata-excel code list.
 
-    Skips TOC/index tables and serial/contents/page/free-text columns so the
-    Classify UI does not fill with redundant junk chips.
+    Skips TOC/index tables and serial/contents/page/identifier/free-text
+    columns so the Classify UI only shows true categorical chips.
     """
     merged = {}
     for table in tables or []:
@@ -508,6 +848,7 @@ def _classifications_from_table_data(tables):
                 continue
             values, seen = [], set()
             n_non_empty = 0
+            n_label = 0
             for row in rows:
                 if isinstance(row, dict):
                     raw = row.get(col)
@@ -525,19 +866,18 @@ def _classifications_from_table_data(tables):
                 if not s:
                     continue
                 n_non_empty += 1
-                # Skip pure numerics (measures), keep codes like "01" that are
-                # categorical when mixed with non-numeric — only skip if the
-                # whole string parses as a number AND has no alpha.
-                if re.fullmatch(r"[-+]?\d+(?:[.,]\d+)?", s.replace(",", "")):
+                # Pure numerics are measures, not category labels.
+                if _is_numeric_cell(s):
                     continue
+                n_label += 1
                 key = s.lower()
                 if key in seen:
                     continue
                 seen.add(key)
                 values.append({"code": "", "value": s, "definition": None})
-                if len(values) > 80:
-                    break
-            if not _should_keep_classification_column(col, values, n_non_empty):
+            if not _should_keep_classification_column(
+                col, values, n_non_empty, n_label=n_label
+            ):
                 continue
             name = re.sub(r"\s+", "_", str(col).strip()) or str(col)
             if name not in merged:
@@ -578,10 +918,6 @@ def _classification_value_key(entries):
     return tuple(sorted(vals))
 
 
-def _is_occupation_name(name):
-    return bool(re.search(r"occupat", name or "", re.I))
-
-
 def _expand_alias_names(classifications, names, codes):
     """Include hidden duplicate columns that share the same value list."""
     names = [n for n in names if n]
@@ -614,6 +950,14 @@ def update_metadata_group_classification_column(
         classifications = row[0] or {}
         if expand_aliases:
             names = _expand_alias_names(classifications, names, codes)
+        from app.services.classification.reconcile import carry_origin_on_save
+
+        stored = classifications.get(names[0])
+        data_values = None
+        if not stored:
+            linked = _classifications_from_linked_datasets(conn, metadata_id) or {}
+            stored = data_values = linked.get(names[0]) or []
+        codes = carry_origin_on_save(stored, codes, data_values)
         for name in names:
             classifications[name] = codes
         cur.execute(
@@ -631,6 +975,55 @@ def update_metadata_group_classification_column(
             for name in ds_names:
                 if ds_cls.get(name) != codes:
                     ds_cls[name] = codes
+                    changed = True
+            if changed:
+                cur.execute(
+                    "UPDATE datasets SET classifications = %s WHERE dataset_id = %s",
+                    (json.dumps(ds_cls), dataset_id),
+                )
+    conn.commit()
+    return True
+
+
+def remove_metadata_group_classification_columns(conn, metadata_id, column_names):
+    """Drop skipped / unused classification dimensions from group + linked datasets.
+
+    Catalogue download only appends Code/Definition for dimensions that remain
+    in stored classifications with filled codes or definitions.
+    Returns True when the metadata group exists (idempotent if already absent).
+    """
+    names = [str(n).strip() for n in (column_names or []) if str(n).strip()]
+    if not names:
+        return False
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT classifications FROM metadata_groups WHERE metadata_id = %s FOR UPDATE",
+            (metadata_id,),
+        )
+        row = cur.fetchone()
+        if not row:
+            return False
+        classifications = dict(row[0] or {})
+        changed_group = False
+        for name in names:
+            if name in classifications:
+                classifications.pop(name, None)
+                changed_group = True
+        if changed_group:
+            cur.execute(
+                "UPDATE metadata_groups SET classifications = %s WHERE metadata_id = %s",
+                (json.dumps(classifications), metadata_id),
+            )
+        cur.execute(
+            "SELECT dataset_id, classifications FROM datasets WHERE metadata_id = %s FOR UPDATE",
+            (metadata_id,),
+        )
+        for dataset_id, ds_cls in cur.fetchall():
+            ds_cls = dict(ds_cls or {})
+            changed = False
+            for name in names:
+                if name in ds_cls:
+                    ds_cls.pop(name, None)
                     changed = True
             if changed:
                 cur.execute(

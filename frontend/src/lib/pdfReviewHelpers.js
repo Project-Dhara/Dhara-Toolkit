@@ -51,13 +51,14 @@ export const CLASSIFICATION_LABELS = {
 
 
 /** Canonical review-reason chips shown in the filter bar. Backend may still
- *  emit finer codes (column_alignment_mismatch, uncertain_semantic_role); those
- *  are folded into these labels so overlapping filters aren't duplicated. */
+ *  emit finer codes (column_alignment_mismatch); those are folded into these
+ *  labels so overlapping filters aren't duplicated.
+ *  ``ambiguous_column`` / ``uncertain_semantic_role`` ("clearer role") were
+ *  dropped — they confused stewards when the grid already matched the PDF. */
 export const REASON_LABELS = {
   garbled_extracted_value: 'Garbled/corrupted value',
   conflicting_extraction: 'Conflicting extraction',
   uncertain_extraction: 'Uncertain extraction',
-  ambiguous_column: 'Ambiguous column',
   uncertain_concept: 'Uncertain concept',
   title_filled_by_ai: 'Title filled by AI',
   uncertain_title: 'Uncertain title',
@@ -67,10 +68,26 @@ export const REASON_LABELS = {
 /** Map backend-specific reasons onto the chip the reviewer actually filters by. */
 export const REASON_ALIASES = {
   column_alignment_mismatch: 'uncertain_extraction',
-  uncertain_semantic_role: 'ambiguous_column',
+  // Dropped clearer-role flags — ignore if still present on old sessions.
+  uncertain_semantic_role: null,
+  ambiguous_column: null,
   // Prior frontend-only id; keep filtering old sessions.
   missing_title: 'uncertain_title',
 }
+
+
+/**
+ * Display / filter priority among canonical chip ids (most actionable first).
+ * Mirrors backend REVIEW_REASONS after REASON_ALIASES folding.
+ */
+export const REVIEW_REASON_PRIORITY = [
+  'garbled_extracted_value',
+  'uncertain_extraction',
+  'conflicting_extraction',
+  'uncertain_concept',
+  'title_filled_by_ai',
+  'uncertain_title',
+]
 
 
 /**
@@ -82,84 +99,12 @@ export function formatUncertainCellNote(note) {
   const raw = String(note ?? '').trim()
   if (!raw) return raw
 
-  // Compact summaries from the alignment guard — pass through when already clear.
+  // Compact summaries from the alignment guard — pass through.
   if (/^Blank value columns?\b/i.test(raw)) return raw
-  if (/^Some rows are missing\b/i.test(raw)) return raw
-  if (/^Many cells are empty\b/i.test(raw)) return raw
-  if (/^Columns looked misaligned\b/i.test(raw)) return raw
-  if (/^Column layout looks wrong\b/i.test(raw)) return raw
-  if (/^Some column headers were rotated or stacked\b/i.test(raw)) return raw
-  if (/^Some column headers still look rotated\b/i.test(raw)) return raw
-  if (/^Too (few|many) columns — extracted\b/i.test(raw)) return raw
+  if (/^Too (few|many) columns\b/i.test(raw)) return raw
+  if (/^Rebuilt from the PDF ruled grid\b/i.test(raw)) return raw
   if (/^Column\s+\d+\s+\("/i.test(raw) && /:\s*(blank|expected numbers|up\/down|serial)/i.test(raw)) {
     return raw
-  }
-
-  const tooManyCols = raw.match(
-    /^Too many columns\s*\((\d+)\s+vs\s*~?(\d+)\s+in the PDF grid\)\.?$/i,
-  )
-  if (tooManyCols) {
-    return `Too many columns — extracted ${tooManyCols[1]}, but the PDF shows about ${tooManyCols[2]}.`
-  }
-  const tooFewCols = raw.match(
-    /^Too few columns\s*\((\d+)\s+vs\s*~?(\d+)\s+in the PDF grid\)\.?$/i,
-  )
-  if (tooFewCols) {
-    return `Too few columns — extracted ${tooFewCols[1]}, but the PDF shows about ${tooFewCols[2]}.`
-  }
-  if (/^Too few columns vs the PDF grid\.?$/i.test(raw)) {
-    return 'Too few columns compared with the PDF.'
-  }
-  if (/^Too (few|many) columns\b/i.test(raw)) return raw
-
-  // Older steward copy — drop jargon (grid fill %, "ruled grid", "reconstruction").
-  const missingRows = raw.match(
-    /^Missing data rows\s*\((\d+)\s+kept vs\s*~?(\d+)\s+in the PDF grid\)\s*[—–-]?\s*(.*)$/i,
-  )
-  if (missingRows) {
-    return (
-      `Some rows are missing — extracted ${missingRows[1]} of about ${missingRows[2]} `
-      + 'from the PDF. Check whether a TOTAL/summary row or a mid-table section was left out.'
-    )
-  }
-
-  if (/^Sparse reconstruction\b/i.test(raw)) {
-    return (
-      'Many cells are empty — values look dropped or packed into the last rows. '
-      + 'Compare with the PDF.'
-    )
-  }
-
-  if (
-    /^Rebuilt from the PDF ruled grid\b/i.test(raw)
-    || /^Column headers and values did not line up/i.test(raw)
-  ) {
-    return (
-      'Columns looked misaligned, so we restored the table from the PDF grid. '
-      + 'Please check that each value sits under the correct header.'
-    )
-  }
-
-  const layoutCheck = raw.match(
-    /^Column layout check found\s+(\d+)\s+issue\(s\);\s*values may be shifted under the wrong headers\.?$/i,
-  )
-  if (layoutCheck) {
-    const n = Number(layoutCheck[1])
-    return (
-      `Column layout looks wrong (${n} issue${n === 1 ? '' : 's'}) — `
-      + 'some values may sit under the wrong headers.'
-    )
-  }
-  if (/^Column layout check found\b/i.test(raw)) {
-    const count = raw.match(/\((\d+)\s*issue/i) || raw.match(/\((\d+)\s*column/i)
-    const n = count ? Number(count[1]) : null
-    if (n != null) {
-      return (
-        `Column layout looks wrong (${n} issue${n === 1 ? '' : 's'}) — `
-        + 'some values may sit under the wrong headers.'
-      )
-    }
-    return 'Column layout looks wrong — some values may sit under the wrong headers.'
   }
 
   const alignmentCol = raw.match(
@@ -184,25 +129,30 @@ export function formatUncertainCellNote(note) {
     return `Column "${priorNonNumericSimple[1]}": expected numbers.`
   }
 
-  if (
-    /^ADDED guard:\s*replaced LLM rows\/columns with\s+\S+\s+candidate after alignment mismatch/i.test(raw)
-  ) {
+  const addedGuardReplace = raw.match(
+    /^ADDED guard:\s*replaced LLM rows\/columns with\s+(\S+)\s+candidate after alignment mismatch\s*\(candidate numeric fill\s+(\S+)\s+vs\s+LLM\s+(\S+)\)\.?$/i,
+  )
+  if (addedGuardReplace) {
     return (
-      'Columns looked misaligned, so we restored the table from the PDF grid. '
-      + 'Please check that each value sits under the correct header.'
+      `Rebuilt from the PDF ruled grid after column layout mismatch `
+      + `(grid fill ${addedGuardReplace[2].trim()}; earlier reconstruction ${addedGuardReplace[3].trim()}). `
+      + 'Verify values sit under the right headers.'
     )
   }
 
   if (/^ADDED guard:\s*reconstructed table failed column-alignment checks/i.test(raw)) {
     const count = raw.match(/\((\d+)\s*column/i)
-    const n = count ? Number(count[1]) : null
-    if (n != null) {
-      return (
-        `Column layout looks wrong (${n} issue${n === 1 ? '' : 's'}) — `
-        + 'some values may sit under the wrong headers.'
-      )
-    }
-    return 'Column layout looks wrong — some values may sit under the wrong headers.'
+    const n = count ? count[1] : null
+    return n
+      ? `Column layout check found ${n} issue(s).`
+      : 'Column layout check found issues.'
+  }
+
+  if (/^Column headers and values did not line up/i.test(raw)) {
+    return raw.replace(
+      /^Column headers and values did not line up[\s\S]*?\(([^)]+)\)\.?$/i,
+      (_, fill) => `Rebuilt from the PDF ruled grid after column layout mismatch (${fill}). Verify values sit under the right headers.`,
+    )
   }
 
   const conflict = raw.match(
@@ -330,9 +280,7 @@ function humanizeAlignmentDetail(detail, colIndex, name) {
   if (tooMany || (colIndex < 0 && /title\/caption line misread as headers/i.test(d))) {
     const a = tooMany?.[1]
     const b = tooMany?.[2]
-    if (a && b) {
-      return `Too many columns — extracted ${a}, but the PDF shows about ${b}.`
-    }
+    if (a && b) return `Too many columns (${a} vs ~${b} in the PDF grid).`
   }
 
   const tooFew = d.match(
@@ -341,27 +289,8 @@ function humanizeAlignmentDetail(detail, colIndex, name) {
   if (tooFew || (colIndex < 0 && /multi-level header collapsed/i.test(d))) {
     const a = tooFew?.[1]
     const b = tooFew?.[2]
-    if (a && b) {
-      return `Too few columns — extracted ${a}, but the PDF shows about ${b}.`
-    }
-    return 'Too few columns compared with the PDF.'
-  }
-
-  // Already-stored structure details from older jobs.
-  if (/^Missing data rows\b/i.test(d)) {
-    const m = d.match(/\((\d+)\s+kept vs\s*~?(\d+)/i)
-    if (m) {
-      return (
-        `Some rows are missing — extracted ${m[1]} of about ${m[2]} from the PDF. `
-        + 'Check whether a TOTAL/summary row or a mid-table section was left out.'
-      )
-    }
-  }
-  if (/^Sparse reconstruction\b/i.test(d)) {
-    return (
-      'Many cells are empty — values look dropped or packed into the last rows. '
-      + 'Compare with the PDF.'
-    )
+    if (a && b) return `Too few columns (${a} vs ~${b} in the PDF grid).`
+    return 'Too few columns vs the PDF grid.'
   }
 
   return d
@@ -380,7 +309,11 @@ function humanizeExtractionMethod(method) {
 
 export function canonicalizeReviewReason(reason) {
   if (!reason) return reason
-  return REASON_ALIASES[reason] || reason
+  if (Object.prototype.hasOwnProperty.call(REASON_ALIASES, reason)) {
+    // Explicit null alias = drop (e.g. retired clearer-role flags).
+    return REASON_ALIASES[reason]
+  }
+  return reason
 }
 
 
@@ -415,9 +348,27 @@ export function tableSupportsPdfReference(table) {
   return st !== 'excel' && st !== 'csv'
 }
 
-/** Full View/Edit structure editor is PDF-oriented; hide for Excel/CSV previews. */
+/** Excel / CSV tables compare against the original sheet cells instead of a page image. */
+export function tableSupportsSpreadsheetReference(table) {
+  const st = tableSourceType(table)
+  return st === 'excel' || st === 'csv'
+}
+
+/** Short source label for compare buttons / panes ("PDF", "Excel", "CSV"). */
+export function referenceSourceLabel(table) {
+  const st = tableSourceType(table)
+  if (st === 'excel') return 'Excel'
+  if (st === 'csv') return 'CSV'
+  return 'PDF'
+}
+
+/**
+ * Full View/Edit structure editor for Preview cards.
+ * Available for PDF, Excel, and CSV — cell/header editing is source-agnostic.
+ * PDF page snapshot compare stays gated by ``tableSupportsPdfReference``.
+ */
 export function tableSupportsStructureEditor(table) {
-  return tableSupportsPdfReference(table)
+  return Boolean(table)
 }
 
 export function matchesSourceTypeFilter(table, filterId) {
@@ -480,10 +431,9 @@ export function isNumericColumn(col, colIndex, rows) {
 
 
 /**
- * Column layout for ``table-layout: fixed`` previews. Returns ``{ pct, minCh }``
- * per column. Use ``pct`` for relative widths; set the table's ``minWidth`` to
- * the sum of ``minCh`` (in ``ch``) so wide tables can scroll horizontally.
- * Fit-to-width callers should apply ``pct`` only and omit the table min-width.
+ * Column layout for ``table-layout: fixed`` previews that must fit the
+ * container width (no horizontal scroll / clip). Returns ``{ pct, minCh }``;
+ * callers that fit-to-width should apply ``pct`` only (ignore ``minCh``).
  */
 export function computeFittedColumnLayout(columns, rows, { sampleRows = 48 } = {}) {
   const cols = columns || []
@@ -492,7 +442,7 @@ export function computeFittedColumnLayout(columns, rows, { sampleRows = 48 } = {
 
   const sample = (rows || []).slice(0, sampleRows)
   const specs = cols.map((col, i) => {
-    // Use display leaf (e.g. MALE not "MALE (DOMICILIARY)") for sizing.
+    // Use display leaf (after redundant ``(Group)`` strip) for sizing.
     const displayPath = columnHeaderPathForDisplay(col)
     const leaf = String(displayPath[displayPath.length - 1] || col?.name || '').trim()
     const headerLen = Math.max(leaf.length, 1)
@@ -557,49 +507,11 @@ export function tableHasGarbledCells(table) {
 }
 
 
-/**
- * Informational notes that stay visible but must not force "Review needed"
- * / uncertain extraction (PDF-grid restore, missing-row hints, successful
- * rotated/stacked header rebuild). Still-broken stacked headers stay flagged.
- */
-export function isReviewExemptUncertainNote(note) {
-  const raw = String(note ?? '').trim()
-  if (!raw) return false
-  if (/^Columns looked misaligned\b/i.test(raw)) return true
-  if (/^Some rows are missing\b/i.test(raw)) return true
-  // Successful rebuild only — not "still look rotated…".
-  if (/^Some column headers were rotated or stacked\b/i.test(raw)) return true
-  // Legacy steward / internal wording for the same cases.
-  if (/^Rebuilt from the PDF\b/i.test(raw)) return true
-  if (/^Missing data rows\b/i.test(raw)) return true
-  if (/^Column headers and values did not line up/i.test(raw)) return true
-  if (/^ADDED guard:\s*replaced LLM rows/i.test(raw)) return true
-  return false
-}
-
-
-/** True when every uncertain_cells note is a review-exempt alignment hint. */
-export function isSoftAlignmentUncertaintyOnly(table) {
-  const cells = table?.uncertain_cells || []
-  return cells.length > 0 && cells.every(isReviewExemptUncertainNote)
-}
-
-
 export function collectReviewReasons(table) {
   const reasons = new Set()
-  const softOnly = isSoftAlignmentUncertaintyOnly(table)
   const add = (reason) => {
     const canonical = canonicalizeReviewReason(reason)
-    if (!canonical) return
-    // Soft restore / missing-rows hints map to uncertain_extraction via alias —
-    // skip so filters keep these tables under "No review needed".
-    if (
-      softOnly
-      && (canonical === 'uncertain_extraction' || reason === 'column_alignment_mismatch')
-    ) {
-      return
-    }
-    reasons.add(canonical)
+    if (canonical) reasons.add(canonical)
   }
   if (table.human_review_reason) add(table.human_review_reason)
   for (const field of Object.values(table.classification || {})) {
@@ -609,10 +521,7 @@ export function collectReviewReasons(table) {
     if (col.human_review_reason) add(col.human_review_reason)
   }
   if (tableHasGarbledCells(table)) add('garbled_extracted_value')
-  const actionableUncertain = (table.uncertain_cells || []).filter(
-    (n) => !isReviewExemptUncertainNote(n),
-  )
-  if (actionableUncertain.length > 0 && !reasons.has('conflicting_extraction')) {
+  if ((table.uncertain_cells || []).length > 0 && !reasons.has('conflicting_extraction')) {
     add('uncertain_extraction')
   }
   // AI-proposed title from content — steward should confirm.
@@ -620,6 +529,88 @@ export function collectReviewReasons(table) {
   // Missing / unusable title — same signal as "No title — review" in the list.
   else if (tableHasMissingTitle(table)) add('uncertain_title')
   return reasons
+}
+
+
+/** Single canonical chip id for badge + reason filters (no overlap). */
+export function primaryReviewReason(table) {
+  const reasons = collectReviewReasons(table)
+  if (!reasons.size) return null
+  for (const id of REVIEW_REASON_PRIORITY) {
+    if (reasons.has(id)) return id
+  }
+  return [...reasons][0] || null
+}
+
+
+function truncateReviewDetail(text, maxLen = 110) {
+  const s = String(text || '').replace(/\s+/g, ' ').trim()
+  if (!s) return ''
+  if (s.length <= maxLen) return s
+  return `${s.slice(0, maxLen - 1).trimEnd()}…`
+}
+
+
+/**
+ * Short steward-facing why-flagged line for the review list (not the chip label).
+ */
+export function reviewFlagSummary(table) {
+  const primary = primaryReviewReason(table)
+  if (!primary) return ''
+
+  const notes = summarizeUncertainCellNotes(table.uncertain_cells || [])
+  if (
+    notes.length
+    && (primary === 'uncertain_extraction'
+      || primary === 'conflicting_extraction'
+      || primary === 'garbled_extracted_value')
+  ) {
+    return truncateReviewDetail(notes[0])
+  }
+
+  const flaggedCols = (table.columns || []).filter(
+    (c) => c?.human_review_needed && canonicalizeReviewReason(c?.human_review_reason),
+  )
+  if (flaggedCols.length && primary === 'uncertain_concept') {
+    const names = flaggedCols
+      .map((c) => String(c.name || '').trim() || 'Column')
+      .filter(Boolean)
+    if (flaggedCols.length === 1) {
+      return truncateReviewDetail(`Column "${names[0]}" has an uncertain concept.`)
+    }
+    return truncateReviewDetail(
+      `${flaggedCols.length} columns have uncertain concepts (${listColumnNames(names)}).`,
+    )
+  }
+
+  const flaggedFields = Object.entries(table.classification || {})
+    .filter(([, f]) => f?.human_review_needed && f?.human_review_reason)
+    .map(([k]) => k)
+  if (flaggedFields.length) {
+    return truncateReviewDetail(
+      `Classification uncertain: ${listColumnNames(flaggedFields)}.`,
+    )
+  }
+
+  if (primary === 'title_filled_by_ai') {
+    return 'AI suggested this title — confirm or edit it.'
+  }
+  if (primary === 'uncertain_title') {
+    return 'Table title is missing or unusable.'
+  }
+  if (primary === 'garbled_extracted_value') {
+    return 'Some cells look corrupted or unreadable.'
+  }
+  if (primary === 'conflicting_extraction') {
+    return 'Extraction sources disagreed on some cell values.'
+  }
+  if (primary === 'uncertain_extraction') {
+    return 'Extraction needs a quick check before accepting.'
+  }
+  if (primary === 'uncertain_concept') {
+    return 'A column concept could not be determined confidently.'
+  }
+  return truncateReviewDetail(REASON_LABELS[primary] || '')
 }
 
 
@@ -633,31 +624,33 @@ export function isAiClassified(table) {
 }
 
 
-/** Whether Preview should treat the table as needing steward review. */
-export function tableNeedsHumanReview(table) {
-  if (tableHasMissingTitle(table)) return true
-  if (tableHasGarbledCells(table)) return true
-  if (collectReviewReasons(table).size > 0) return true
-  // Stored jobs may still have human_review_needed from soft alignment notes.
-  if (isSoftAlignmentUncertaintyOnly(table)) return false
-  return Boolean(table.human_review_needed)
-}
-
-
 export function matchesStatusFilter(table, filter, reviewed) {
   if (filter === 'all') return true
   if (filter === 'reviewed') return reviewed
   if (filter === 'needs_review') {
     if (reviewed) return false
-    return tableNeedsHumanReview(table)
+    const reasons = collectReviewReasons(table)
+    const tableFlagActive = Boolean(table.human_review_needed)
+      && Boolean(canonicalizeReviewReason(table.human_review_reason))
+    return (
+      tableFlagActive
+      || tableHasMissingTitle(table)
+      || reasons.size > 0
+      || tableHasGarbledCells(table)
+    )
   }
   if (filter === 'no_review') {
     if (tableHasMissingTitle(table)) return false
-    return !tableNeedsHumanReview(table)
+    const reasons = collectReviewReasons(table)
+    const tableFlagActive = Boolean(table.human_review_needed)
+      && Boolean(canonicalizeReviewReason(table.human_review_reason))
+    return !tableFlagActive && !tableHasGarbledCells(table) && reasons.size === 0
   }
   if (filter === 'dev_ai_classified') return isAiClassified(table)
   if (filter === 'dev_auto_extracted') return !isAiClassified(table)
-  return collectReviewReasons(table).has(canonicalizeReviewReason(filter))
+  // Reason chips are exclusive: match the primary (badge) reason only so
+  // "Ambiguous column" does not also list tables whose badge is another reason.
+  return primaryReviewReason(table) === canonicalizeReviewReason(filter)
 }
 
 
@@ -814,6 +807,15 @@ export function columnDraftFromTable(columns) {
 }
 
 
+/** Leaf label for display/edit — prefer header_path over uniquified ``name``. */
+export function columnLeafLabel(col) {
+  const path = columnHeaderPath(col)
+  if (path.length) return path[path.length - 1]
+  const name = String(col?.name || '').trim()
+  return name || 'Column'
+}
+
+
 export function applyNameToColumnMeta(col, name) {
   const next = { ...col, name }
   const path = Array.isArray(col.header_path) && col.header_path.length
@@ -871,11 +873,30 @@ export function columnHeaderGroup(col) {
 }
 
 
+/**
+ * Drop consecutive duplicate labels from a header path.
+ * Excel/PDF vertical merges expand into YEAR|YEAR|YEAR; one label with rowspan
+ * is the correct display. Distinct levels (RURAL|DOMICILIARY|OTHERS) stay.
+ */
+export function collapseConsecutiveHeaderLabels(parts) {
+  const out = []
+  for (const raw of parts || []) {
+    const p = String(raw ?? '').trim()
+    if (!p) continue
+    if (out.length && out[out.length - 1].toLowerCase() === p.toLowerCase()) continue
+    out.push(p)
+  }
+  return out
+}
+
+
 /** Full top→leaf header path for a column (supports 1..N levels). */
 export function columnHeaderPath(col) {
   const raw = col?.header_path
   if (Array.isArray(raw) && raw.length > 0) {
-    const path = raw.map((p) => String(p ?? '').trim()).filter(Boolean)
+    const path = collapseConsecutiveHeaderLabels(
+      raw.map((p) => String(p ?? '').trim()).filter(Boolean),
+    )
     if (path.length) {
       // Drop banner-like roots that shouldn't appear as header rows.
       const filtered = path.filter((p, idx) => {
@@ -895,38 +916,39 @@ export function columnHeaderPath(col) {
 
 
 /**
- * Preview/review header path: split ``MALE (DOMICILIARY)`` into group+leaf and
- * drop redundant ``(GROUP)`` on leaves so headers stay short and readable.
+ * Parenthetical that is a unit / scale note — keep on the leaf
+ * (``Area (in Ha)``, ``Rate (per thousand)``), do not invent a parent row.
+ */
+export function isUnitOrNoteParenthetical(paren) {
+  const s = String(paren || '').trim()
+  if (!s) return true
+  const low = s.toLowerCase()
+  if (/^(?:in|per|of|as|on|at|for|by)\s+/i.test(s)) return true
+  if (/^(?:ha|hectare|hectares|acres?|%|percent|percentage|rs\.?|inr|nos?\.?|no\.?|kg|mt|tonnes?|tons?|sq\.?\s*k?m|km²?|m²?)\.?$/i.test(low)) {
+    return true
+  }
+  if (/\b(?:ha|hectare|hectares|percent|percentage|population|thousand|lakh|crore|rupees?|acre)\b/i.test(low)) {
+    return true
+  }
+  // Symbol-ish units: %, ‰, etc.
+  if (s.length <= 4 && !/[a-z]{3,}/i.test(s)) return true
+  return false
+}
+
+
+/**
+ * Preview/review header path — same structure as the view/edit editor
+ * (``columnHeaderPath``), plus one cleanup: when a leaf repeats its parent in
+ * brackets (``MALE (DOMICILIARY)`` under DOMICILIARY), drop the redundant
+ * ``(GROUP)``. Never invent a parent row from a lone ``Leaf (note)`` name —
+ * that made preview/original disagree with view/edit (e.g. ``Area (in Ha)``,
+ * crop/season qualifiers).
  */
 export function columnHeaderPathForDisplay(col) {
   let path = columnHeaderPath(col).map((p) => String(p || '').trim()).filter(Boolean)
   if (!path.length) return ['']
 
-  // Drop bare column-index leaves ("Forest" / "4") left by loose PDF extracts.
-  while (
-    path.length >= 2
-    && /^\d{1,3}$/.test(path[path.length - 1])
-  ) {
-    path = path.slice(0, -1)
-  }
-
-  // Collapse duplicated parent/leaf labels ("Forest" / "FOREST").
-  const deduped = []
-  for (const part of path) {
-    const prev = deduped[deduped.length - 1]
-    if (prev && prev.toLowerCase() === part.toLowerCase()) continue
-    deduped.push(part)
-  }
-  path = deduped
-
-  if (path.length === 1) {
-    const m = path[0].match(/^(.+?)\s*\(([^)]+)\)\s*$/)
-    if (m) {
-      const leaf = m[1].trim()
-      const group = m[2].trim()
-      if (leaf && group) path = [group, leaf]
-    }
-  } else {
+  if (path.length >= 2) {
     const leaf = path[path.length - 1]
     const ancestors = path.slice(0, -1)
     const m = leaf.match(/^(.+?)\s*\(([^)]+)\)\s*$/)
@@ -1064,7 +1086,55 @@ export function isEmptyMergeCell(value) {
   if (value === null || value === undefined) return true
   const s = String(value).trim()
   if (!s) return true
+  // Pandas / JSON often leak the literal "nan" for empty numeric cells.
+  if (/^(nan|none|<na>)$/i.test(s)) return true
   return s === '—' || s === '–' || s === '-' || s === '−' || s === '‒'
+}
+
+
+/** Source / footnote stubs (* Tea Board, # Rubber Board, Note: …). */
+export function isFootnoteSourceLabel(value) {
+  const s = String(value || '').trim()
+  if (!s) return false
+  if (/^[*∗✱⁎]+/.test(s)) return true
+  if (/^#{1,3}(?:\s|$)/.test(s)) return true
+  if (/^[†‡§¶]/.test(s)) return true
+  if (/^(?:note|notes|source|sources)\b/i.test(s)) return true
+  return false
+}
+
+
+/**
+ * Value to show at a merge origin. When the span starts on an empty leading
+ * label (e.g. blank Sl.No. for Total/ALL), pull the first non-empty cell
+ * inside the colspan.
+ */
+export function spanDisplayValue(rows, r, c, span) {
+  const row = rows?.[r]
+  const direct = row?.[c]
+  if (!isEmptyMergeCell(direct)) return direct ?? null
+  const cs = Math.max(1, Number(span?.colSpan) || 1)
+  const rs = Math.max(1, Number(span?.rowSpan) || 1)
+  for (let dr = 0; dr < rs; dr += 1) {
+    for (let dc = 0; dc < cs; dc += 1) {
+      if (dr === 0 && dc === 0) continue
+      const v = rows?.[r + dr]?.[c + dc]
+      if (!isEmptyMergeCell(v)) return v
+    }
+  }
+  return direct ?? null
+}
+
+
+/** Column index inside a span that holds the editable/non-empty value. */
+export function spanValueCol(rows, r, c, span) {
+  const row = rows?.[r]
+  if (!isEmptyMergeCell(row?.[c])) return c
+  const cs = Math.max(1, Number(span?.colSpan) || 1)
+  for (let dc = 0; dc < cs; dc += 1) {
+    if (!isEmptyMergeCell(row?.[c + dc])) return c + dc
+  }
+  return c
 }
 
 
@@ -1080,13 +1150,14 @@ export function isNumericishCell(value) {
 export function isBodyLabelColumn(colIdx, columns, rows) {
   const name = String(columns?.[colIdx]?.name || '').toLowerCase()
   if (
-    /^(sl\.?\s*no\.?|s\.?\s*no\.?|sno|item|name|indicator|state|district|disease|particulars|description|category|sector|occupation|education|sex)$/i.test(
+    /^(sl\.?\s*no\.?|s\.?\s*no\.?|sno|item|name|indicator|state|district|disease|particulars|description|category|sector|occupation|education|sex|block)$/i.test(
       name,
     )
     || name.includes('name of')
     || name.includes('local body')
     || name.includes('disease')
     || name.includes('district')
+    || name.includes('panchayat')
     || name === 'sex'
   ) {
     return true
@@ -1107,6 +1178,7 @@ export function isSummaryLabel(value) {
   // Exact ALL/TOTAL, or "Total (…)" / "ALL (…)" — not "All ages" / "All India".
   if (/^(all|total|overall|aggregate)$/.test(s)) return true
   if (/^grand\s*total$/.test(s)) return true
+  if (/^(?:state|district|block|india|national)\s+total$/.test(s)) return true
   if (/^(all|total)\s*[\(:]/.test(s)) return true
   return false
 }
@@ -1123,8 +1195,9 @@ export function isSummaryLabel(value) {
  *  - a sibling group label changes (e.g. Item "Others" → "ALL"), or
  *  - a table-footer summary row (last row with TOTAL/ALL in Sex etc.) would
  *    otherwise absorb blank Sl. No. / District cells from the group above.
- * Measure-column rowspans (e.g. shared population) only stop at the next
- * non-empty cell — they intentionally span different stub labels.
+ * Measure-column rowspans only continue while left identity stubs are empty
+ * (true PDF rowspan continuation). A new serial/name/summary on the left ends
+ * the span so sparse crop values (empty Sesamum on a block) stay unmerged.
  */
 export function buildBodyCellSpans(rows, columns) {
   const nrows = (rows || []).length
@@ -1219,6 +1292,67 @@ export function buildBodyCellSpans(rows, columns) {
     if (!labelSet.has(c)) measureCols.push(c)
   }
 
+  // Multi-block pages (freq × 4 stacks): each stack merges independently.
+  // Prefer header_path / header_group, then "Leaf (Group)" name suffixes, then
+  // fill bare Freq/% leaves from neighbouring grouped cols, then positional
+  // Sl.No→Range→Freq→% runs so Appendix stacks still merge when meta is thin.
+  const stackLeafKind = (col) => {
+    const raw = columnLeafLabel(col).toLowerCase().replace(/\s+/g, ' ').trim()
+    const leaf = raw.replace(/\s*\([^)]*\)\s*$/, '').trim()
+    if (/^sl\.?\s*no\.?$|^s\.?\s*no\.?$|^sno$/.test(leaf)) return 'slno'
+    if (/^range$/.test(leaf)) return 'range'
+    if (/^freq\.?$|^frequency$/.test(leaf)) return 'freq'
+    if (/%/.test(leaf) && /freq/.test(leaf)) return 'pct'
+    return null
+  }
+  const groupKeys = Array.from({ length: ncols }, (_, colIdx) => {
+    const col = columns?.[colIdx] || {}
+    const path = columnHeaderPath(col)
+    if (path.length >= 2) return `p:${path.slice(0, -1).join('\u0001')}`
+    const g = columnHeaderGroup(col)
+    if (g) return `g:${g}`
+    const name = String(col.name || '')
+    const m = name.match(/^(.*?)\s*\((.+)\)\s*$/)
+    if (m && m[2].trim()) return `n:${m[2].trim()}`
+    return null
+  })
+  for (let c = 0; c < ncols; c += 1) {
+    if (groupKeys[c]) continue
+    const kind = stackLeafKind(columns?.[c])
+    if (!kind || kind === 'range' || kind === 'slno') continue
+    const left = c > 0 ? groupKeys[c - 1] : null
+    const right = c + 1 < ncols ? groupKeys[c + 1] : null
+    if (left && left === right) groupKeys[c] = left
+    else if (left && stackLeafKind(columns?.[c - 1])) groupKeys[c] = left
+    else if (right && stackLeafKind(columns?.[c + 1])) groupKeys[c] = right
+  }
+  {
+    const kinds = columns.map((col) => stackLeafKind(col))
+    let i = 0
+    let stackIdx = 0
+    while (i < ncols) {
+      if (
+        kinds[i] === 'slno'
+        && kinds[i + 1] === 'range'
+        && (kinds[i + 2] === 'freq' || kinds[i + 2] === 'pct')
+      ) {
+        const key = `s:${stackIdx}`
+        stackIdx += 1
+        const end = Math.min(ncols, i + (kinds[i + 3] === 'pct' || kinds[i + 2] === 'pct' ? 4 : 3))
+        for (let c = i; c < end; c += 1) {
+          if (!groupKeys[c]) groupKeys[c] = key
+        }
+        i = end
+        continue
+      }
+      i += 1
+    }
+  }
+  for (let c = 0; c < ncols; c += 1) {
+    if (!groupKeys[c]) groupKeys[c] = `__col_${c}`
+  }
+  const groupKeyFor = (colIdx) => groupKeys[colIdx] || `__col_${colIdx}`
+
   const isSectionBannerRow = (rowIdx) => {
     if (!measureCols.length) return false
     const measuresEmpty = measureCols.every((c) => isEmptyMergeCell(rows[rowIdx]?.[c]))
@@ -1227,6 +1361,47 @@ export function buildBodyCellSpans(rows, columns) {
       const v = rows[rowIdx]?.[c]
       return !isEmptyMergeCell(v) && !isNumericishCell(v)
     })
+  }
+
+  /**
+   * Label alone in its header-group stack with empty sibling measures
+   * (Appendix: Mean / Standard Deviation / CV beside live left-hand Freq cols).
+   * Global isSectionBannerRow misses these dual-column pages.
+   */
+  const isGroupSoleLabelRow = (rowIdx, labelColIdx) => {
+    const key = groupKeyFor(labelColIdx)
+    const groupCols = []
+    const groupMeasureCols = []
+    for (let gc = 0; gc < ncols; gc += 1) {
+      if (groupKeyFor(gc) !== key) continue
+      groupCols.push(gc)
+      if (!labelSet.has(gc)) groupMeasureCols.push(gc)
+    }
+    if (groupMeasureCols.length < 1) return false
+    if (!groupMeasureCols.every((gc) => isEmptyMergeCell(rows[rowIdx]?.[gc]))) return false
+    const filled = groupCols.filter((gc) => !isEmptyMergeCell(rows[rowIdx]?.[gc]))
+    return filled.length === 1 && filled[0] === labelColIdx
+  }
+
+  // District/block bands parked in a serial stub (Block: 1,2,… + name) must
+  // not colspan into measures — that hides the label in the scrolled editor.
+  // Pure label columns (Delhi / All India in Name) still colspan as before.
+  const isStubParkedSectionBand = (rowIdx) => {
+    let textCol = -1
+    for (let c = 0; c < ncols; c += 1) {
+      const v = rows[rowIdx]?.[c]
+      if (isEmptyMergeCell(v)) continue
+      if (isNumericishCell(v) || isSummaryLabel(v)) return false
+      if (textCol !== -1) return false
+      textCol = c
+    }
+    if (textCol < 0) return false
+    const vals = (rows || [])
+      .map((row) => row?.[textCol])
+      .filter((v) => !isEmptyMergeCell(v))
+    if (vals.length < 3) return false
+    const numeric = vals.filter((v) => isNumericishCell(v)).length
+    return numeric >= Math.max(2, Math.ceil(vals.length * 0.4))
   }
 
   // Left → right so horizontal merges (Total across Sl.No + Name) claim cells first.
@@ -1267,28 +1442,76 @@ export function buildBodyCellSpans(rows, columns) {
         if (!ok) break
         colSpan += 1
       }
-      // Section banners (Delhi / All India / District wise…) colspan into empty measure cols.
-      if (rowSpan === 1 && isSectionBannerRow(r)) {
-        while (c + colSpan < ncols && measureCols.includes(c + colSpan)) {
-          if (covered[r][c + colSpan] || !isEmptyMergeCell(rows[r]?.[c + colSpan])) break
+      // Section banners colspan into empty measure cols.
+      // - Full-width banners when every measure on the page is empty.
+      // - Same header-group stacks (Mean/SD/CV in Appendix) when only that
+      //   stack's measures are empty — dual-column pages need this.
+      // Skip stub-parked bands and footnote stubs.
+      const footnoteRow = labelCols.some((lc) => isFootnoteSourceLabel(rows[r]?.[lc]))
+      const groupBanner = isGroupSoleLabelRow(r, c)
+      let originC = c
+      if (
+        rowSpan === 1
+        && !isStubParkedSectionBand(r)
+        && !footnoteRow
+        && (isSectionBannerRow(r) || groupBanner)
+      ) {
+        const key = groupKeyFor(c)
+        const restrictGroup = groupBanner && !isSectionBannerRow(r)
+        while (c + colSpan < ncols) {
+          const nc = c + colSpan
+          if (restrictGroup && groupKeyFor(nc) !== key) break
+          if (!restrictGroup && !measureCols.includes(nc) && !labelSet.has(nc)) break
+          if (restrictGroup) {
+            // Absorb empty Freq / % siblings to the right only. Leading empty
+            // Sl.No. is a gutter between frequency stacks and the appendix —
+            // pulling left into it mis-anchors Mean/SD/CV under the left stack.
+            if (covered[r][nc] || !isEmptyMergeCell(rows[r]?.[nc])) break
+          } else if (!measureCols.includes(nc) || covered[r][nc] || !isEmptyMergeCell(rows[r]?.[nc])) {
+            break
+          }
           colSpan += 1
         }
+        // Do not left-pull group banners: appendix labels sit in Range with an
+        // empty Sl.No. gutter to the left; merge must grow right into values.
       }
-      spans[r][c] = { rowSpan, colSpan }
+      // Total / ALL in Crop (or Name) with blank leading Sl. No. — PDF merges
+      // those stub label cells; rightward empty-label extend alone misses it.
+      if (rowSpan === 1 && isSummaryLabel(rows[r]?.[c])) {
+        let left = 0
+        while (
+          originC - left - 1 >= 0
+          && labelSet.has(originC - left - 1)
+          && !covered[r][originC - left - 1]
+          && isEmptyMergeCell(rows[r]?.[originC - left - 1])
+        ) {
+          left += 1
+        }
+        if (left > 0) {
+          originC -= left
+          colSpan += left
+        }
+      }
+      spans[r][originC] = { rowSpan, colSpan }
+      if (originC !== c) spans[r][c] = null
       for (let dr = 0; dr < rowSpan; dr += 1) {
         for (let dc = 0; dc < colSpan; dc += 1) {
-          if (dr === 0 && dc === 0) continue
-          covered[r + dr][c + dc] = true
-          spans[r + dr][c + dc] = null
+          const rr = r + dr
+          const cc = originC + dc
+          if (rr === r && cc === originC) continue
+          if (cc >= ncols) continue
+          covered[rr][cc] = true
+          spans[rr][cc] = null
         }
       }
       r += rowSpan
     }
   }
 
-  // Sparse measure columns (e.g. population merged across several local bodies).
-  // Do not apply left-label boundary breaks — the merge intentionally spans
-  // different stub values (MCD / NDMC / DCB under one population cell).
+  // Sparse measure columns: only merge when empties are true rowspan
+  // continuations (left Sl.No./Name stubs blank). A new block/serial/name means
+  // a real blank measure (Sesamum on a crop table), not a vertical merge.
+  // Same-header-group labels still break dual-column Appendix stacks.
   for (let c = 0; c < ncols; c += 1) {
     if (labelSet.has(c)) continue
     let empty = 0
@@ -1297,10 +1520,38 @@ export function buildBodyCellSpans(rows, columns) {
     }
     if (!(empty >= 1 && empty >= nrows * 0.12 && empty < nrows)) continue
 
+    const groupKey = groupKeyFor(c)
+    const groupCols = []
+    for (let gc = 0; gc < ncols; gc += 1) {
+      if (groupKeyFor(gc) === groupKey) groupCols.push(gc)
+    }
+    const groupLabelCols = groupCols.filter((gc) => labelSet.has(gc))
+    const groupFullyEmpty = (rowIdx) => (
+      groupCols.every((gc) => isEmptyMergeCell(rows[rowIdx]?.[gc]))
+    )
+    const groupLabelBreakAt = (startRow, rowIdx) => {
+      for (const lc of groupLabelCols) {
+        const v = rows[rowIdx]?.[lc]
+        if (isEmptyMergeCell(v)) continue
+        const startV = rows[startRow]?.[lc]
+        if (isEmptyMergeCell(startV)) return true
+        if (String(startV).trim().toLowerCase() !== String(v).trim().toLowerCase()) {
+          return true
+        }
+      }
+      return false
+    }
+
     let r = 0
     while (r < nrows) {
       if (covered[r][c]) {
         r += 1
+        continue
+      }
+      // Keep label-pass merges already claimed (section / group banners).
+      const existing = spans[r][c]
+      if (existing && ((existing.colSpan || 1) > 1 || (existing.rowSpan || 1) > 1)) {
+        r += Math.max(1, existing.rowSpan || 1)
         continue
       }
       if (isEmptyMergeCell(rows[r]?.[c])) {
@@ -1310,6 +1561,17 @@ export function buildBodyCellSpans(rows, columns) {
       }
       let rowSpan = 1
       while (r + rowSpan < nrows && isEmptyMergeCell(rows[r + rowSpan]?.[c])) {
+        // Footnotes / full-width section bands.
+        if (isSectionBannerRow(r + rowSpan)) break
+        if (labelCols.some((lc) => isFootnoteSourceLabel(rows[r + rowSpan]?.[lc]))) break
+        // Spacer rows inside this stack (Total, then blanks, then Mean).
+        if (groupCols.length > 1 && groupFullyEmpty(r + rowSpan)) break
+        // Mean / Paddy / SD labels in the same stack end the measure span.
+        if (groupLabelBreakAt(r, r + rowSpan)) break
+        // New identity on the left (Sl.No. / Name / Block Total) → real blank.
+        if (leftBoundaryAt(r + rowSpan, c)) break
+        if (siblingLabelBreakAt(r, r + rowSpan, c)) break
+        if (rowHasSummaryLabel(r + rowSpan)) break
         rowSpan += 1
       }
       if (rowSpan === 1) {
@@ -1324,6 +1586,10 @@ export function buildBodyCellSpans(rows, columns) {
       r += rowSpan
     }
   }
+
+  // Do not colspan a filled measure into the next empty sibling. Leaves under
+  // one group (Total | Adjusted, Freq | %) are separate cells; a blank is a
+  // missing value. Spanning centered the number under the wrong header.
 
   for (let r = 0; r < nrows; r += 1) {
     for (let c = 0; c < ncols; c += 1) {
@@ -1393,13 +1659,90 @@ export function stripCaptionLabelPrefix(title) {
 }
 
 
+/** Content-hash / UUID upload filenames must never display as captions. */
+function titleLooksLikeOpaqueFilename(title) {
+  const s = String(title || '').trim()
+  if (!s) return false
+  const isOpaque = (tok) => {
+    const base = String(tok || '').trim().replace(/\\/g, '/').split('/').pop() || ''
+    const m = base.match(/^(.+)\.(pdf|xlsx?|xls|csv|docx?)$/i)
+    const stem = m ? m[1] : base
+    if (!stem) return false
+    if (/^[0-9a-f]{32,64}$/i.test(stem)) return true
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(stem)) {
+      return true
+    }
+    const alnum = stem.replace(/[^0-9a-z]/gi, '')
+    if (alnum.length >= 24) {
+      const hexish = (alnum.match(/[0-9a-f]/gi) || []).length
+      if (hexish / alnum.length >= 0.9) return true
+    }
+    return false
+  }
+  const parts = s.split(/[,;]+/).map((p) => p.trim()).filter(Boolean)
+  if (parts.length && parts.every(isOpaque)) return true
+  return isOpaque(s)
+}
+
+
+const CAPTION_KIND_STEMS = ['statement', 'annexure', 'schedule', 'exhibit', 'appendix', 'figure', 'table']
+const CAPTION_KIND_ALLOW = new Set(['state', 'annex', 'figure', 'chart', 'table', 'box'])
+const DANGLING_TITLE_WORDS = new Set([
+  'not', 'of', 'by', 'and', 'the', 'for', 'to', 'with', 'from', 'or', 'per', 'than',
+])
+
+const NARRATIVE_CUE_RE = /\d+(?:\.\d+)?\s*%|accounted\s+for|devoted\s+to|this\s+section|in\s*case\s+of|out\s+of\s+(?:them|which|these)|comes\s+to/i
+const NARRATIVE_END_RE = /(?:&\s*|\b(?:and|or|the|a|an|of|for|to|in|on|with|by|from|under|were|was|is|are|be|been|that|which|their|its)\s*)$/i
+
+/** Running text above a table ("accounted for 77.44%", "registered under the"). */
+export function titleIsNarrative(title) {
+  const s = String(title || '').trim().replace(/\s+/g, ' ')
+  if (!s) return false
+  if (NARRATIVE_CUE_RE.test(s)) return true
+  const words = s.split(/\s+/)
+  return words.length >= 6 && NARRATIVE_END_RE.test(s)
+}
+
+/** Clipped captions ("Statem") and cut-off headers ("AGE NOT") are not titles. */
+export function titleIsMisleading(title, columns) {
+  const s = String(title || '').trim().replace(/\s+/g, ' ')
+  if (!s) return false
+  const tokens = s.split(/\s+/).map((word) => word.replace(/^[^a-z0-9]+|[^a-z0-9]+$/gi, '')).filter(Boolean)
+  for (const tok of tokens) {
+    const low = tok.toLowerCase()
+    if (low.length < 4 || CAPTION_KIND_ALLOW.has(low)) continue
+    if (CAPTION_KIND_STEMS.some((stem) => stem.startsWith(low) && stem !== low)) return true
+  }
+  const words = s.split(/\s+/)
+  if (words.length >= 1 && words.length <= 4 && s.length <= 48) {
+    const last = words[words.length - 1].replace(/[^a-z]/gi, '').toLowerCase()
+    if (DANGLING_TITLE_WORDS.has(last)) return true
+  }
+  if (titleIsNarrative(s)) return true
+  const low = s.toLowerCase()
+  if (low.length <= 24) {
+    const names = (columns || [])
+      .flatMap((c) => {
+        if (c && typeof c === 'object') return [c.name, ...(c.header_path || [])]
+        return [c]
+      })
+      .map((name) => String(name || '').trim().toLowerCase().replace(/\s+/g, ' '))
+      .filter(Boolean)
+    if (names.some((col) => col.startsWith(low) && col !== low)) return true
+  }
+  return false
+}
+
 export function isUsableTableTitle(title, columns) {
   const t = stripCaptionLabelPrefix(String(title || '').trim())
   if (!t || t.length < 4) return false
+  if (titleIsMisleading(t, columns) || titleIsMisleading(title, columns)) return false
   // Truncated PDF wrap leftovers like "Direc-"
   if (/[–—-]$/.test(t)) return false
   // Joined header rows — not a real table title
   if (t.includes(' · ') || (t.match(/\|/g) || []).length >= 2) return false
+  // Uploaded object keys (sha256.pdf, sha256.pdf) are not captions.
+  if (titleLooksLikeOpaqueFilename(t)) return false
   const colNames = (columns || [])
     .map((c) => String(c?.name ?? c ?? '').trim().toLowerCase())
     .filter(Boolean)
@@ -1462,6 +1805,11 @@ export function displayTitle(table) {
   // Prefer the descriptive caption alone. Do not prefix ``TABLE: D-14 —``.
   const descriptive = descriptiveTableTitle(table)
   if (descriptive) return descriptive
+  // Steward-entered short titles (< 4 chars) are not "auto-usable" but still show.
+  let steward = stripCaptionLabelPrefix((table?.title || '').trim())
+  steward = stripLeadingTableIdComposition(steward, table?.banner_table_id)
+  steward = steward.replace(/[\r\n]+/g, ' ').replace(/[ \t]{2,}/g, ' ').trim()
+  if (steward && !isBareTableIdLabel(steward)) return steward
   // No real title in the sheet → fall back to the table-id banner only.
   const banner = String(table?.banner_table_id || '').trim()
   if (banner) return banner
@@ -1471,9 +1819,14 @@ export function displayTitle(table) {
 }
 
 
-/** True when the steward sees no usable descriptive title (id-only does not count). */
+/** True when the steward sees no descriptive title (id-only does not count). */
 export function tableHasMissingTitle(table) {
-  return !descriptiveTableTitle(table)
+  // Any non-empty steward title counts — including short ones they typed.
+  let t = stripCaptionLabelPrefix((table?.title || '').trim())
+  t = stripLeadingTableIdComposition(t, table?.banner_table_id)
+  t = t.replace(/[\r\n]+/g, ' ').replace(/[ \t]{2,}/g, ' ').trim()
+  if (t && !isBareTableIdLabel(t)) return false
+  return true
 }
 
 
@@ -1485,7 +1838,8 @@ export function titleForEdit(table) {
   // Titles are a single logical line; soft-wrap in the UI, never hard breaks.
   t = t.replace(/[\r\n]+/g, ' ').replace(/[ \t]{2,}/g, ' ').trim()
   if (!t || isBareTableIdLabel(t)) return ''
-  if (isUsableTableTitle(t, table?.columns)) return t
+  // Do not blank short / auto-"unusable" titles here — stewards may enter them.
+  // isUsableTableTitle stays for extract/review heuristics only.
   return t
 }
 
@@ -1575,17 +1929,143 @@ export function mergesFromSpans(spans) {
 }
 
 
-/**
- * Explicit merges (non-empty list, or locked empty after Unmerge) win.
- * Otherwise auto-infer rowspans from empty cells under labels / measures.
- */
-export function resolveEditorBodySpans(rows, columns, explicitMerges, mergesExplicit = false) {
+/** Identity 1×1 spans — used when PDF-style rowspan infer must not run (Excel/CSV). */
+export function identityBodySpans(rows, columns) {
   const nrows = (rows || []).length
   const ncols = (columns || []).length
-  if (mergesExplicit || (explicitMerges || []).length > 0) {
+  return Array.from({ length: nrows }, () => (
+    Array.from({ length: ncols }, () => ({ rowSpan: 1, colSpan: 1 }))
+  ))
+}
+
+
+/**
+ * Locked merges win only when mergesExplicit is true (including an empty list
+ * after Unmerge-all). A non-empty cell_merges blob without that flag is treated
+ * as stale cache — always re-infer so preview / view / edit stay identical.
+ *
+ * Excel/CSV skip PDF-oriented ``buildBodyCellSpans`` unless the steward locked
+ * explicit merges (bilingual empty stubs otherwise invent false rowspans).
+ */
+export function resolveEditorBodySpans(
+  rows,
+  columns,
+  explicitMerges,
+  mergesExplicit = false,
+  sourceType = null,
+) {
+  const nrows = (rows || []).length
+  const ncols = (columns || []).length
+  if (mergesExplicit) {
     return spansFromExplicitMerges(nrows, ncols, explicitMerges || [])
   }
+  const st = String(sourceType || '').toLowerCase()
+  if (st === 'excel' || st === 'csv') {
+    return identityBodySpans(rows, columns)
+  }
   return buildBodyCellSpans(rows, columns)
+}
+
+
+/**
+ * Reconcile persisted merges with current auto-infer (Original extraction view).
+ *
+ * Stale "explicit" saves often lock false measure rowspans (Sesamum). If any
+ * measure rowspan disagrees with auto-infer, fall back to auto so preview /
+ * view / edit match Original. True steward merges that auto-infer also
+ * produces are kept.
+ */
+export function reconcileBodyMergesWithAutoInfer(
+  rows,
+  columns,
+  cellMerges,
+  mergesExplicit = false,
+  sourceType = null,
+) {
+  if (!mergesExplicit) {
+    return { cellMerges: [], mergesExplicit: false }
+  }
+  const st = String(sourceType || '').toLowerCase()
+  const autoSpans = (st === 'excel' || st === 'csv')
+    ? identityBodySpans(rows, columns)
+    : buildBodyCellSpans(rows, columns)
+  const autoMerges = mergesFromSpans(autoSpans)
+  const autoKey = (m) => (
+    `${Number(m.r) || 0}:${Number(m.c) || 0}:${Math.max(1, Number(m.rowSpan) || 1)}:${Math.max(1, Number(m.colSpan) || 1)}`
+  )
+  const autoSet = new Set(autoMerges.map(autoKey))
+  let droppedStaleMeasure = false
+  const kept = []
+  for (const m of cellMerges || []) {
+    const norm = {
+      r: Number(m.r) || 0,
+      c: Number(m.c) || 0,
+      rowSpan: Math.max(1, Number(m.rowSpan) || 1),
+      colSpan: Math.max(1, Number(m.colSpan) || 1),
+    }
+    if (norm.rowSpan > 1 && !isBodyLabelColumn(norm.c, columns, rows)) {
+      if (!autoSet.has(autoKey(norm))) {
+        droppedStaleMeasure = true
+        continue
+      }
+    }
+    kept.push(norm)
+  }
+  if (droppedStaleMeasure) {
+    // Match Original extraction: full auto-infer (label banners / totals too).
+    return { cellMerges: [], mergesExplicit: false }
+  }
+  return { cellMerges: kept, mergesExplicit: true }
+}
+
+
+/**
+ * Clip a full-grid span matrix to the first ``rowLimit`` rows (preview window).
+ * Compute merges on the full table first, then clip — never infer on a slice.
+ */
+export function clipBodySpansForPreview(spans, rowLimit) {
+  const limit = Math.max(0, Number(rowLimit) || 0)
+  const out = []
+  for (let r = 0; r < limit; r += 1) {
+    const srcRow = spans?.[r] || []
+    const row = []
+    for (let c = 0; c < srcRow.length; c += 1) {
+      const span = srcRow[c]
+      if (span == null) {
+        row.push(null)
+        continue
+      }
+      const rowSpan = Math.min(Math.max(1, span.rowSpan || 1), limit - r)
+      const colSpan = Math.max(1, span.colSpan || 1)
+      row.push({ rowSpan, colSpan })
+    }
+    out.push(row)
+  }
+  return out
+}
+
+
+/**
+ * Single display path for preview / view-all / edit: resolve on the full grid,
+ * optionally clip to a preview row window.
+ */
+export function resolveDisplayBodySpans(
+  rows,
+  columns,
+  explicitMerges,
+  mergesExplicit = false,
+  rowLimit = null,
+  sourceType = null,
+) {
+  const full = resolveEditorBodySpans(
+    rows,
+    columns,
+    explicitMerges,
+    mergesExplicit,
+    sourceType,
+  )
+  if (rowLimit == null || rowLimit >= (rows || []).length) return full
+  return clipBodySpansForPreview(full, rowLimit)
 }
 
 
@@ -1621,13 +2101,13 @@ export function findBodySpanOrigin(spans, r, c) {
  * Materialize auto-inferred spans if needed, then drop the merge covering (r, c).
  * Always returns an explicit merge list so Unmerge sticks (even when empty).
  */
-export function unmergeAt(rows, columns, cellMerges, mergesExplicit, r, c) {
-  const spans = resolveEditorBodySpans(rows, columns, cellMerges, mergesExplicit)
+export function unmergeAt(rows, columns, cellMerges, mergesExplicit, r, c, sourceType = null) {
+  const spans = resolveEditorBodySpans(rows, columns, cellMerges, mergesExplicit, sourceType)
   const origin = findBodySpanOrigin(spans, r, c)
   if (!origin || ((origin.span.rowSpan || 1) <= 1 && (origin.span.colSpan || 1) <= 1)) {
     return null
   }
-  let base = mergesExplicit || (cellMerges || []).length > 0
+  let base = mergesExplicit
     ? (cellMerges || []).map((m) => ({ ...m }))
     : mergesFromSpans(spans)
   base = base.filter((m) => {
@@ -1654,8 +2134,8 @@ export function unmergeAt(rows, columns, cellMerges, mergesExplicit, r, c) {
 
 
 /** Snapshot whatever merges are currently visible (explicit or auto-inferred). */
-export function materializeCellMerges(rows, columns, cellMerges, mergesExplicit) {
-  if (mergesExplicit || (cellMerges || []).length > 0) {
+export function materializeCellMerges(rows, columns, cellMerges, mergesExplicit, sourceType = null) {
+  if (mergesExplicit) {
     return (cellMerges || []).map((m) => ({
       r: m.r,
       c: m.c,
@@ -1663,7 +2143,7 @@ export function materializeCellMerges(rows, columns, cellMerges, mergesExplicit)
       colSpan: Math.max(1, Number(m.colSpan) || 1),
     }))
   }
-  return mergesFromSpans(resolveEditorBodySpans(rows, columns, cellMerges, false))
+  return mergesFromSpans(resolveEditorBodySpans(rows, columns, cellMerges, false, sourceType))
 }
 
 
@@ -1796,7 +2276,7 @@ export function columnParentPath(col) {
 
 /** Apply a parent path (above the leaf) to one column. */
 export function withParentPath(col, parents) {
-  const leaf = col?.name || columnHeaderPath(col).slice(-1)[0] || 'Column'
+  const leaf = columnLeafLabel(col)
   const clean = (parents || []).map((p) => String(p || '').trim()).filter(Boolean)
   if (!clean.length) {
     return { ...col, name: leaf, header_group: null, header_path: [leaf] }
@@ -1956,7 +2436,7 @@ export function notifyTableEdited(jobId, tableId, edits) {
 /** Close the editor tab, or fall back to the review page if the browser blocks window.close(). */
 export function closeEditorWindow(jobId) {
   if (typeof window === 'undefined') return
-  const reviewUrl = `/console/review/${encodeURIComponent(jobId || '')}`
+  const reviewUrl = `/console/review?jobId=${encodeURIComponent(jobId || '')}`
   try {
     window.close()
   } catch {

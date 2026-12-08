@@ -58,6 +58,28 @@ def _get(record: dict, key: str) -> str:
     return str(val).strip() if val is not None else ""
 
 
+def _dict_get_ci(record: dict, *keys: str):
+    """Case-insensitive header lookup (first non-empty match wins).
+
+    Header labels in NMDS/SDG exports vary in casing (e.g. ``Concept name``
+    vs ``Concept Name``); exact ``dict.get`` misses those rows.
+    """
+    if not record:
+        return None
+    by_lower = {}
+    for k, v in record.items():
+        if k is None:
+            continue
+        lk = str(k).strip().lower()
+        if lk not in by_lower:
+            by_lower[lk] = v
+    for key in keys:
+        val = by_lower.get(str(key).strip().lower())
+        if val is not None and val != "":
+            return val
+    return None
+
+
 def _parse_catalogue_summary_from_wb(wb) -> dict:
     if "catalogue_summary" not in wb.sheetnames:
         raise ValueError("No 'catalogue_summary' sheet found in this workbook")
@@ -107,25 +129,16 @@ def parse_inventory(wb) -> list:
 def _concepts_from_dicts(dicts: list) -> list:
     out = []
     for r in dicts:
-        # Support NMDS headers and SDG / UN-style variants.
-        concept = (
-            r.get("Concept Name")
-            or r.get("Concept")
-            or r.get("Field")
-            or r.get("Name")
-        )
-        code = r.get("Code") or r.get("SDG Code") or r.get("Field Code") or ""
-        details = (
-            r.get("Details (Summary)")
-            or r.get("Details")
-            or r.get("Summary")
-            or r.get("Value")
-            or r.get("Description")
+        # Support NMDS headers and SDG / UN-style variants (case-insensitive).
+        concept = _dict_get_ci(r, "Concept Name", "Concept", "Field", "Name")
+        code = _dict_get_ci(r, "Code", "SDG Code", "Field Code") or ""
+        details = _dict_get_ci(
+            r, "Details (Summary)", "Details", "Summary", "Value", "Description"
         )
         if not concept and not code:
             continue
         row = {
-            "item_no": r.get("Item No") or r.get("Item") or r.get("No") or "",
+            "item_no": _dict_get_ci(r, "Item No", "Item", "No") or "",
             "concept": str(concept).strip() if concept else "",
             "details": details,
         }

@@ -16,6 +16,46 @@ _COL_NUM_RE = re.compile(r"^\(\d+\)$")
 
 _BARE_INDEX_RE = re.compile(r"^\d{1,2}$")
 
+def _is_nearly_consecutive_col_index(nums: Sequence[int]) -> bool:
+    """True for 1..N with at most a small gap (PyMuPDF often drops one index)."""
+    if len(nums) < 3:
+        return False
+    if min(nums) != 1:
+        return False
+    if len(nums) != len(set(nums)):
+        return False
+    hi = max(nums)
+    present = set(nums)
+    if len(present) < max(3, int(0.75 * hi)):
+        return False
+    missing = set(range(1, hi + 1)) - present
+    return len(missing) <= max(1, hi // 10)
+
+
+def _col_index_nums_from_row(row: Sequence[Any]) -> Optional[List[int]]:
+    """Parse bare / lightly glued column-index tokens from a row."""
+    nums: List[int] = []
+    for v in row:
+        s = _cell_str(v)
+        if not s:
+            continue
+        if _COL_NUM_RE.match(s):
+            try:
+                nums.append(int(s.strip("()")))
+            except ValueError:
+                return None
+            continue
+        if _BARE_INDEX_RE.match(s):
+            nums.append(int(s))
+            continue
+        parts = s.split()
+        if len(parts) >= 2 and all(_BARE_INDEX_RE.match(p) for p in parts):
+            nums.extend(int(p) for p in parts)
+            continue
+        return None
+    return nums
+
+
 def _row_is_column_number_strip(row: Sequence[Any], n_cols: int) -> bool:
     """True for '(1)(2)(3)' or bare 1..N reference strips under headers."""
     non_empty = [v for v in row if _cell_str(v)]
@@ -24,18 +64,13 @@ def _row_is_column_number_strip(row: Sequence[Any], n_cols: int) -> bool:
     paren_hits = sum(1 for v in non_empty if _COL_NUM_RE.match(_cell_str(v)))
     if paren_hits > len(non_empty) * 0.5:
         return True
-    if len(non_empty) < max(3, int(n_cols * 0.6)):
+    nums = _col_index_nums_from_row(row)
+    if not nums or len(nums) < max(3, int(n_cols * 0.55)):
         return False
-    if not all(_BARE_INDEX_RE.match(_cell_str(v)) for v in non_empty):
-        return False
-    try:
-        nums = [int(_cell_str(v)) for v in non_empty]
-    except ValueError:
-        return False
-    # Contiguous index strip (1..N, or 3..25 under measure columns only).
-    if not nums:
-        return False
-    return all(nums[i] == nums[0] + i for i in range(len(nums)))
+    if nums == list(range(1, len(nums) + 1)):
+        return True
+    # e.g. 1,2,,4,…,13 when column 3's index cell was blank in the extract.
+    return _is_nearly_consecutive_col_index(nums)
 
 _OPEN_CODE_RE = re.compile(r"^[<>]=?\s*\d+\+?$|^\d+\+$")
 
@@ -44,18 +79,26 @@ _UNIT_GROUP_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Allow ``&`` / ``and`` in compound ids (e.g. ``TABLE : A-1 & A-2``).
 _TABLE_BANNER_RE = re.compile(
-    r"^(?:table\s*[:.\-–—]?\s*[a-z0-9][\w\s.\-–—/&]*|"
+    r"^(?:table\s*[:.\-–—]?\s*[a-z0-9][\w\s.\-–—/]*|"
     r"statement\s*[:.\-–—]?\s*\d+|"
     r"annex(?:ure)?\s*[:.\-–—]?\s*[a-z0-9]+)$",
     re.IGNORECASE,
 )
 
 # Bare CRS / vital-stats codes used as full-width id banners (D-14, B-6).
+# Hyphen is optional here so caption/header helpers still accept ``D14``.
 _SHORT_TABLE_CODE_RE = re.compile(
     r"^(?:TABLE\s*[:.\-–—]?\s*)?"
     r"(?P<code>[A-Z]{1,3})\s*[-–—]?\s*(?P<num>\d+(?:\.\d+)?)\s*$",
+    re.IGNORECASE,
+)
+
+# Mid-grid table splits must require a hyphen (D-14 / B-6). Bare ``E48`` /
+# ``A20`` codes are often disease/cause serials in the S.No. column.
+_HYPHENATED_SHORT_TABLE_CODE_RE = re.compile(
+    r"^(?:TABLE\s*[:.\-–—]?\s*)?"
+    r"(?P<code>[A-Z]{1,3})\s*[-–—]\s*(?P<num>\d+(?:\.\d+)?)\s*$",
     re.IGNORECASE,
 )
 
@@ -64,17 +107,14 @@ _DOC_KIND_RE = (
 )
 
 _TABLE_ID_TOKEN_RE = r"[A-Z0-9][\w.\-–—/]*"
-# One or more id tokens joined by ``&`` / ``and`` / ``,`` / ``/`` (A-1 & A-2).
-_TABLE_ID_JOIN_RE = r"(?:\s*(?:&|and|,|/)\s*)"
+
 _TABLE_ID_CORE_RE = (
-    rf"(?:{_TABLE_ID_TOKEN_RE}(?:{_TABLE_ID_JOIN_RE}{_TABLE_ID_TOKEN_RE})*"
-    rf"(?:\s*\([^)]{{0,48}}\))?|\([^)]{{1,48}}\))"
+    rf"(?:{_TABLE_ID_TOKEN_RE}(?:\s*\([^)]{{0,48}}\))?|\([^)]{{1,48}}\))"
 )
 
 _TABLE_ID_ONLY_RE = re.compile(
     rf"^(?:{_DOC_KIND_RE}\s*[:.\-–—]?\s*{_TABLE_ID_CORE_RE}"
-    rf"|[A-Z]{{1,3}}\s*[-–—]?\s*\d+(?:\.\d+)?(?:{_TABLE_ID_JOIN_RE}"
-    rf"[A-Z]{{1,3}}\s*[-–—]?\s*\d+(?:\.\d+)?)*)\s*$",
+    rf"|[A-Z]{{1,3}}\s*[-–—]?\s*\d+(?:\.\d+)?)\s*$",
     re.IGNORECASE,
 )
 
@@ -266,6 +306,26 @@ def _is_table_id_only(label: str) -> bool:
         return True
     return bool(len(s) <= 40 and _SHORT_TABLE_CODE_RE.match(s))
 
+
+def _is_mid_grid_table_split_id(label: str) -> bool:
+    """Caption ids that may start a *new* physical table mid-extract.
+
+    Stricter than ``_is_table_id_only``: bare letter+digits (``E48``, ``A20``)
+    match disease/cause serials and must not split a single ruled grid.
+    Accept ``TABLE: …`` / Statement banners and hyphenated short codes
+    (``D-14``, ``B-6``).
+    """
+    s = _cell_str(label)
+    if not s:
+        return False
+    if _TABLE_BANNER_RE.match(s):
+        return True
+    if re.match(rf"^{_DOC_KIND_RE}\b", s, re.IGNORECASE):
+        return bool(_TABLE_ID_ONLY_RE.match(s) or _TABLE_ID_THEN_TITLE_RE.match(s))
+    if len(s) <= 40 and _HYPHENATED_SHORT_TABLE_CODE_RE.match(s):
+        return True
+    return False
+
 def _is_descriptive_in_grid_title(label: str) -> bool:
     """
     True when text looks like a descriptive table caption (not a short id,
@@ -273,6 +333,12 @@ def _is_descriptive_in_grid_title(label: str) -> bool:
     """
     s = _cell_str(label)
     if not s:
+        return False
+    from app.services.extraction.pdf.confidence_validation.title_infer import (
+        title_is_misleading,
+    )
+
+    if title_is_misleading(s):
         return False
     if _is_table_id_only(s):
         return False
@@ -316,6 +382,12 @@ def _is_in_grid_subtitle(label: str) -> bool:
     s = _cell_str(label)
     if not s:
         return False
+    from app.services.extraction.pdf.confidence_validation.title_infer import (
+        title_is_misleading,
+    )
+
+    if title_is_misleading(s):
+        return False
     if _is_table_id_only(s) or _UNIT_GROUP_RE.match(s):
         return False
     if _looks_like_column_list_banner(s):
@@ -336,34 +408,15 @@ def _is_in_grid_subtitle(label: str) -> bool:
     return True
 
 def _looks_like_column_list_banner(label: str) -> bool:
-    """Comma/slash-separated field lists that belong in headers, not titles.
-
-    Keeps real CRS captions that use commas inside a long phrase, e.g.
-    ``POPULATION, REGISTRATION UNITS, MONTHLY RETURNS DUE AND RECEIVED (…)``.
-    Those have at least one multi-word clause; true column lists are short
-    field names like ``Scheme name, beneficiaries, budget``.
-    """
+    """Comma/slash-separated field lists that belong in headers, not titles."""
     s = _cell_str(label)
     if not s:
         return False
     parts = [p.strip() for p in re.split(r"[,;/|]", s) if p.strip()]
     if len(parts) < 2:
         return False
-    # Any long clause → descriptive caption, not a header field list.
-    if any(len(p.split()) > 5 for p in parts):
-        return False
-    if sum(len(p.split()) for p in parts) >= 10:
-        return False
-    # ALL-CAPS vital-stats captions with commas are titles, not col lists.
-    letters = [c for c in s if c.isalpha()]
-    if (
-        len(s) >= 40
-        and letters
-        and sum(1 for c in letters if c.isupper()) / len(letters) >= 0.7
-    ):
-        return False
     shortish = sum(1 for p in parts if len(p) <= 40 and len(p.split()) <= 5)
-    return shortish == len(parts) and len(s) <= 160
+    return shortish >= max(2, len(parts) - 1) and len(s) <= 160
 
 def extract_in_grid_caption(
     rows: Optional[List[List[Any]]],
@@ -508,6 +561,7 @@ __all__ = [
     "_is_descriptive_in_grid_title",
     "_is_in_grid_subtitle",
     "_is_measurement_number",
+    "_is_mid_grid_table_split_id",
     "_is_numeric_cell",
     "_is_table_id_only",
     "extract_in_grid_caption",

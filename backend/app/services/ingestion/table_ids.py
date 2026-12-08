@@ -24,7 +24,12 @@ DEFAULT_DATASET_ID_CONFIG: Dict[str, str] = {
 STATISTICS_SHORT_FORMS: Dict[str, str] = {
     "Vital Statistics": "VS",
     "Labour Statistics": "LS",
+    "Education Statistics": "ES",
+    "Health Statistics": "HS",
+    "Transport Statistics": "TS",
+    "Economic Accounts": "EA",
     "Industrial Statistics": "IS",
+    "Mining, Manufacturing, Construction": "MMC",
 }
 
 # Zero-padded sequence width for published catalogue ids.

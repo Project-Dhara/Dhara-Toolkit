@@ -1,4 +1,4 @@
-// NMDS 2.0 concept metadata template — one row per "Concept Name" from the
+// NMDS concept metadata template — one row per "Concept Name" from the
 // standard nmds_concept_meta_data sheet. Rows with no `parent` are section
 // headers (rendered as dividers, no input); the rest are fields the user
 // fills in (or that get prefilled from an uploaded concept metadata file).
@@ -78,10 +78,38 @@ export function emptyNmdsFields() {
   return fields
 }
 
-export function isNmdsFieldsComplete(fields) {
-  return NMDS_CONCEPT_TEMPLATE
-    .filter((row) => !row.section)
-    .every((row) => (fields[row.concept] || '').trim())
+/**
+ * True when every required NMDS concept has a value.
+ *
+ * `required` may be:
+ * - null / omitted → every concept required (legacy behaviour)
+ * - string[] of concept names → those concepts only (`[]` = nothing required)
+ * - string[] of section item_nos (legacy) → all concepts under those sections
+ */
+export function isNmdsFieldsComplete(fields, required = null) {
+  if (!Array.isArray(required)) {
+    return NMDS_CONCEPT_TEMPLATE
+      .filter((row) => !row.section)
+      .every((row) => (fields?.[row.concept] || '').trim())
+  }
+  if (!required.length) return true
+
+  const requiredSet = new Set(required.map(String))
+  const looksLikeSections = [...requiredSet].every((key) => /^\d+$/.test(key))
+  if (looksLikeSections) {
+    let currentSection = null
+    for (const row of NMDS_CONCEPT_TEMPLATE) {
+      if (row.section) {
+        currentSection = String(row.item_no)
+        continue
+      }
+      if (currentSection && !requiredSet.has(currentSection)) continue
+      if (!(fields?.[row.concept] || '').trim()) return false
+    }
+    return true
+  }
+
+  return [...requiredSet].every((concept) => (fields?.[concept] || '').trim())
 }
 
 // Turns the {concept: details} field map back into the flat list shape the

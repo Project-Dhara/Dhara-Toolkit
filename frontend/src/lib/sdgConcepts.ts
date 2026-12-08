@@ -46,10 +46,20 @@ export function emptySdgFields() {
   return fields
 }
 
-export function isSdgFieldsComplete(fields) {
-  return SDG_CONCEPT_TEMPLATE
-    .filter((row) => !row.section)
-    .every((row) => (fields[row.concept] || '').trim())
+/**
+ * True when every required SDG concept has a value.
+ * `requiredConcepts` omitted → every field required; `[]` → nothing required.
+ */
+export function isSdgFieldsComplete(fields, requiredConcepts = null) {
+  const rows = SDG_CONCEPT_TEMPLATE.filter((row) => !row.section)
+  if (!Array.isArray(requiredConcepts)) {
+    return rows.every((row) => (fields?.[row.concept] || '').trim())
+  }
+  if (!requiredConcepts.length) return true
+  const required = new Set(requiredConcepts.map(String))
+  return rows
+    .filter((row) => required.has(row.concept))
+    .every((row) => (fields?.[row.concept] || '').trim())
 }
 
 export function sdgFieldsToList(fields) {
@@ -90,5 +100,6 @@ export const SDG_METADATA_COLUMNS = SDG_CONCEPT_TEMPLATE.filter((row) => !row.se
   code: row.code,
   type: 'long',
   placeholder: SDG_FIELD_PLACEHOLDERS[row.concept] || `Details for ${row.concept}`,
-  required: true,
+  // Required flags come from Settings → Metadata configuration (SDG).
+  required: false,
 }))

@@ -1,8 +1,9 @@
 'use client'
 
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, Upload } from 'lucide-react'
 import { NMDS_TOPICS } from '../../lib/nmdsConcepts'
+import { getNmdsRequiredFields, getSdgRequiredFields } from '../../lib/settingsConfig'
 import Button from '../ui/Button'
 import { REQUIRED_EMPTY_INPUT_CLASS } from './MetadataSheetGrid'
 
@@ -49,12 +50,20 @@ export default function NmdsConceptFields({
 }) {
   const [topicIndex, setTopicIndex] = useState(0)
   const fileInputRef = useRef(null)
+  const requiredConcepts = useMemo(() => {
+    const map = String(standardName || '').toUpperCase() === 'SDG'
+      ? getSdgRequiredFields()
+      : getNmdsRequiredFields()
+    return new Set(Object.keys(map).filter((key) => Boolean(map[key])))
+  }, [standardName])
   const safeIndex = Math.min(topicIndex, Math.max(0, topics.length - 1))
   const topic = topics[safeIndex]
   const isLast = safeIndex === topics.length - 1
 
   if (!topic) return null
 
+  const requiredInTopic = topic.items.filter((r) => requiredConcepts.has(r.concept))
+  const filledRequiredInTopic = requiredInTopic.filter((r) => (fields[r.concept] || '').trim()).length
   const filledInTopic = topic.items.filter((r) => (fields[r.concept] || '').trim()).length
   const filledCount = Object.values(fields || {}).filter((v) => String(v || '').trim()).length
 
@@ -85,15 +94,17 @@ export default function NmdsConceptFields({
 
       <div className="grid flex-none grid-cols-5 gap-1.5 p-px max-[900px]:grid-cols-3 max-[560px]:grid-cols-2">
         {topics.map((t, i) => {
-          const filled = t.items.filter((r) => (fields[r.concept] || '').trim()).length
+          const requiredItems = t.items.filter((r) => requiredConcepts.has(r.concept))
+          const filledRequired = requiredItems.filter((r) => (fields[r.concept] || '').trim()).length
           const active = i === safeIndex
-          const done = filled === t.items.length
-          const unfilled = !done
+          const hasRequired = requiredItems.length > 0
+          const done = !hasRequired || filledRequired === requiredItems.length
+          const unfilled = hasRequired && !done
           return (
             <button
               key={t.item_no || t.title}
               type="button"
-              title={t.title}
+              title={hasRequired ? t.title : `${t.title} (optional)`}
               className={`dhara-tab flex min-w-0 items-center gap-1.5 rounded-full px-2 py-1 pl-1.5 font-sans text-[11px] font-medium leading-none ${
                 active
                   ? 'border-transparent bg-teal-deep text-cream'
@@ -118,7 +129,10 @@ export default function NmdsConceptFields({
               {topic.code ? <span className="ml-1.5 text-[12px] font-semibold text-ink-soft">({topic.code})</span> : null}
             </div>
             <div className="whitespace-nowrap text-[12.5px] text-ink-soft">
-              Topic {safeIndex + 1} of {topics.length} · {filledInTopic}/{topic.items.length} filled
+              Topic {safeIndex + 1} of {topics.length}
+              {requiredInTopic.length
+                ? ` · ${filledRequiredInTopic}/${requiredInTopic.length} required`
+                : ` · ${filledInTopic}/${topic.items.length} filled`}
             </div>
           </div>
           <p className="m-0 text-[12px] leading-snug text-ink-soft">
@@ -129,13 +143,14 @@ export default function NmdsConceptFields({
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1">
           {topic.items.map((row) => {
             const value = fields[row.concept] || ''
-            const missing = !value.trim()
+            const fieldRequired = requiredConcepts.has(row.concept)
+            const missing = fieldRequired && !value.trim()
             return (
               <label className="flex flex-col gap-1" key={row.item_no || row.concept}>
                 <span className="font-sans text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
                   {row.item_no ? `${row.item_no}. ` : ''}{row.concept}
                   {row.code ? <span className="ml-1 font-medium normal-case tracking-normal">({row.code})</span> : null}
-                  {' *'}
+                  {fieldRequired ? ' *' : ''}
                 </span>
                 <GrowingTextarea
                   value={value}
