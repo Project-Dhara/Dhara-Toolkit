@@ -1,16 +1,16 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Check, ChevronDown, Copy, Download, FileText, Loader2, Tags } from 'lucide-react'
+import { Check, ChevronDown, Copy, Download, FileText, Loader2, Tags, Terminal } from 'lucide-react'
 import { getToken } from '../../lib/auth'
 import { downloadCatalogueGroupZip } from '../../lib/catalogueDownload'
 import { useApp } from '../../context/AppContext'
-import { publicMcpUrl } from '../../lib/publicUrls'
+import { publicApiDatasetsUrl, publicMcpUrl } from '../../lib/publicUrls'
 
 const MCP_TOOLS = ['search_datasets', 'get_table', 'get_metadata']
 
-const TABS = ['summary', 'metadata']
-const TAB_ICONS = { summary: FileText, metadata: Tags }
+const TABS = ['summary', 'metadata', 'api']
+const TAB_ICONS = { summary: FileText, metadata: Tags, api: Terminal }
 
 /** Conventional catalogue list sorts — replaces the long classification-facet filter. */
 const SORT_OPTIONS = [
@@ -180,6 +180,24 @@ function MetaCard({ label, value, wide }) {
   )
 }
 
+function EndpointCard({ label, url, copied, copyLabel, onCopy, hint, children }) {
+  return (
+    <div className="flex flex-col gap-3">
+      {hint && <p className="m-0 text-sm leading-relaxed text-ink-soft">{hint}</p>}
+      <div className={`${metaCardClass} col-span-2 gap-2.5 border-l-[3px] border-l-teal-deep`}>
+        <div className={metaCardLabelClass}>{label}</div>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <code className="min-w-0 flex-1 break-all rounded-md bg-white/70 px-2.5 py-1.5 font-mono text-[12.5px] leading-snug text-teal-deep">{url}</code>
+          <button type="button" className={copyBtnClass} onClick={onCopy}>
+            {copied === copyLabel ? (<><Check className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden /> Copied</>) : (<><Copy className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /> Copy</>)}
+          </button>
+        </div>
+      </div>
+      {children}
+    </div>
+  )
+}
+
 async function downloadGroupZip(metadataId, title, setDownloading) {
   setDownloading(true)
   try {
@@ -242,6 +260,7 @@ export default function Catalogue() {
   }
 
   const mcpUrl = publicMcpUrl()
+  const apiUrl = sel ? publicApiDatasetsUrl(sel.metadata_id || sel.id) : ''
 
   return (
     <div className="cat-screen flex flex-1 min-h-0 flex-col gap-3.5 overflow-hidden">
@@ -520,6 +539,25 @@ export default function Catalogue() {
                       )}
                     </div>
                   )}
+                </div>
+              )}
+
+              {tab === 'api' && (
+                <div className="flex flex-col gap-3.5">
+                  <EndpointCard
+                    label="Release tables endpoint"
+                    url={apiUrl}
+                    copied={copied}
+                    copyLabel="api"
+                    onCopy={() => copy('api', apiUrl)}
+                    hint="List tables that belong to this published group."
+                  >
+                    <div className={`${tagListClass} pt-0`}>
+                      <span className={tagChipClass}>GET</span>
+                      <span className={tagChipClass}>JSON</span>
+                      <span className={tagChipClass}>metadata_id</span>
+                    </div>
+                  </EndpointCard>
                 </div>
               )}
 
