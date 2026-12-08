@@ -21,9 +21,11 @@ import {
   selectionRect,
   tableSourceType,
   tableSupportsPdfReference,
+  tableSupportsSpreadsheetReference,
+  referenceSourceLabel,
 } from '../../lib/pdfReviewHelpers'
 import { AutoGrowTextarea, EditorToolBtn, ExtractedDataCell } from './ExtractedTableGrid'
-import { EditorZoomControls, PdfTableSnapshot } from './PdfReferenceViewer'
+import { EditorZoomControls, SourceReferenceSnapshot } from './PdfReferenceViewer'
 
 /**
  * Full spreadsheet editor: edit cells/headers, resize columns,
@@ -79,7 +81,9 @@ export function TableEditModal({
   const [sel, setSel] = useState(null)
   const [hdrSel, setHdrSel] = useState(null) // { start, end, levelIdx }
   const [dropHint, setDropHint] = useState(null) // { index, mode }
-  const canComparePdf = Boolean(jobId) && tableSupportsPdfReference(table)
+  const spreadsheetSource = tableSupportsSpreadsheetReference(table)
+  const sourceLabel = referenceSourceLabel(table)
+  const canComparePdf = Boolean(jobId) && (tableSupportsPdfReference(table) || spreadsheetSource)
   const [comparePdf, setComparePdf] = useState(false)
   const [showCompareTip, setShowCompareTip] = useState(variant === 'page' && canComparePdf)
   const [interactionMode, setInteractionMode] = useState('edit') // 'edit' | 'view'
@@ -518,11 +522,11 @@ export function TableEditModal({
                       ? 'border-teal bg-sage text-teal'
                       : 'border-line bg-white text-ink-soft hover:border-teal hover:text-teal'
                 }`}
-                title="Show PDF snapshot beside the editable table"
+                title={`Show ${sourceLabel} snapshot beside the editable table`}
                 aria-describedby={showCompareTip ? 'compare-pdf-tip' : undefined}
               >
                 <Columns2 className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
-                Compare PDF
+                Compare {sourceLabel}
               </button>
               {showCompareTip ? (
                 <div
@@ -532,7 +536,7 @@ export function TableEditModal({
                 >
                   <p className="text-[12px] leading-snug text-ink">
                     Want to check extraction against the source? Turn on{' '}
-                    <span className="font-semibold text-teal">Compare PDF</span> anytime.
+                    <span className="font-semibold text-teal">Compare {sourceLabel}</span> anytime.
                   </p>
                   <button
                     type="button"
@@ -690,14 +694,17 @@ export function TableEditModal({
                 }}
               >
                 <div className="flex flex-shrink-0 items-center justify-between gap-2 border-b border-line px-3 py-1.5">
-                  <div className="text-[11px] font-bold uppercase tracking-wide text-ink-soft">PDF source</div>
+                  <div className="text-[11px] font-bold uppercase tracking-wide text-ink-soft">{sourceLabel} source</div>
                   <div className="flex items-center gap-2">
-                    <EditorZoomControls zoom={pdfZoom} onChange={setPdfZoom} label="PDF zoom" />
-                    <span className="text-[11px] text-ink-soft">Page {table.page}</span>
+                    <EditorZoomControls zoom={pdfZoom} onChange={setPdfZoom} label={`${sourceLabel} zoom`} />
+                    {!spreadsheetSource ? (
+                      <span className="text-[11px] text-ink-soft">Page {table.page}</span>
+                    ) : null}
                   </div>
                 </div>
                 <div ref={pdfPaneRef} className="min-h-0 flex-1 overflow-auto p-2">
-                  <PdfTableSnapshot
+                  <SourceReferenceSnapshot
+                    sourceKind={spreadsheetSource ? 'spreadsheet' : 'pdf'}
                     jobId={jobId}
                     tableId={table.table_id}
                     maxHeightClass="max-h-none"

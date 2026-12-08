@@ -25,7 +25,7 @@ export const STATUS_TRANSITIONS = {
     title: 'Preparing metadata',
     subtitle: 'Auto-filling catalogue fields for each group — this can take a moment.',
     steps: [
-      { key: 'check', label: 'Checking that every table is in a group' },
+      { key: 'check', label: 'Preparing product groups (optional)' },
       { key: 'fill', label: 'Auto-filling metadata from Know Your Dataset' },
       { key: 'open', label: 'Opening the metadata workspace' },
     ],

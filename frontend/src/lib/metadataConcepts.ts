@@ -16,7 +16,12 @@ import {
   SDG_TOPICS,
   sdgFieldsToList,
 } from './sdgConcepts'
-import { getMetadataStandard, type MetadataStandard } from './settingsConfig'
+import {
+  getMetadataStandard,
+  getNmdsRequiredConcepts,
+  getSdgRequiredConcepts,
+  type MetadataStandard,
+} from './settingsConfig'
 
 export function getConceptStandardConfig(standard?: MetadataStandard) {
   const resolved = standard || getMetadataStandard()
@@ -29,7 +34,8 @@ export function getConceptStandardConfig(standard?: MetadataStandard) {
       template: SDG_CONCEPT_TEMPLATE,
       placeholders: SDG_FIELD_PLACEHOLDERS,
       emptyFields: emptySdgFields,
-      isComplete: isSdgFieldsComplete,
+      // Read Settings at call time so Batch Review picks up saved field toggles.
+      isComplete: (fields) => isSdgFieldsComplete(fields, getSdgRequiredConcepts()),
       fieldsToList: sdgFieldsToList,
       mergeConcepts: mergeSdgConcepts,
       knownConcepts: new Set(SDG_CONCEPT_TEMPLATE.filter((r) => !r.section).map((r) => r.concept)),
@@ -45,7 +51,8 @@ export function getConceptStandardConfig(standard?: MetadataStandard) {
     template: NMDS_CONCEPT_TEMPLATE,
     placeholders: {},
     emptyFields: emptyNmdsFields,
-    isComplete: isNmdsFieldsComplete,
+    // Read Settings at call time so Batch Review picks up saved field toggles.
+    isComplete: (fields) => isNmdsFieldsComplete(fields, getNmdsRequiredConcepts()),
     fieldsToList: nmdsFieldsToList,
     mergeConcepts: mergeNmdsConcepts,
     knownConcepts: new Set(NMDS_CONCEPT_TEMPLATE.filter((r) => !r.section).map((r) => r.concept)),

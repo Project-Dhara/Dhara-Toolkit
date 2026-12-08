@@ -10,6 +10,8 @@ import { getMetadataStandard } from '../../lib/settingsConfig'
 import { stageIndexForStep } from './ConsoleStages'
 import {
   EMPTY_GROUP_METADATA,
+  countMatchResultTables,
+  ensureTablesGroupedForContinue,
   fillGroupMetadataForMatchResult,
   previewReviewStatus,
   baseTitle,
@@ -116,6 +118,10 @@ export function useConsolePipeline() {
     setMaxStepReached((m) => Math.max(m, step))
   }, [step])
 
+  // Set after Preview continue on a single-table extract — runs metadata
+  // continue with the latest matchResult (avoids a stale closure).
+  const [pendingMetaContinue, setPendingMetaContinue] = useState(false)
+
   // Peek at another stage's substeps without navigating — expand follows the
   // active stage, but a click can temporarily open a different one.
   const [expandedStage, setExpandedStage] = useState(() => stageIndexForStep(persisted?.step ?? 1))
@@ -196,25 +202,28 @@ export function useConsolePipeline() {
     revertToAutomaticBatchGrouping()
   }
 
-  // Every table must end up in a named group before moving on. Stage 4
-  // metadata autofill runs here (shared with PDF via fillGroupMetadataForMatchResult).
+  // Grouping is optional — unmatched tables become singleton groups on continue.
+  // Stage 4 metadata autofill runs here (shared with PDF via fillGroupMetadataForMatchResult).
   const requestContinueToMetadata = async () => {
-    if (matchResult?.unmatched_tables.length > 0) {
-      setGroupingToast('All tables must be assigned to a group with a group name before continuing.')
-      return
-    }
-    if (!matchResult?.groups?.length) {
-      setGroupingToast('Create at least one group before continuing to metadata.')
-      return
-    }
+    if (!matchResult) return
     if (metadataFilling || statusPage) return
 
+    const prepared = ensureTablesGroupedForContinue(matchResult)
+    const tableCount = (prepared.groups || []).reduce(
+      (n, g) => n + (g.matched_tables || []).length,
+      0,
+    )
+    if (!tableCount) {
+      setGroupingToast('No tables to continue with.')
+      return
+    }
+    setMatchResult(prepared)
     setMetadataFilling(true)
     setGroupingToast(null)
 
     const fillWork = async () => {
       try {
-        const filled = await fillGroupMetadataForMatchResult(matchResult, {
+        const filled = await fillGroupMetadataForMatchResult(prepared, {
           withAuthHeaders,
           withLlmKeyHeaders,
           getMetadataStandard,
@@ -341,6 +350,21 @@ export function useConsolePipeline() {
     patchTables(corrections)
     setManualGrouping(false)
     setEditingGroups(false)
+    // Single-table extracts: grouping is irrelevant — skip straight to metadata.
+    const tableCount = countMatchResultTables(matchResult)
+    if (tableCount <= 1) {
+      setStatusPage({
+        ...STATUS_TRANSITIONS.previewToGrouping,
+        title: 'Preparing metadata',
+        subtitle: 'One table found — skipping product grouping.',
+        key: 'previewSkipGrouping',
+        after: () => {
+          setStatusPage(null)
+          setPendingMetaContinue(true)
+        },
+      })
+      return
+    }
     setStatusPage({
       ...STATUS_TRANSITIONS.previewToGrouping,
       key: 'previewToGrouping',
@@ -350,6 +374,14 @@ export function useConsolePipeline() {
       },
     })
   }
+
+  useEffect(() => {
+    if (!pendingMetaContinue || !matchResult || metadataFilling || statusPage) return
+    setPendingMetaContinue(false)
+    void requestContinueToMetadata()
+    // requestContinueToMetadata is stable enough per render; intentional omit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingMetaContinue, matchResult, metadataFilling, statusPage])
 
   const publishFromClassify = () => {
     setStatusPage({

@@ -620,7 +620,8 @@ export default function GroupingWorkspace({
             <p className="m-0 text-[13px] font-medium text-[#c9610f]">
               <span className="inline-flex items-start gap-1.5">
                 <AlertTriangle className="mt-0.5 h-4 w-4 flex-none" strokeWidth={2} aria-hidden />
-                Every table must be assigned to a group with a group name before you continue. Use + Add group for a new group, then Move to assign tables.
+                Grouping is optional. Use + Add group and Move when several tables belong together.
+                Any leftover tables become their own groups when you continue.
               </span>
             </p>
           )}

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import NcoHierarchy from './NcoHierarchy'
+import { isStandardCode } from '../../../lib/classifyColumns'
 
 /** Merge primary + candidates + alternatives, deduped by code. */
 function candidateList(match) {
@@ -23,6 +24,8 @@ function candidateList(match) {
       code: match.code,
       level: match.level,
       title: match.title,
+      standard_id: match.standard_id,
+      ancestors: match.ancestors,
       division_code: match.division_code,
       division_title: match.division_title,
       subdivision_code: match.subdivision_code,
@@ -60,7 +63,13 @@ function pillLabel(candidate) {
   return String(candidate?.title || '').trim() || '—'
 }
 
-/** Restore pending picks from current row/match codes for multi-choice rows. */
+/**
+ * Seed Confirm picks when the panel opens.
+ *
+ * Only restore picks already written on the row (prior Confirm / high auto-fill).
+ * Unchosen suggestions — single or multi — stay out of pending until the steward
+ * explicitly selects them, so Confirm never fills rows they skipped.
+ */
 function seedPendingFromCodes(codes, ncoMatches) {
   const next = {}
   if (!ncoMatches || !Array.isArray(codes)) return next
@@ -69,17 +78,45 @@ function seedPendingFromCodes(codes, ncoMatches) {
     if (value == null || value === '') continue
     const m = ncoMatches[value]
     if (!m || m.status === 'not_an_occupation') continue
+    if (m.status === 'unmatched' && !String(m.code || '').trim()) continue
     const candidates = candidateList(m)
-    if (candidates.length <= 1) continue
-    const code = String(row.code || m.code || '').trim()
-    if (!code) continue
+    if (!candidates.length) continue
+
+    // Grid code only — never seed from the suggestion primary (m.code).
+    const code = String(row.code || '').trim()
+    if (!code || code === '-') continue
     const match = candidates.find((c) => String(c.code || '').trim() === code)
     if (match) next[value] = match
   }
   return next
 }
 
-/** Modal preview of NCO 2015 suggestions for the active occupation column. */
+function asCandidate(match) {
+  const list = candidateList(match)
+  return list[0] || null
+}
+
+/** Grid already has a real code applied (Confirm / auto-fill). */
+function isRowFilled(row) {
+  const code = String(row?.code || '').trim()
+  return Boolean(code && code !== '-' && isStandardCode(code))
+}
+
+/** Unconfirmed (still need a pick) first; stable order within each group. */
+function sortUnconfirmedFirst(rows) {
+  if (!Array.isArray(rows)) return []
+  return rows
+    .map((row, index) => ({ row, index }))
+    .sort((a, b) => {
+      const aDone = isRowFilled(a.row)
+      const bDone = isRowFilled(b.row)
+      if (aDone !== bDone) return aDone ? 1 : -1
+      return a.index - b.index
+    })
+    .map(({ row }) => row)
+}
+
+/** Modal preview of classification suggestions for the active column. */
 export default function NcoSuggestPanel({
   open,
   onClose,
@@ -96,9 +133,12 @@ export default function NcoSuggestPanel({
   onFillAiFallback,
   fillAiLoading = false,
   onConfirmPicks,
+  onClearPick,
   onStopWaiting,
   showStopWaiting = false,
+  classificationStandardName = 'classification',
 }) {
+  const standardName = String(classificationStandardName || '').trim() || 'classification'
   const [pendingByValue, setPendingByValue] = useState({})
 
   const matchesKey = useMemo(() => {
@@ -108,9 +148,11 @@ export default function NcoSuggestPanel({
 
   useEffect(() => {
     if (!open) return
-    // Seed from confirmed / current codes so reopening keeps picks highlighted.
+    // Seed once per open / new match set. Do not re-seed on every codes edit —
+    // clearing a filled row must not wipe other in-progress pending picks.
     setPendingByValue(seedPendingFromCodes(codes, ncoMatches))
-  }, [open, matchesKey, codes, ncoMatches])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: codes/ncoMatches via matchesKey/open
+  }, [open, matchesKey])
 
   useEffect(() => {
     if (!open) return undefined
@@ -123,26 +165,43 @@ export default function NcoSuggestPanel({
 
   const pendingCount = Object.keys(pendingByValue).length
 
+  const displayRows = useMemo(() => sortUnconfirmedFirst(codes), [codes])
+
   const handleConfirm = () => {
     // Parent closes the modal (and clears ncoPanelOpen) before applying picks.
     onConfirmPicks?.(pendingByValue)
   }
 
+  /** Drop a pending pick; if the grid already has that code, clear the table cell. */
+  const unselectValue = (value, candidateCode) => {
+    const row = (codes || []).find((r) => r.value === value)
+    const rowCode = String(row?.code || '').trim()
+    const code = String(candidateCode || '').trim()
+    const clearFilled = Boolean(rowCode && rowCode !== '-' && code && rowCode === code)
+    setPendingByValue((prev) => {
+      if (!prev[value]) return prev
+      const next = { ...prev }
+      delete next[value]
+      return next
+    })
+    if (clearFilled) onClearPick?.(value)
+  }
+
   const stageCopy = (() => {
     const stage = String(ncoStage || '').trim()
     if (stage === 'loading_model') return 'Loading embedding model…'
-    if (stage === 'preparing_index') return 'Preparing NCO index…'
+    if (stage === 'preparing_index') return `Preparing ${standardName} index…`
     if (stage === 'matching') {
       const done = ncoProgress?.done
       const total = ncoProgress?.total
       if (total != null && done != null) {
-        return `Matching occupations… (${done}/${total})`
+        return `Matching values… (${done}/${total})`
       }
-      return 'Matching occupations…'
+      return 'Matching values…'
     }
     if (stage === 'queued') return 'Queued — waiting for the processing service…'
     if (ncoWaitingMessage) return ncoWaitingMessage
-    return 'Matching occupation values to NCO 2015…'
+    return `Matching values to ${standardName}…`
   })()
 
   if (!open || typeof document === 'undefined') return null
@@ -161,12 +220,12 @@ export default function NcoSuggestPanel({
         <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
           <div className="min-w-0">
             <h2 id="nco-preview-title" className="m-0 text-[16px] font-bold text-ink">
-              NCO 2015 code suggestion
+              {standardName} code suggestion
             </h2>
             <p className="m-0 mt-1 max-w-[40rem] text-[13px] leading-snug text-ink-soft">
               {needsStandard
-                ? 'Occupation matching needs a classification standard selected in Settings. Or fill definitions with AI without NCO codes.'
-                : 'Compare each option’s hierarchy, pick one per highlighted row, then Confirm to fill Code and Definition.'}
+                ? 'Matching needs a classification standard selected in Settings. Or fill definitions with AI without classification codes.'
+                : 'Select each code you want to apply (chips or Select to apply), then Confirm. Unselected rows stay blank.'}
             </p>
           </div>
           <button
@@ -233,7 +292,7 @@ export default function NcoSuggestPanel({
                   </tr>
                 </thead>
                 <tbody>
-                  {codes.map((row) => {
+                  {displayRows.map((row) => {
                     const m = ncoMatches[row.value]
                     const notOccupation = m?.status === 'not_an_occupation'
                     const resolved = isResolvedMatch(m, row)
@@ -243,24 +302,38 @@ export default function NcoSuggestPanel({
                     // Reopen review: chips stay available under confirmed detail with distinct colors.
                     const needsPick = multiCandidates && !resolved
                     const pending = pendingByValue[row.value]
-                    const confirmedCode = String(row.code || m?.code || '').trim()
-                    const selectedCode = String(
-                      pending?.code || confirmedCode || '',
-                    ).trim()
+                    const singleCandidate = !multiCandidates && !notOccupation ? asCandidate(m) : null
+                    const needsReviewSingle = Boolean(
+                      singleCandidate
+                      && !resolved
+                      && m
+                      && !m.auto_fill
+                      && String(singleCandidate.code || '').trim(),
+                    )
+                    // Grid code (prior Confirm / auto-fill). Chip highlight follows pending only
+                    // so click-again can unselect without looking stuck on the old code.
+                    const confirmedCode = String(row.code || '').trim()
+                    const pendingCode = String(pending?.code || '').trim()
+                    const displayCode = pendingCode || (confirmedCode !== '-' ? confirmedCode : '')
                     const displayLevel = pending?.level || m?.level
                     const displayTitle = pending?.title || m?.title || (needsPick ? 'Choose a candidate' : '—')
                     const expanded = pending || (resolved ? m : null)
                     const showConfirmedDetail = resolved && !needsPick
                     return (
                       <tr
-                        className={needsPick ? 'bg-[#fff6e4]' : (notOccupation ? 'bg-[#f7f3ea]' : 'bg-white')}
+                        className={needsPick || needsReviewSingle ? 'bg-[#fff6e4]' : (notOccupation ? 'bg-[#f7f3ea]' : 'bg-white')}
                         key={row.value || row.code}
                       >
                         <td className="border-b border-[#f1ebdf] px-3 py-2.5 align-top text-[13px] font-semibold leading-snug text-ink break-words">
                           {row.value}
                           {needsPick && (
                             <div className="mt-1 text-[11px] font-semibold uppercase tracking-wide text-[#9a6700]">
-                              Multiple NCO codes — pick one
+                              Multiple {standardName} codes — pick one
+                            </div>
+                          )}
+                          {needsReviewSingle && (
+                            <div className="mt-1 text-[11px] font-semibold uppercase tracking-wide text-[#9a6700]">
+                              Review before Confirm
                             </div>
                           )}
                           {multiCandidates && resolved && (
@@ -278,7 +351,7 @@ export default function NcoSuggestPanel({
                           {notOccupation ? '—' : (displayLevel || '—')}
                         </td>
                         <td className="border-b border-[#f1ebdf] px-3 py-2.5 align-top text-[13px] font-semibold tabular-nums text-ink">
-                          {notOccupation ? '—' : (selectedCode || '—')}
+                          {notOccupation ? '—' : (displayCode || '—')}
                         </td>
                         <td className="border-b border-[#f1ebdf] px-3 py-2.5 align-top">
                           {notOccupation ? (
@@ -310,8 +383,34 @@ export default function NcoSuggestPanel({
                                   {m && (
                                     <div className="mt-0.5 text-[11.5px] leading-snug text-ink-soft">
                                       {m.confidence} confidence
-                                      {resolved ? ' · confirmed' : (m.auto_fill ? ' · auto-filled' : ' · review before using')}
+                                      {resolved
+                                        ? ' · confirmed'
+                                        : (m.auto_fill
+                                          ? ' · auto-filled'
+                                          : (pending ? ' · selected for Confirm' : ' · review before using'))}
                                     </div>
+                                  )}
+                                  {needsReviewSingle && singleCandidate && (
+                                    <button
+                                      type="button"
+                                      className={`mt-2 rounded-md border px-2.5 py-1 text-[12.5px] font-semibold transition-colors ${
+                                        pending
+                                          ? 'border-teal bg-sage/60 text-ink'
+                                          : 'border-[#e6d7a8] bg-white text-ink hover:border-teal/50 hover:bg-sage/40'
+                                      }`}
+                                      onClick={() => {
+                                        if (pending) {
+                                          unselectValue(row.value, pending.code || singleCandidate?.code)
+                                          return
+                                        }
+                                        setPendingByValue((prev) => ({
+                                          ...prev,
+                                          [row.value]: singleCandidate,
+                                        }))
+                                      }}
+                                    >
+                                      {pending ? 'Selected — click to unselect' : 'Select to apply'}
+                                    </button>
                                   )}
                                 </>
                               )}
@@ -320,16 +419,18 @@ export default function NcoSuggestPanel({
                                   <div className="flex flex-wrap gap-1.5">
                                     {candidates.map((c) => {
                                       const code = String(c.code || '').trim()
-                                      const picked = code && code === selectedCode
+                                      const picked = Boolean(code && code === pendingCode)
                                       const isConfirmedPick = Boolean(
                                         code
                                         && confirmedCode
+                                        && confirmedCode !== '-'
                                         && code === confirmedCode
-                                        && resolved,
+                                        && resolved
+                                        && picked,
                                       )
                                       const label = pillLabel(c)
                                       let chipClass = 'border-[#e6d7a8] bg-white text-ink hover:border-teal/50 hover:bg-sage/40'
-                                      if (isConfirmedPick && picked) {
+                                      if (isConfirmedPick) {
                                         chipClass = 'border-teal bg-teal text-white'
                                       } else if (picked) {
                                         chipClass = 'border-teal bg-sage/60 text-ink'
@@ -338,9 +439,16 @@ export default function NcoSuggestPanel({
                                         <button
                                           key={`${c.level || ''}-${code}`}
                                           type="button"
-                                          title={`${code} ${c.title || ''}`.trim()}
+                                          title={picked
+                                            ? `Click again to unselect · ${code} ${c.title || ''}`.trim()
+                                            : `${code} ${c.title || ''}`.trim()}
                                           className={`max-w-full truncate rounded-md border px-2.5 py-1 text-left text-[12.5px] font-semibold transition-colors ${chipClass}`}
                                           onClick={() => {
+                                            const curCode = String(pendingByValue[row.value]?.code || '').trim()
+                                            if (curCode && curCode === code) {
+                                              unselectValue(row.value, code)
+                                              return
+                                            }
                                             setPendingByValue((prev) => ({
                                               ...prev,
                                               [row.value]: c,
@@ -413,7 +521,7 @@ export default function NcoSuggestPanel({
           )}
           {!ncoLoading && !ncoMatches && !needsStandard && !ncoError && (
             <div className="text-[13px] text-ink-soft">
-              Run Suggest NCO codes to generate a preview.
+              {`Run Suggest ${standardName} codes to generate a preview.`}
             </div>
           )}
         </div>
@@ -423,7 +531,7 @@ export default function NcoSuggestPanel({
             <span className="text-[12.5px] text-ink-soft">
               {pendingCount
                 ? `${pendingCount} selected — Confirm to fill Code and Definition`
-                : 'Select options above, then Confirm'}
+                : 'Select suggestions above, then Confirm'}
             </span>
             <div className="flex items-center gap-2">
               <button

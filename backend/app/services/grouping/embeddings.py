@@ -310,8 +310,15 @@ def _propose_title_groups(tables: list[dict]) -> list[dict]:
         )
 
     # Untitled leftovers: each alone (steward may confirm suggested merges).
+    # Prefer dataset_id when present; table_id / row id are fallbacks only.
     for j, t in enumerate(untitled):
-        label = str(t.get("table_id") or t.get("id") or j + 1)
+        label = str(
+            t.get("dataset_id")
+            or t.get("unique_dataset_id")
+            or t.get("table_id")
+            or t.get("id")
+            or j + 1
+        )
         groups.append(
             {
                 "name": f"Untitled ({label})",

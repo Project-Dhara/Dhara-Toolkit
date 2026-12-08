@@ -363,6 +363,8 @@ async def get_dashboard(user: CurrentUser = Depends(require_user)):
                     if existing.get("extracted_table_count") is not None
                     else job.get("extracted_table_count")
                 ),
+                "parent_batch_id": existing.get("parent_batch_id")
+                or job.get("parent_batch_id"),
             }
             # Live mem job may have result tables before pdf_tables persist.
             if pdf_db[jid].get("extracted_table_count") is None and job.get("result") is not None:
@@ -375,6 +377,12 @@ async def get_dashboard(user: CurrentUser = Depends(require_user)):
     pdf_rows = []
     for jid, db in pdf_db.items():
         if str(db.get("status") or "") == "cancelled":
+            continue
+        # A file inside an upload batch is already covered by the batch row
+        # (which carries the pipeline progress); list it alone only if the
+        # batch itself is gone.
+        parent = db.get("parent_batch_id")
+        if parent and parent != jid and parent in pdf_db:
             continue
         row = _pdf_dashboard_row(
             {

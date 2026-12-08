@@ -37,6 +37,8 @@ import {
   tableHasMissingTitle,
   tableSourceType,
   tableSupportsPdfReference,
+  tableSupportsSpreadsheetReference,
+  referenceSourceLabel,
   tableSupportsStructureEditor,
   titleForEdit,
   unmergeAt,
@@ -128,6 +130,12 @@ export function TableDetail({
   const previewClipRef = useRef(null)
   // Title value when the field was focused — blur only commits if it changed.
   const titleAtFocusRef = useRef(null)
+  // While focused, do not push parent `table.title` back through titleForEdit
+  // (it rejects short / mid-edit strings and blanked the input on each keystroke).
+  const titleFocusedRef = useRef(false)
+  // Last title accepted by Save review (not live onTitleLive / blur patch).
+  // Live parent updates must not clear titleDirty or Save review never appears.
+  const titleBaselineRef = useRef(titleForEdit(table))
   draftRef.current = draft
   actionFlashRef.current = actionFlash
   undoStackRef.current = undoStack
@@ -137,6 +145,12 @@ export function TableDetail({
   const displayColumns = draft.columns
 
   useEffect(() => {
+    titleBaselineRef.current = titleForEdit(table)
+    setSaved(false)
+  }, [table.table_id])
+
+  useEffect(() => {
+    if (titleFocusedRef.current) return
     setDraft((prev) => ({ ...prev, title: titleForEdit(table) }))
   }, [table.title])
 
@@ -735,7 +749,7 @@ export function TableDetail({
   const vsTableRowsDirty = JSON.stringify(draft.rows) !== JSON.stringify(
     padRowsToColumns(table.rows || [], (table.columns || []).length),
   )
-  const titleDirty = (draft.title || '').trim() !== titleForEdit(table)
+  const titleDirty = (draft.title || '').trim() !== (titleBaselineRef.current || '').trim()
   const structureDirty = colsDirty || vsTableColsDirty || rowsDirty || vsTableRowsDirty
     || JSON.stringify(draft.cellMerges || []) !== JSON.stringify(table.cell_merges || [])
     || Boolean(draft.mergesExplicit) !== Boolean(table.cell_merges_explicit)
@@ -769,6 +783,7 @@ export function TableDetail({
       human_review_reason: null,
       bbox: table.bbox || null,
     })
+    titleBaselineRef.current = (draft.title || '').trim()
     setSaved(true)
   }
 
@@ -898,6 +913,7 @@ export function TableDetail({
           value={draft.title}
           placeholder="Add a table title"
           onFocus={(e) => {
+            titleFocusedRef.current = true
             titleAtFocusRef.current = (e.target.value || '').trim() || null
           }}
           onChange={(nextTitle) => {
@@ -906,6 +922,7 @@ export function TableDetail({
             onTitleLive?.(nextTitle.trim() || null)
           }}
           onBlur={(e) => {
+            titleFocusedRef.current = false
             const next = (e.target.value || '').trim() || null
             if (next === titleAtFocusRef.current) return
             onTitleCommit?.(next)
@@ -916,11 +933,13 @@ export function TableDetail({
 
       {table.description && <p className="text-[13px] text-ink-soft">{table.description}</p>}
 
-      {jobId && table.table_id && tableSupportsPdfReference(table) && (
+      {jobId && table.table_id && (tableSupportsPdfReference(table) || tableSupportsSpreadsheetReference(table)) && (
         <ReferenceComparePanel
           jobId={jobId}
           tableId={table.table_id}
           originalSnapshot={originalSnapshot}
+          sourceKind={tableSupportsSpreadsheetReference(table) ? 'spreadsheet' : 'pdf'}
+          sourceLabel={referenceSourceLabel(table)}
         />
       )}
 

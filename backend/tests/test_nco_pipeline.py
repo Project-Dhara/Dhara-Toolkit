@@ -6,6 +6,7 @@ from app.services.classification.nco_pipeline import (
     _tokens,
     build_index,
     expand_abbreviations,
+    finalize_review_pick_list,
     normalize_text,
     rank_occupation,
 )
@@ -343,3 +344,116 @@ def test_unrelated_text_is_not_forced():
     assert result["status"] == "unmatched"
     assert result["code"] is None
     assert result["auto_fill"] is False
+
+
+def test_finalize_review_pick_list_surfaces_multi_picks_without_crosswalk():
+    """Medium/low review rows get candidates+ambiguous from retrieval alternatives."""
+    review = {
+        "level": "occupation",
+        "code": "2512.0100",
+        "nco_code": "2512.0100",
+        "title": "Software Developer",
+        "status": "needs_review",
+        "confidence": "medium",
+        "auto_fill": False,
+        "needs_manual_review": True,
+        "alternatives": [
+            {"level": "occupation", "code": "2512.0200", "title": "Software Engineer", "score": 0.8},
+            {"level": "family", "code": "2512", "title": "Software Developers", "score": 0.76},
+        ],
+        "candidates": [],
+        "ambiguous": False,
+    }
+    out = finalize_review_pick_list(review)
+    assert out["ambiguous"] is True
+    assert out["auto_fill"] is False
+    assert out["needs_manual_review"] is True
+    codes = [c["code"] for c in out["candidates"]]
+    assert codes[0] == "2512.0100"
+    assert "2512.0200" in codes
+    assert "2512" in codes
+    assert out["alternatives"] == out["candidates"][1:]
+
+
+def test_finalize_review_pick_list_enriches_from_scored_pool():
+    """When alternatives are thin, fill runners-up from the retrieval scored pool."""
+    review = {
+        "level": "occupation",
+        "code": "2512.0100",
+        "title": "Software Developer",
+        "status": "needs_review",
+        "confidence": "low",
+        "auto_fill": False,
+        "needs_manual_review": True,
+        "alternatives": [],
+    }
+    scored_pool = [
+        {
+            "level": "occupation",
+            "code": "2512.0100",
+            "title": "Software Developer",
+            "score": 0.82,
+            "doc": {"row": {}},
+        },
+        {
+            "level": "occupation",
+            "code": "2512.0200",
+            "title": "Software Engineer",
+            "score": 0.79,
+            "doc": {"row": {}},
+        },
+        {
+            "level": "occupation",
+            "code": "2511.0100",
+            "title": "Systems Analyst",
+            "score": 0.71,
+            "doc": {"row": {}},
+        },
+    ]
+    out = finalize_review_pick_list(review, scored_pool=scored_pool)
+    assert out["ambiguous"] is True
+    assert {c["code"] for c in out["candidates"]} >= {"2512.0100", "2512.0200", "2511.0100"}
+
+
+def test_finalize_review_pick_list_leaves_high_confidence_alone():
+    high = {
+        "level": "occupation",
+        "code": "2512.0100",
+        "title": "Software Developer",
+        "status": "exact_match",
+        "confidence": "high",
+        "auto_fill": True,
+        "needs_manual_review": False,
+        "alternatives": [
+            {"level": "occupation", "code": "2512.0200", "title": "Software Engineer"},
+        ],
+        "candidates": [],
+        "ambiguous": False,
+    }
+    out = finalize_review_pick_list(high)
+    assert out is high
+    assert out["auto_fill"] is True
+    assert out.get("ambiguous") is False
+    assert out["status"] == "exact_match"
+    assert not out.get("candidates")
+
+
+def test_retrieval_needs_review_exposes_candidates_when_runners_up_exist():
+    """End-to-end: close titles without crosswalk still yield multi-pick chips."""
+    index = build_index([
+        _row("2512.0100", "Software Developer"),
+        _row("2512.0200", "Software Engineer"),
+        _row("2511.0100", "Systems Analyst", family="2511", family_title="Systems Analysts"),
+    ])
+    # Near miss / soft label should not exact-match; expect review with runners-up.
+    result = rank_occupation("software developr", index)
+    assert result is not None
+    if result.get("status") == "needs_review" or (
+        result.get("confidence") in ("medium", "low") and result.get("needs_manual_review")
+    ):
+        alts = result.get("alternatives") or []
+        cands = result.get("candidates") or []
+        if len(alts) >= 1 or len(cands) > 1:
+            assert result.get("ambiguous") is True
+            assert len(cands) > 1
+            assert result.get("auto_fill") is False

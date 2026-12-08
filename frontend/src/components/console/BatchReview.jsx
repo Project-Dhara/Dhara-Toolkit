@@ -10,6 +10,7 @@ import {
   datasetIdConfigPayload,
   getMetadataRequiredFields,
   getMetadataStandard,
+  getSdgRequiredFields,
 } from '../../lib/settingsConfig'
 import { fillGroupMetadataForMatchResult, warmMetadataLlm } from '../../lib/postPreview'
 import { onKydsChanged } from '../../lib/kydsEvents'
@@ -60,6 +61,35 @@ function conceptGroupLabel(group, groupIndex) {
   return group?.metadata?.title || group?.metadata?.Indicator || group?.metadata?.Goal || group?.file_name || `Group ${groupIndex + 1}`
 }
 
+/** True for blank / ``Untitled (…)`` / ``Untitled group`` placeholders. */
+function looksLikeUntitledGroupLabel(text) {
+  const t = String(text || '').trim()
+  if (!t) return true
+  return /^untitled(?:\s|\(|$)/i.test(t)
+}
+
+/**
+ * Catalogue / group title for push & sync.
+ * Prefer a real metadata or table title over ``Untitled (dataset_id)`` file_name
+ * placeholders (dataset ids stay on the table rows).
+ */
+function resolveCatalogueGroupTitle(group) {
+  const metaTitle = String(group?.metadata?.title || '').trim()
+  const fileName = String(group?.file_name || group?.name || '').trim()
+  let tableTitle = ''
+  for (const mt of group?.matched_tables || []) {
+    const name = String(mt?.table?.title || mt?.table?.table_name || '').trim()
+    if (name && !looksLikeUntitledGroupLabel(name)) {
+      tableTitle = name
+      break
+    }
+  }
+  if (metaTitle && !looksLikeUntitledGroupLabel(metaTitle)) return metaTitle
+  if (tableTitle) return tableTitle
+  if (fileName && !looksLikeUntitledGroupLabel(fileName)) return fileName
+  return metaTitle || fileName || tableTitle || ''
+}
+
 /** Keep steward overlays only — full rows are hydrated server-side from staging / pdf_store. */
 function slimTableForPush(table) {
   if (!table || typeof table !== 'object') return table
@@ -88,8 +118,10 @@ export default function BatchReview({
   const conceptConfig = useMemo(() => getConceptStandardConfig(getMetadataStandard()), [])
   const sheetColumns = useMemo(() => {
     const base = conceptConfig.sheetColumns || METADATA_COLUMNS
-    // SDG sheet already marks every concept required; NMDS merges Settings → Metadata configuration.
-    if (conceptConfig.usesSdgSheet) return base
+    // Both standards merge required flags from Settings → Metadata configuration.
+    if (conceptConfig.usesSdgSheet) {
+      return applyRequiredFieldsToColumns(base, getSdgRequiredFields())
+    }
     return applyRequiredFieldsToColumns(base, getMetadataRequiredFields())
   }, [conceptConfig])
   const sheetFieldKeys = useMemo(() => sheetColumns.map((c) => c.key), [sheetColumns])
@@ -660,11 +692,18 @@ export default function BatchReview({
       const conceptList = fieldsToList(conceptFields)
       let metadata = { ...(local.metadata || g.metadata || {}) }
       if (!usesSdgSheet) {
-        metadata.title = local.file_name || metadata.title || g.file_name || ''
+        const resolved = resolveCatalogueGroupTitle({ ...g, ...local, metadata })
+        if (resolved) metadata.title = resolved
       }
+      const resolvedName = resolveCatalogueGroupTitle({ ...g, ...local, metadata })
       return {
         ...g,
         ...local,
+        file_name: (
+          resolvedName && !looksLikeUntitledGroupLabel(resolvedName)
+            ? resolvedName
+            : (local.file_name || g.file_name)
+        ),
         metadata,
         concept_metadata: usesSdgSheet
           ? (local.concept_metadata || g.concept_metadata || conceptFields)
@@ -764,13 +803,14 @@ export default function BatchReview({
         const conceptFields = pushNmds[gi]?.fields || emptyFields()
         const conceptList = fieldsToList(conceptFields)
         let metadata = { ...(g.metadata || {}) }
-        // Catalogue title is the group name (not an editable sheet field).
-        metadata.title = g.file_name || metadata.title || ''
+        // Catalogue title prefers table / metadata title over Untitled placeholders.
+        const resolvedTitle = resolveCatalogueGroupTitle(g)
+        metadata.title = resolvedTitle || metadata.title || ''
         if (usesSdgSheet) {
           const catalogue = g.catalogue_metadata || {}
           metadata = {
             ...catalogue,
-            title: g.file_name || catalogue.title || conceptFields.Indicator || conceptFields.Goal || '',
+            title: resolvedTitle || catalogue.title || conceptFields.Indicator || conceptFields.Goal || '',
             description: catalogue.description || conceptFields.Target || '',
             data_source: catalogue.data_source || conceptFields['International organisations(s) responsible for global monitoring'] || '',
             last_updated: catalogue.last_updated || conceptFields['Metadata update'] || '',
@@ -779,6 +819,11 @@ export default function BatchReview({
         }
         return {
           ...g,
+          file_name: (
+            resolvedTitle && !looksLikeUntitledGroupLabel(resolvedTitle)
+              ? resolvedTitle
+              : g.file_name
+          ),
           metadata,
           matched_tables: g.matched_tables.map((mt) => ({
             ...mt,

@@ -20,6 +20,8 @@ import { STATUS_TRANSITIONS, groupingToMetadataTransition } from '../../lib/cons
 import { fetchMineKydsFilled } from '../../lib/kydsFilled'
 import {
   applySuggestedUntitledMerge,
+  countMatchResultTables,
+  ensureTablesGroupedForContinue,
   fillGroupMetadataForMatchResult,
   matchResultToPdfSavePayload,
   pdfGroupingToMatchResult,
@@ -124,6 +126,7 @@ export default function PdfGrouping({ jobId }) {
     () => parsePipelineStepParam(searchParams?.get('step')),
     [searchParams],
   )
+  const skipGrouping = searchParams?.get('skipGrouping') === '1'
   const initialStep = requestedStep ?? persisted?.pipelineStep ?? 3
 
   const [filename, setFilename] = useState(persisted?.filename ?? '')
@@ -149,6 +152,11 @@ export default function PdfGrouping({ jobId }) {
   const [metaLabel, setMetaLabel] = useState(persisted?.metaLabel ?? '')
   const [metadataId, setMetadataId] = useState(persisted?.metadataId ?? null)
   const [metadataIds, setMetadataIds] = useState(persisted?.metadataIds ?? [])
+  // Tab storage only knows ids pushed from this tab; otherwise ask the server
+  // before Classify loads, so it never falls back to other uploads' groups.
+  const [metadataIdsResolved, setMetadataIdsResolved] = useState(
+    () => (persisted?.metadataIds || []).filter(Boolean).length > 0,
+  )
   const [metadataStarted, setMetadataStarted] = useState(
     Boolean(persisted?.matchResult && initialStep >= 4) || initialStep >= 4,
   )
@@ -161,6 +169,32 @@ export default function PdfGrouping({ jobId }) {
   useEffect(() => {
     if (pipelineStep === 4) setMetadataStarted(true)
   }, [pipelineStep])
+
+  useEffect(() => {
+    if (metadataIdsResolved || !jobId) return undefined
+    let cancelled = false
+    ;(async () => {
+      try {
+        const res = await fetch(
+          `/api/pdf/jobs/${encodeURIComponent(jobId)}/metadata-groups`,
+          withAuthHeaders(),
+        )
+        if (res.ok) {
+          const data = await res.json()
+          const ids = (data?.metadata_ids || []).filter(Boolean)
+          if (!cancelled && ids.length) {
+            setMetadataIds((prev) => ((prev || []).filter(Boolean).length ? prev : ids))
+            setMetadataId((prev) => prev || ids[0])
+          }
+        }
+      } catch {
+        /* keep the existing fallback */
+      } finally {
+        if (!cancelled) setMetadataIdsResolved(true)
+      }
+    })()
+    return () => { cancelled = true }
+  }, [jobId, metadataIdsResolved])
 
   // Honour Dashboard ?step= once grouping data is available (metadata+ need matchResult).
   useEffect(() => {
@@ -351,17 +385,20 @@ export default function PdfGrouping({ jobId }) {
     runPropose(false)
   }
 
-  const saveAndContinue = async () => {
+  const saveAndContinue = useCallback(async () => {
     if (!matchResult) return
-    if ((matchResult.unmatched_tables || []).length > 0) {
-      setToast('Assign every table to a group before continuing.')
-      return
-    }
-    if (!(matchResult.groups || []).length) {
-      setToast('Create at least one group before continuing.')
-      return
-    }
     if (metadataFilling || saving || statusPage) return
+
+    const prepared = ensureTablesGroupedForContinue(matchResult)
+    const tableCount = (prepared.groups || []).reduce(
+      (n, g) => n + (g.matched_tables || []).length,
+      0,
+    )
+    if (!tableCount) {
+      setToast('No tables to continue with.')
+      return
+    }
+    setMatchResult(prepared)
 
     setSaving(true)
     setMetadataFilling(true)
@@ -370,7 +407,7 @@ export default function PdfGrouping({ jobId }) {
 
     const fillWork = async () => {
       try {
-        const payload = matchResultToPdfSavePayload(matchResult)
+        const payload = matchResultToPdfSavePayload(prepared)
         const res = await fetch(
           `/api/pdf/jobs/${jobId}/grouping`,
           withAuthHeaders({
@@ -384,7 +421,7 @@ export default function PdfGrouping({ jobId }) {
           throw new Error(body.detail || 'Could not save grouping')
         }
 
-        const filled = await fillGroupMetadataForMatchResult(matchResult, {
+        const filled = await fillGroupMetadataForMatchResult(prepared, {
           withAuthHeaders,
           withLlmKeyHeaders,
           getMetadataStandard,
@@ -425,7 +462,23 @@ export default function PdfGrouping({ jobId }) {
         }
       },
     })
-  }
+  }, [
+    matchResult, metadataFilling, saving, statusPage, jobId, isSelfHosted,
+  ])
+
+  // Single-table Preview continue: skip the grouping UI and open metadata.
+  const skipGroupingOnceRef = useRef(false)
+  useEffect(() => {
+    if (!skipGrouping || skipGroupingOnceRef.current) return
+    if (loading || !matchResult || statusPage || metadataFilling || saving) return
+    if (pipelineStep !== 3) return
+    if (countMatchResultTables(matchResult) > 1) return
+    skipGroupingOnceRef.current = true
+    void saveAndContinue()
+  }, [
+    skipGrouping, loading, matchResult, statusPage, metadataFilling, saving,
+    pipelineStep, saveAndContinue,
+  ])
 
   const requestHarmonisation = () => {
     if (goToHarmRef.current) goToHarmRef.current()
@@ -631,7 +684,13 @@ export default function PdfGrouping({ jobId }) {
         </div>
       )}
 
-      {pipelineStep >= 4 && (
+      {pipelineStep >= 5 && !metadataIdsResolved && (
+        <div className="rounded-xl border border-line bg-white p-5 text-[13px] text-ink-soft shadow-sm sm:p-6">
+          Loading this upload&apos;s catalogue groups…
+        </div>
+      )}
+
+      {pipelineStep >= 4 && (pipelineStep < 5 || metadataIdsResolved) && (
         <PostPreviewLaterSteps
           step={pipelineStep}
           matchResult={matchResult}
@@ -649,6 +708,7 @@ export default function PdfGrouping({ jobId }) {
             setMetaLabel(label || filename || 'PDF release')
             setMetadataIds(ids || [])
             setMetadataId((ids && ids[0]) || null)
+            setMetadataIdsResolved(true)
             setStatusPage({
               ...STATUS_TRANSITIONS.metadataToClassify,
               key: 'metadataToClassify',

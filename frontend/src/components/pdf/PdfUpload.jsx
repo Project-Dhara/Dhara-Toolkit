@@ -6,9 +6,10 @@ import FileUpload from '../FileUpload'
 import ErrorBanner from '../ui/ErrorBanner'
 import Button from '../ui/Button'
 import LlmKeyRequiredBanner from '../LlmKeyRequiredBanner'
+import DatasetIdConfigRequiredBanner from '../DatasetIdConfigRequiredBanner'
 import { withAuthHeaders } from '../../lib/auth'
 import { withLlmKeyHeaders } from '../../lib/llmKey'
-import { datasetIdConfigPayload } from '../../lib/settingsConfig'
+import { datasetIdConfigPayload, isDatasetIdConfigComplete } from '../../lib/settingsConfig'
 import { useApp } from '../../context/AppContext'
 
 // Upload only. Processing progress and review now live on their own routed
@@ -20,8 +21,10 @@ export default function PdfUpload({ onGoSettings }) {
   const router = useRouter()
   const { keySaved } = useApp()
   const hasLlmKey = keySaved
+  const datasetIdReady = isDatasetIdConfigComplete()
 
   const handleUpload = async (file) => {
+    if (!datasetIdReady) return
     setError('')
     setUploading(true)
     try {
@@ -43,14 +46,22 @@ export default function PdfUpload({ onGoSettings }) {
 
   return (
     <div className="mx-auto flex max-w-[760px] flex-col gap-3">
+      {!datasetIdReady && (
+        <DatasetIdConfigRequiredBanner onGoSettings={() => router.push('/settings?tab=dataset')} />
+      )}
       {!hasLlmKey && (
         <LlmKeyRequiredBanner onGoSettings={onGoSettings || (() => router.push('/settings'))} />
       )}
       <FileUpload
         onUpload={handleUpload}
         loading={uploading}
+        disabled={!datasetIdReady}
         label="Drop your file here"
-        hint="Drag and drop or browse"
+        hint={
+          !datasetIdReady
+            ? 'Configure Dataset ID in Settings before uploading.'
+            : 'Drag and drop or browse'
+        }
         accept=".pdf"
         extensionRegex={/\.pdf$/i}
       />

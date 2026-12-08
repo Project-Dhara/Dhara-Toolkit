@@ -5,8 +5,10 @@ from app.services.classification.classifications import (
     _classifications_from_table_data,
     _collapse_near_duplicate_dimensions,
     _filter_classification_dict,
+    _filter_columns_to_suggest_chips,
     _looks_like_index_or_toc_table,
     _looks_like_non_classification_column_name,
+    _offers_classify_chip,
 )
 
 
@@ -58,6 +60,10 @@ def test_serial_and_contents_column_names_excluded():
     assert _looks_like_non_classification_column_name("Page No.")
     assert not _looks_like_non_classification_column_name("District")
     assert not _looks_like_non_classification_column_name("Sex")
+    # Values-based keep: description/caption headers are not name-denied.
+    assert not _looks_like_non_classification_column_name("Description")
+    assert not _looks_like_non_classification_column_name("Caption")
+    assert not _looks_like_non_classification_column_name("Industry Description")
 
 
 def test_placeholder_and_numeric_column_names_excluded():
@@ -334,3 +340,262 @@ def test_keeps_many_organisations_and_state_codebook():
     assert "organisation" in keys
     assert "state" in keys
     assert len(dims[[k for k in dims if k.lower() == "organisation"][0]]) == 40
+
+
+def test_suggest_only_chips_drop_sex_and_age_keep_occupation():
+    """Classify API filter: Sex/Age with no matchable probe → no chip; Occupation stays."""
+    sex = {
+        "name": "Sex",
+        "codes": [
+            {"code": "", "value": "Male", "definition": None},
+            {"code": "", "value": "Female", "definition": None},
+        ],
+        "matchable": False,
+        "suggest_candidates": [],
+    }
+    age = {
+        "name": "AGE_(Years)",
+        "codes": [
+            {"code": "", "value": "0-4", "definition": None},
+            {"code": "", "value": "5-9", "definition": None},
+            {"code": "", "value": "10-14", "definition": None},
+        ],
+        "matchable": False,
+        "suggest_candidates": [],
+    }
+    occupation = {
+        "name": "OCCUPATION",
+        "codes": [
+            {"code": "", "value": "CLERICAL WORKERS", "definition": None},
+            {"code": "", "value": "SERVICE WORKERS", "definition": None},
+        ],
+        "matchable": False,
+        "suggest_candidates": [],
+    }
+    matchable_nic = {
+        "name": "Industry",
+        "codes": [
+            {"code": "", "value": "Growing of wheat", "definition": None},
+            {"code": "", "value": "Growing of rice", "definition": None},
+        ],
+        "matchable": True,
+        "suggest_candidates": [{"standard_id": "nic_2008", "name": "NIC 2008"}],
+    }
+    district = {
+        "name": "District",
+        "codes": [
+            {"code": "", "value": "North", "definition": None},
+            {"code": "", "value": "South", "definition": None},
+        ],
+        "matchable": False,
+        "suggest_candidates": [],
+    }
+    assert not _offers_classify_chip(sex)
+    assert not _offers_classify_chip(age)
+    assert _offers_classify_chip(occupation)
+    assert _offers_classify_chip(matchable_nic)
+    assert _offers_classify_chip(district)  # LGD geography header
+    filtered = _filter_columns_to_suggest_chips(
+        [sex, age, occupation, matchable_nic, district]
+    )
+    names = {c["name"] for c in filtered}
+    assert names == {"OCCUPATION", "Industry", "District"}
+
+
+# --- Part C: display rules (industry header, partial probe hits) -------------
+
+import json
+from pathlib import Path
+
+from app.services.classification.classifications import (
+    _is_industry_display_name,
+    _is_occupation_name,
+)
+from app.services.classification.column_match_probe import probe_result_to_suggest_meta
+
+
+def _codes(*values):
+    return [{"code": "", "value": v, "definition": None} for v in values]
+
+
+def _col(name, values, **probe):
+    base = {"matchable": False, "suggest_candidates": [], "best_hits": 0, "partial_candidates": []}
+    return {"name": name, "codes": _codes(*values), **base, **probe}
+
+
+def test_header_rules_fixture_shared_with_frontend():
+    path = Path(__file__).parent / "fixtures" / "classify_header_rules.json"
+    for case in json.loads(path.read_text(encoding="utf-8"))["cases"]:
+        assert _is_industry_display_name(case["header"]) is case["industry_display"], case
+        assert _is_occupation_name(case["header"]) is case["occupation"], case
+
+
+def test_partial_hit_description_column_is_kept():
+    description = _col(
+        "Description",
+        ["Food Products", "Textiles products", "Paper & Paper products"],
+        best_hits=1,
+        best_hit_rate=0.33,
+        partial_candidates=[{"standard_id": "nic_2008", "name": "NIC 2008", "hits": 1}],
+    )
+    assert _offers_classify_chip(description)
+    assert description["matchable"] is False
+
+
+def test_industry_header_with_zero_hits_is_kept():
+    assert _offers_classify_chip(_col("Industry", ["Food", "Paper"]))
+    assert _offers_classify_chip(_col("NIC code description", ["Food", "Paper"]))
+
+
+def test_sex_with_no_hits_still_dropped():
+    assert not _offers_classify_chip(_col("Sex", ["Male", "Female"]))
+    assert not _offers_classify_chip(_col("Industry ID", ["Food", "Paper"]))
+
+
+def test_economic_activity_uses_value_matching_only():
+    no_hits = _col("Economic activity", ["A", "B"])
+    generic = _col("Category", ["A", "B"])
+    assert _offers_classify_chip(no_hits) == _offers_classify_chip(generic) is False
+    matched = _col("Economic activity", ["A", "B"], matchable=True, suggest_candidates=[{"standard_id": "nic_2008"}])
+    assert _offers_classify_chip(matched)
+    assert _offers_classify_chip(_col("Activity", ["A", "B"], best_hits=1))
+
+
+def test_numeric_industry_column_excluded_before_header_rule():
+    table = {
+        "columns": ["Industry", "Count"],
+        "rows": [{"Industry": str(i), "Count": str(i * 3)} for i in range(10)],
+    }
+    assert _classifications_from_table_data([table]) == {}
+
+
+def test_probe_meta_adds_partial_fields_only():
+    probe = {
+        "matchable": False,
+        "suggest_candidates": [],
+        "domain_key": None,
+        "domain_confidence": "weak",
+        "selected_standard_id": None,
+        "auto_selected": False,
+        "sample_hash": "h",
+        "all_results": [
+            {"standard_id": "nco_2015", "name": "NCO", "qualifies": False, "hits": 0, "attempted": 3, "hit_rate": 0.0, "path": "verify"},
+            {"standard_id": "nic_2008", "name": "NIC", "qualifies": False, "hits": 1, "attempted": 3, "hit_rate": 0.3333, "path": "verify"},
+        ],
+    }
+    meta = probe_result_to_suggest_meta(probe)
+    assert meta["matchable"] is False and meta["suggest_candidates"] == []
+    assert meta["best_hits"] == 1 and meta["best_hit_rate"] == 0.3333
+    assert [c["standard_id"] for c in meta["partial_candidates"]] == ["nic_2008"]
+    qualified = dict(probe, matchable=True, suggest_candidates=[{"standard_id": "nic_2008"}])
+    qualified["all_results"] = [dict(r, qualifies=r["standard_id"] == "nic_2008", hits=3) for r in probe["all_results"]]
+    meta_q = probe_result_to_suggest_meta(qualified)
+    assert meta_q["matchable"] is True
+    assert all(c["standard_id"] != "nic_2008" for c in meta_q["partial_candidates"])
+
+
+# Labour 6.2: steward joined multi-line industry labels, making the stub column
+# "free text" (near-unique, long). A partial NIC hit must keep it.
+_JOINED_INDUSTRY = [
+    "Food Products",
+    "Beverages, Tobacco & Tobacco products",
+    "Textiles products",
+    "Wood products, Furniture & Fixtures",
+    "Paper & Paper products, Printing publishing & allied",
+    "Leather & Leather Fur, prod. (except repair)",
+    "Rubber, Plastic, Petroleum Coal Products",
+    "Chemical & Chemical products, (except Petrol lium & Coal)",
+    "Non-metallic Mineral products",
+    "Basic Metal & Alloy Industry",
+    "Metal products and Parts, Machinery & Transport, Equipment-Machine tools, including Eletrical appliances",
+]
+
+
+def _stub_table(labels):
+    return {
+        "columns": ["2022", "Description"],
+        "rows": [{"2022": str(100 + i), "Description": v} for i, v in enumerate(labels)],
+    }
+
+
+def _no_probe_hits(values):
+    return {"matchable": False, "suggest_candidates": [], "best_hits": 0, "partial_candidates": []}
+
+
+def test_free_text_label_column_kept_on_partial_catalogue_hit(monkeypatch):
+    from app.services.classification import classifications as cls
+
+    monkeypatch.setattr(
+        cls,
+        "_probe_column_values",
+        lambda values: {
+            "matchable": False,
+            "suggest_candidates": [],
+            "best_hits": 1,
+            "partial_candidates": [{"standard_id": "nic_2008", "hits": 1}],
+        },
+    )
+    out = _classifications_from_table_data([_stub_table(_JOINED_INDUSTRY)])
+    assert [e["value"] for e in out["Description"]] == _JOINED_INDUSTRY
+
+
+def test_free_text_label_column_without_catalogue_hit_still_dropped(monkeypatch):
+    from app.services.classification import classifications as cls
+
+    monkeypatch.setattr(cls, "_probe_column_values", _no_probe_hits)
+    assert _classifications_from_table_data([_stub_table(_JOINED_INDUSTRY)]) == {}
+
+
+class _LinkedCursor:
+    def __init__(self, ds_rows):
+        self._ds_rows = ds_rows
+        self._result = []
+        self.sql = []
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def execute(self, sql, params=None):
+        self.sql.append(sql)
+        self._result = [(c,) for c in self._ds_rows] if "classifications" in sql else []
+
+    def fetchall(self):
+        return self._result
+
+
+class _LinkedConn:
+    def __init__(self, ds_rows):
+        self.cur = _LinkedCursor(ds_rows)
+
+    def cursor(self):
+        return self.cur
+
+
+def test_linked_rebuild_unions_same_named_columns_across_tables():
+    from app.services.classification.classifications import _classifications_from_linked_datasets
+
+    sheet_a = {"Description": [{"code": "C1", "value": "Food Products"}, {"code": "", "value": "Textiles"}]}
+    sheet_b = {
+        "Description": [{"code": "", "value": "textiles"}, {"code": "", "value": "Sanitary Services"}],
+        "District": [{"code": "", "value": "North"}, {"code": "", "value": "South"}],
+    }
+    conn = _LinkedConn([sheet_a, {}, sheet_b])
+    out = _classifications_from_linked_datasets(conn, "M1")
+    assert [e["value"] for e in out["Description"]] == ["Food Products", "Textiles", "Sanitary Services"]
+    assert out["Description"][0]["code"] == "C1"
+    assert [e["value"] for e in out["District"]] == ["North", "South"]
+    assert "ORDER BY dataset_id" in conn.cur.sql[0]
+
+
+def test_linked_rebuild_single_table_unchanged():
+    from app.services.classification.classifications import _classifications_from_linked_datasets
+
+    only = {"Sex": [{"code": "1", "value": "Male"}, {"code": "2", "value": "Female"}]}
+    out = _classifications_from_linked_datasets(_LinkedConn([only]), "M1")
+    assert out == {"Sex": [
+        {"code": "1", "value": "Male", "definition": None},
+        {"code": "2", "value": "Female", "definition": None},
+    ]}

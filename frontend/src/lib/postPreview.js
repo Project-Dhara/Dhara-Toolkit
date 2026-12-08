@@ -200,6 +200,67 @@ export function finishEditingMatchGroups(matchResult) {
   }
 }
 
+/** Total tables in a catalogue matchResult (grouped + unmatched). */
+export function countMatchResultTables(matchResult) {
+  if (!matchResult) return 0
+  const grouped = (matchResult.groups || []).reduce(
+    (n, g) => n + ((g.matched_tables || []).length),
+    0,
+  )
+  return grouped + (matchResult.unmatched_tables || []).length
+}
+
+/**
+ * Product grouping is optional. Before metadata, put any unmatched tables into
+ * their own named groups (title / id) so Continue is never blocked — especially
+ * useful for single-table uploads.
+ */
+export function ensureTablesGroupedForContinue(matchResult) {
+  if (!matchResult) return matchResult
+  let groups = (matchResult.groups || []).map((g, i) => ({
+    ...g,
+    workbook_index: i,
+    matched_tables: [...(g.matched_tables || [])],
+  }))
+  const leftover = [...(matchResult.unmatched_tables || [])]
+
+  for (const u of leftover) {
+    const table = u?.table
+    if (!table) continue
+    const tableTitle = String(table.title || '').trim()
+    // Prefer a real table title for the group; only fall back to
+    // Untitled (id) when the table has no title. Dataset ids stay on the row.
+    const idLabel = String(table.dataset_id || table.unique_dataset_id || table.table_id || table.id || '').trim()
+    const name = tableTitle
+      || (idLabel ? `Untitled (${idLabel})` : 'Untitled table')
+    groups.push({
+      workbook_index: groups.length,
+      file_name: name,
+      metadata: {
+        ...EMPTY_GROUP_METADATA,
+        ...(tableTitle ? { title: tableTitle } : {}),
+      },
+      concepts: [],
+      classifications: {},
+      matched_tables: [{
+        table,
+        inventory_item: null,
+        confidence: u.confidence || 'auto_singleton',
+      }],
+    })
+  }
+
+  groups = groups
+    .filter((g) => (g.matched_tables || []).length > 0)
+    .map((g, i) => ({ ...g, workbook_index: i }))
+
+  return {
+    ...matchResult,
+    groups,
+    unmatched_tables: [],
+  }
+}
+
 export function createMatchGroup(matchResult, name, tableIds) {
   if (!matchResult) return matchResult
   const idSet = new Set(tableIds)
@@ -307,6 +368,16 @@ function applyMetadataPatches(groups, metaPatches, indexMap = null) {
     if (patch.file_name) next.file_name = patch.file_name
     if (patch.filled && patch.metadata) {
       next.metadata = { ...(g.metadata || {}), ...patch.metadata }
+    }
+    // If autofill resolved a real title but left an Untitled file_name, prefer title.
+    const resolvedTitle = String(next.metadata?.title || '').trim()
+    const fileName = String(next.file_name || '').trim()
+    if (
+      resolvedTitle
+      && !/^untitled(?:\s|\(|$)/i.test(resolvedTitle)
+      && (!fileName || /^untitled(?:\s|\(|$)/i.test(fileName))
+    ) {
+      next.file_name = resolvedTitle
     }
     if (patch.concept_metadata && Object.keys(patch.concept_metadata).length) {
       next.concept_metadata = { ...(g.concept_metadata || {}), ...patch.concept_metadata }

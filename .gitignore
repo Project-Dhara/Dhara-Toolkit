@@ -48,6 +48,10 @@ frontend/dist/
 # Build output (generated during Render build step)
 backend/static/
 
+# Runtime state written by the running app (regenerated automatically)
+backend/data/classify_probe_cache/
+backend/data/worker_status.json
+
 # OS
 .DS_Store
 Thumbs.db
@@ -62,6 +66,10 @@ Thumbs.db
 backend/pre_reset_backup/
 SDA_India_2026.pdf
 SDA_INDIA_0.pdf
+
+# Optional legacy NCO seed mappings — not shipped; matcher eval uses retrieval only.
+# Enable with LEGACY_NCO_CROSSWALK_ENABLED=True if you place this file locally.
+backend/data/nco_legacy_crosswalk.csv
 
 # Job worker heartbeat (written at runtime; recreated on worker start)
 backend/data/worker_status.json
@@ -89,17 +97,3 @@ backend/pdf_pipeline_test_report.json
 
 # Testing files
 .venv312
-releases/DharaSetup-0.1.0-x64.exe
-releases/DharaSetup-0.1.0-x64.exe.blockmap
-releases/DharaSetup-0.1.1-x64.exe
-releases/DharaSetup-0.1.1-x64.exe.blockmap
-releases/DharaSetup-0.1.2-x64.exe
-releases/DharaSetup-0.1.2-x64.exe.blockmap
-releases/DharaSetup-0.1.3-x64.exe
-releases/DharaSetup-0.1.3-x64.exe.blockmap
-releases/DharaSetup-0.1.4-x64.exe
-releases/DharaSetup-0.1.4-x64.exe.blockmap
-releases/DharaSetup-0.1.5-x64.exe
-releases/DharaSetup-0.1.5-x64.exe.blockmap
-releases/DharaSetup-0.1.6-x64.exe
-releases/DharaSetup-0.1.6-x64.exe.blockmap

@@ -122,13 +122,15 @@ const EMPTY_USER: StoredUser = { name: '', role: '', email: '', dept: '' }
 const WORKSPACE_STALE_MS = 30_000
 
 function normalizeProvider(raw: string): string {
-  if (raw === 'OpenAI' || raw === 'Anthropic' || raw === 'MEITY-empanelled LLM') {
+  const value = String(raw || '').trim()
+  if (!value) return ''
+  if (value === 'OpenAI' || value === 'Anthropic' || value === 'MEITY-empanelled LLM') {
     return 'openai'
   }
-  if (raw === 'Self-hosted' || raw === 'self-hosted') {
+  if (value === 'Self-hosted' || value === 'self-hosted') {
     return 'self-hosted'
   }
-  return raw || 'openai'
+  return value
 }
 
 function normalizeRole(raw: string | undefined | null): string {
@@ -144,9 +146,12 @@ async function fetchLlmKeyStatus(): Promise<LlmKeyStatus | null> {
   const res = await fetch('/api/llm-key', withAuthHeaders())
   if (!res.ok) return null
   const data = await res.json()
+  const configured = Boolean(data.configured)
+  // First use / uncleared: do not invent openai — steward must pick a provider.
+  const provider = normalizeProvider(String(data.provider || ''))
   return {
-    configured: Boolean(data.configured),
-    provider: normalizeProvider(String(data.provider || 'openai')),
+    configured,
+    provider: configured || provider ? provider : '',
     apiKey: typeof data.api_key === 'string' ? data.api_key : '',
     baseUrl: typeof data.base_url === 'string' ? data.base_url : '',
     model: typeof data.model === 'string' ? data.model : '',
@@ -161,9 +166,13 @@ function applyLlmStatus(
   setLlmCryptoError: (v: boolean) => void,
 ) {
   setLlmProvider(status.provider)
+  const selfHosted = status.provider === 'self-hosted'
+  const rawKey = String(status.apiKey || '').trim()
+  // Dummy Ollama placeholder stays server-side; keep the Settings field empty.
+  const apiKey = selfHosted && rawKey.toLowerCase() === 'ollama' ? '' : rawKey
   setSettings({
     provider: status.provider,
-    apiKey: status.apiKey,
+    apiKey,
     baseUrl: status.baseUrl || '',
     model: status.model || '',
   })
@@ -177,7 +186,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<StoredUser>(EMPTY_USER)
   const [showKyds, setShowKyds] = useState(false)
   const [settings, setSettings] = useState<Settings>({
-    provider: 'openai',
+    provider: '',
     apiKey: '',
     baseUrl: '',
     model: '',
@@ -327,7 +336,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // (port fallback changes origin and would otherwise look logged-out).
       await hydrateAuthFromDesktop()
 
-      const cachedProvider = normalizeProvider(getLlmProvider() || 'openai')
+      const cachedProvider = normalizeProvider(getLlmProvider() || '')
       setSettings({ provider: cachedProvider, apiKey: '' })
 
       const token = getToken()
@@ -392,13 +401,51 @@ export function AppProvider({ children }: { children: ReactNode }) {
       ? override
       : null
     const next = fromForm || settings
-    const key = String(next.apiKey || '').trim()
-    const provider = String(next.provider || '').trim() || 'openai'
+    const provider = normalizeProvider(String(next.provider || '').trim())
+    // None: clear stored credential (POST empty api_key — same as backend clear path).
+    if (!provider) {
+      void (async () => {
+        try {
+          const res = await fetch('/api/llm-key', withAuthHeaders({
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              api_key: '',
+              provider: null,
+              base_url: null,
+              model: null,
+            }),
+          }))
+          if (!res.ok) {
+            setKeySaved(false)
+            return
+          }
+          clearLegacyLlmKeyStorage()
+          setLlmProvider('')
+          setSettings({ provider: '', apiKey: '', baseUrl: '', model: '' })
+          setKeySaved(false)
+          setLlmCryptoError(false)
+          const status = await fetchLlmKeyStatus()
+          if (status) {
+            applyLlmStatus(status, setSettings, setKeySaved, setLlmCryptoError)
+          }
+        } catch {
+          setKeySaved(false)
+        }
+      })()
+      return
+    }
     const selfHosted = provider === 'self-hosted'
     // Cloud providers must not keep a leftover Ollama base_url/model — that
     // forces the self-hosted client path even when provider is openai.
     const baseUrl = selfHosted ? String(next.baseUrl || '').trim() : ''
     const model = selfHosted ? String(next.model || '').trim() : ''
+    // Desktop Ollama needs no real secret; empty key would clear the DB row.
+    // Same placeholder LocalModelCard uses when applying a local model.
+    let key = String(next.apiKey || '').trim()
+    if (selfHosted && (!key || key.toLowerCase() === 'ollama')) {
+      key = 'ollama'
+    }
 
     void (async () => {
       try {
@@ -423,7 +470,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
           applyLlmStatus(status, setSettings, setKeySaved, setLlmCryptoError)
         } else {
           setLlmProvider(provider)
-          setSettings({ provider, apiKey: key, baseUrl, model })
+          setSettings({
+            provider,
+            // Keep self-hosted form free of the dummy key in the UI.
+            apiKey: selfHosted ? '' : key,
+            baseUrl,
+            model,
+          })
           setKeySaved(Boolean(key))
           setLlmCryptoError(false)
         }
@@ -460,7 +513,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     clearSession()
     clearLegacyLlmKeyStorage()
     setLlmProvider('')
-    setSettings({ provider: 'openai', apiKey: '' })
+    setSettings({ provider: '', apiKey: '', baseUrl: '', model: '' })
     setKeySaved(false)
     setLlmCryptoError(false)
     setLoggedIn(false)

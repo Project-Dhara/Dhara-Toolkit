@@ -569,6 +569,7 @@ def _pdf_table_sort_key(table_id: str) -> Tuple[Any, int]:
 def _pdf_tables_from_job(job: Dict[str, Any]) -> list:
     from app.db.repositories import pdf_jobs as pdf_jobs_repo
     from app.services.ingestion.review_tables import (
+        compose_review_table,
         flatten_job_result_to_review_tables,
         merge_persisted_with_result_provenance,
     )
@@ -589,11 +590,17 @@ def _pdf_tables_from_job(job: Dict[str, Any]) -> list:
     except Exception:
         persisted = []
     if persisted:
-        return merge_persisted_with_result_provenance(
+        merged = merge_persisted_with_result_provenance(
             persisted,
             job,
             result_tables=result_tables,
         )
+        # ``pdf_tables`` is a cache of base + overlay; the review always wins.
+        reviews = job.get("reviews") or {}
+        return [
+            compose_review_table(None, t, reviews.get(str(t.get("table_id") or "")))
+            for t in merged
+        ]
     return result_tables
 
 

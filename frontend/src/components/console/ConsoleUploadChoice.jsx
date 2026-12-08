@@ -22,7 +22,7 @@ export function stepInfoFor(step) {
     },
     {
       title: 'Grouping',
-      purpose: 'Confirm which tables belong together — every table needs a group before you can add metadata.',
+      purpose: 'Optionally group tables into products. Single-table files skip this; unmatched tables can continue as their own groups.',
       next: 'Next: add metadata for each group.',
     },
     {
@@ -122,6 +122,9 @@ export function UploadChoice({
   onMetadataFileRemove,
   sqlPanel,
   disabled = false,
+  /** When uploads are blocked, optional copy for the dataset drop zone. */
+  disabledTitle = 'Dataset ID not configured',
+  disabledBody = 'Set prefix, separator, and data category in Settings before uploading.',
   /** Filenames already extracted in the current job (append mode). */
   existingDatasetNames = [],
   appendMode = false,
@@ -256,9 +259,9 @@ export function UploadChoice({
                   </>
                 ) : disabled ? (
                   <>
-                    <div className="text-[15px] font-semibold tracking-tight text-ink">LLM key required</div>
+                    <div className="text-[15px] font-semibold tracking-tight text-ink">{disabledTitle}</div>
                     <div className="max-w-[280px] text-[13px] leading-snug text-ink-soft">
-                      Save an API key in Settings before uploading PDF, XLSX, or SQL datasets.
+                      {disabledBody}
                     </div>
                   </>
                 ) : appendMode ? (
@@ -330,9 +333,9 @@ export function UploadChoice({
               className={`${dropZoneClass(metadataDragging)} ${pdfUploading ? 'pointer-events-none opacity-60' : ''}`}
             >
               <Plus className="h-5 w-5 text-ink-soft" strokeWidth={2} aria-hidden />
-              <div className="text-[15px] font-semibold tracking-tight text-ink">Upload metadata tag files</div>
+              <div className="text-[15px] font-semibold tracking-tight text-ink">Upload your metadata file</div>
               <div className="max-w-[280px] text-[13px] leading-snug text-ink-soft">
-                Optional XLSX metadata workbooks — matched against your dataset tables during grouping.
+                Optional. If you already have a metadata file in Excel, add it here. Skip this step if you don&apos;t.
               </div>
               {metadataFiles.length > 0 && (
                 <div className="w-full max-w-[280px]">

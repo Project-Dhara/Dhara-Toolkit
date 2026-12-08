@@ -65,6 +65,8 @@ class MatchOccupationsRequest(BaseModel):
 
     values: List[Any] = Field(default_factory=list)
     context: Optional[Dict[str, Any]] = None
+    # Optional DB id of classification_standards — per-column choice in Classify.
+    standard_id: Optional[int] = None
 
 
 class MatchLgdRequest(BaseModel):

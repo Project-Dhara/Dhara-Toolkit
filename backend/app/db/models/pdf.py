@@ -76,6 +76,9 @@ class PdfTable(Base):
     updated_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+    # Review revision this row was composed from (NULL = never synced).
+    # Deferred so ordinary reads never select it.
+    cache_rev: Mapped[int | None] = mapped_column(Integer, nullable=True, deferred=True)
 
 
 class PdfTableGroup(Base):

@@ -137,7 +137,16 @@ export function TableExpandPanel({ open, children }) {
 
 
 export function ReviewBadge({ needed, reason }) {
-  if (!needed) return <Badge tone="ok">No review needed</Badge>
+  if (!needed) {
+    return (
+      <Badge
+        tone="ok"
+        title="Automated checks can miss things, so we recommend a quick review before you publish"
+      >
+        No issues found
+      </Badge>
+    )
+  }
   const label = REASON_LABELS[canonicalizeReviewReason(reason)] || 'Needs review'
   return <Badge tone="warn">{label}</Badge>
 }

@@ -20,6 +20,218 @@ export function isOccupationColumn(name) {
   return !tokens.some((token) => OCCUPATION_ID_TOKENS.has(token))
 }
 
+/** Industry / activity / NIC columns use the selected classification standard (NIC). */
+export function isIndustryColumn(name) {
+  const raw = String(name || '')
+  if (!raw) return false
+  if (isOccupationColumn(raw)) return false
+  if (/\bnic\b/i.test(raw)) return true
+  if (/industr/i.test(raw)) return true
+  if (/economic[\s_-]*activ/i.test(raw)) return true
+  const tokens = raw.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
+  return tokens.some((t) =>
+    t === 'industry' || t === 'industries' || t === 'activity' || t === 'activities' || t === 'nic',
+  )
+}
+
+/**
+ * Display-only header shortcut for industry / NIC columns (mirrors backend
+ * ``_is_industry_display_name``). "Economic activity" and a lone
+ * "activity"/"activities" get no shortcut; they rely on value probing.
+ * Does not change ``isIndustryColumn`` (Suggest availability).
+ */
+const INDUSTRY_ID_TOKENS = new Set(['id', 'ids', 'uuid', 'guid'])
+
+export function isIndustryDisplayColumn(name) {
+  const tokens = String(name || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
+  if (tokens.some((t) => INDUSTRY_ID_TOKENS.has(t))) return false
+  return tokens.some((t) => t.startsWith('industr') || t === 'nic')
+}
+
+/** Non-qualifying catalogues whose probe found at least one hit ("weak match"). */
+export function partialCandidatesForColumn(column) {
+  const list = column?.partial_candidates
+  return Array.isArray(list) ? list : []
+}
+
+/** Columns eligible for Suggest under the active classification standard. */
+export function columnOffersClassificationSuggest(name, column = null) {
+  // Occupation / industry headers always get Suggest (same as backend chip filter),
+  // even when the values probe marks matchable=false — e.g. MOTHER'S_OCCUPATION
+  // with the same labels as Occupation must not lose the NCO button.
+  if (isOccupationColumn(name) || isIndustryColumn(name)) return true
+
+  // Values-based probe for other headers.
+  if (column && typeof column === 'object') {
+    if (column.matchable === true) return true
+    if (Array.isArray(column.suggest_candidates) && column.suggest_candidates.length > 0) {
+      return true
+    }
+    // Weak-match standards: the steward may still choose to run Suggest.
+    if (partialCandidatesForColumn(column).length > 0) return true
+    // Explicit false from probe → not Suggest-eligible (manual coding still OK).
+    if (column.matchable === false && Array.isArray(column.suggest_candidates)) {
+      return false
+    }
+  }
+  return false
+}
+
+/**
+ * Classify display rule (mirrors backend ``_is_classify_display_column``).
+ * Structural / value-shape exclusions run first (``isNonClassificationColumn``
+ * and the backend filters); then header exemptions (occupation, industry/NIC),
+ * value probe (matchable / suggest_candidates, LGD), partial-hit retention.
+ */
+export function columnOffersClassifyChip(column) {
+  if (!column || typeof column !== 'object') return false
+  const name = column.name
+  if (isOccupationColumn(name) || isIndustryDisplayColumn(name)) return true
+  if (column.matchable === true) return true
+  if (Array.isArray(column.suggest_candidates) && column.suggest_candidates.length > 0) {
+    return true
+  }
+  if (columnOffersLgdSuggest(name, column.codes)) return true
+  if (Number(column.best_hits) >= 1) return true
+  if (partialCandidatesForColumn(column).length > 0) return true
+  // No probe metadata yet (legacy payloads): keep occupation/industry headers only.
+  if (column.matchable == null && !Array.isArray(column.suggest_candidates)) {
+    return isOccupationColumn(name) || isIndustryColumn(name)
+  }
+  return false
+}
+
+/** Probe candidates for a column (config keys like nco_2015). */
+export function suggestCandidatesForColumn(column) {
+  const list = column?.suggest_candidates
+  return Array.isArray(list) ? list : []
+}
+
+/**
+ * Catalogues shown in the Suggest dropdown for a column.
+ *
+ * Occupation headers always get every usable standard (NCO + NICs). A values
+ * probe often ranks only NCO for ``Occupation`` while ``MOTHER'S_OCCUPATION``
+ * with empty probe candidates fell back to the full list — same labels must
+ * see the same picker options.
+ */
+export function standardsForSuggestPicker(column, usableStandards) {
+  const list = usableStandards || []
+  if (isOccupationColumn(column?.name)) return list
+  const probed = resolveSuggestStandards(column, list)
+  if (probed.length > 0) return probed
+  const weak = resolveSuggestStandards(
+    { suggest_candidates: partialCandidatesForColumn(column) },
+    list,
+  )
+  if (!weak.length) return list
+  const weakIds = new Set(weak.map((s) => Number(s.id)))
+  return list.map((s) => (weakIds.has(Number(s.id)) ? { ...s, weak_match: true } : s))
+}
+
+/**
+ * Map probe config keys → usable Settings standards (by config_key / name).
+ * Returns [] when none of the probe winners are activated in Settings.
+ */
+export function resolveSuggestStandards(column, usableStandards) {
+  const candidates = suggestCandidatesForColumn(column)
+  const standards = usableStandards || []
+  if (!candidates.length || !standards.length) return []
+  const out = []
+  const seen = new Set()
+  for (const c of candidates) {
+    const key = String(c.standard_id || c.config_key || '').trim().toLowerCase()
+    const nameHint = String(c.name || '').trim().toLowerCase()
+    const hit = standards.find((s) => {
+      const ck = String(s.config_key || '').trim().toLowerCase()
+      if (key && ck && ck === key) return true
+      const sn = String(s.name || '').trim().toLowerCase()
+      if (nameHint && sn && sn === nameHint) return true
+      if (key && sn.replace(/\s+/g, '_').includes(key.replace(/_/g, ''))) return true
+      return false
+    })
+    if (hit && !seen.has(Number(hit.id))) {
+      seen.add(Number(hit.id))
+      out.push({
+        ...hit,
+        hit_rate: c.hit_rate,
+        hits: c.hits,
+        attempted: c.attempted,
+        probe_path: c.path,
+      })
+    }
+  }
+  return out
+}
+
+/**
+ * Clear suggestion-selection when prior pick is no longer in suggest_candidates.
+ * Preserves confirmed code/definition rows; only drops unconfirmed Suggest maps.
+ */
+export function applyStaleSuggestSelection({
+  column,
+  columnStandardId,
+  suggestionSourceStandardId,
+  ncoMatchesByCol,
+  usableStandards,
+}) {
+  const name = column?.name
+  if (!name) {
+    return {
+      columnStandardId,
+      suggestionSourceStandardId,
+      ncoMatchesByCol,
+      cleared: false,
+    }
+  }
+  const resolved = resolveSuggestStandards(column, usableStandards)
+  const allowedIds = new Set(resolved.map((s) => Number(s.id)))
+  const selected = columnStandardId?.[name]
+  const source = suggestionSourceStandardId?.[name]
+  let nextColStd = columnStandardId
+  let nextSource = suggestionSourceStandardId
+  let nextMatches = ncoMatchesByCol
+  let cleared = false
+
+  const dropSelection = (fieldMap, key) => {
+    if (!fieldMap || fieldMap[key] == null) return fieldMap
+    if (allowedIds.has(Number(fieldMap[key]))) return fieldMap
+    const copy = { ...fieldMap }
+    delete copy[key]
+    cleared = true
+    return copy
+  }
+
+  nextColStd = dropSelection(nextColStd, name)
+  nextSource = dropSelection(nextSource, name)
+
+  // Unconfirmed Suggest matches only — confirmed codes live in columnCodes.
+  if (
+    source != null
+    && !allowedIds.has(Number(source))
+    && nextMatches
+    && nextMatches[name]
+  ) {
+    nextMatches = { ...nextMatches }
+    delete nextMatches[name]
+    cleared = true
+  }
+
+  // Auto-select when exactly one qualifier and nothing selected yet.
+  if (resolved.length === 1 && (nextColStd?.[name] == null)) {
+    nextColStd = { ...(nextColStd || {}), [name]: Number(resolved[0].id) }
+  }
+
+  return {
+    columnStandardId: nextColStd,
+    suggestionSourceStandardId: nextSource,
+    ncoMatchesByCol: nextMatches,
+    cleared,
+    autoSelectedId: resolved.length === 1 ? Number(resolved[0].id) : null,
+    requireExplicitPick: resolved.length > 1,
+  }
+}
+
 const LGD_ID_TOKENS = new Set(['id', 'code', 'number', 'no', 'num', 'key'])
 const LGD_NAME_RE = /(?:^|_)(?:state|district|sub[_\s-]?districts?|tehsils?|taluks?|blocks?|villages?|wards?|local[_\s-]?bod(?:y|ies)|municipalit(?:y|ies)|corporations?|cantonments?|panchayats?|lgd)(?:_|$)/i
 
@@ -94,6 +306,17 @@ export function columnOffersLgdSuggest(name, codes) {
   return isLgdColumn(name) || valuesLookLikeLgd(codes)
 }
 
+/**
+ * A real catalogue code from a classification standard: NCO (1–4 digits,
+ * optionally dotted like 7212.0100) or NIC (2008 subclass is 5 digits,
+ * 2025 is 6; sections are single letters A–V).
+ */
+export function isStandardCode(code) {
+  const s = String(code ?? '').trim()
+  if (!s) return false
+  return /^\d{1,4}(?:\.\d+)*$/.test(s) || /^\d{5,6}$/.test(s) || /^[A-V]$/.test(s)
+}
+
 export function rowMapped(row) {
   return Boolean(String(row?.code || '').trim()) && Boolean(String(row?.definition || '').trim())
 }
@@ -108,6 +331,14 @@ function sanitizeCode(code, value, definition = '') {
   return String(code ?? '')
 }
 
+/** Reconcile bookkeeping carried on stored entries (origin, not-in-data flag). */
+function entryMeta(row) {
+  const out = {}
+  if (row && row.origin) out.origin = row.origin
+  if (row && row.in_current_data === false) out.in_current_data = false
+  return out
+}
+
 export function cloneCodeRows(codes) {
   return (codes || []).map((row) => {
     const value = row.value ?? ''
@@ -116,6 +347,7 @@ export function cloneCodeRows(codes) {
       code: sanitizeCode(row.code, value, definition),
       value,
       definition,
+      ...entryMeta(row),
     }
   })
 }
@@ -133,7 +365,9 @@ const NEAR_DUP_JACCARD = 0.85
 const NEAR_DUP_CONTAINMENT = 0.9
 
 /** Serial / TOC / page / identifier columns must never appear as Classify chips. */
-const NON_CLASSIFICATION_NAME_RE = /(?:^|_)(?:sl_?no|s\.?no|sr_?no|serial(?:_?no(?:umber)?)?|row_?no|index|#|record_?id|row_?id)(?:_|$)|contents?|page(?:_?no(?:umber)?)?|chapter|particulars|remarks?|notes?|^description$|list_of_tables|table_of_contents|^title$|\b(?:record\s*id|row\s*id|uuid|guid)\b|^id$/i
+// Values-based keep decides free-text vs catalogue match — do not deny
+// description/caption headers by name alone.
+const NON_CLASSIFICATION_NAME_RE = /(?:^|_)(?:sl_?no|s\.?no|sr_?no|serial(?:_?no(?:umber)?)?|row_?no|index|#|record_?id|row_?id)(?:_|$)|contents?|page(?:_?no(?:umber)?)?|chapter|particulars|remarks?|notes?|list_of_tables|table_of_contents|^title$|\b(?:record\s*id|row\s*id|uuid|guid)\b|^id$/i
 /** PDF placeholder headers (Col_1) and bare numeric / year leaf names. */
 const PLACEHOLDER_OR_NUMERIC_COL_RE = /^(?:col|column)[_\s-]?\d+$|^unnamed(?:[:\s._-]*\d+)?$|^\d+(?:[.,]\d+)?$|^\d{4}\s*[-–/]\s*\d{2,4}$|^\(\d+\)$/i
 
@@ -204,6 +438,7 @@ export function mergeCodeLists(lists) {
           code: sanitizeCode(row.code, row.value, row.definition),
           value: row.value ?? '',
           definition: row.definition ?? '',
+          ...entryMeta(row),
         })
         continue
       }
@@ -228,7 +463,9 @@ export function aliasKey(a) {
  *  2) same column name across metadata groups → one chip (union values), extras in harmonise
  */
 export function collapseEquivalentColumns(columns) {
-  const cleaned = (columns || []).filter((c) => !isNonClassificationColumn(c?.name))
+  const cleaned = (columns || [])
+    .filter((c) => !isNonClassificationColumn(c?.name))
+    .filter((c) => columnOffersClassifyChip(c))
 
   // Pass 1 — identical value fingerprints
   const byFp = new Map()

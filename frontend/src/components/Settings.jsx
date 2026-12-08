@@ -12,10 +12,20 @@ import {
   setMetadataRequiredFields as persistMetadataRequiredFields,
   getMetadataStandard,
   setMetadataStandard as persistMetadataStandard,
+  getNmdsRequiredFields,
+  setNmdsRequiredFields as persistNmdsRequiredFields,
+  buildDefaultNmdsRequiredFields,
+  getSdgRequiredFields,
+  setSdgRequiredFields as persistSdgRequiredFields,
+  buildDefaultSdgRequiredFields,
   METADATA_STANDARD_OPTIONS,
   STATISTICS_OPTIONS,
+  getCustomDataCategories,
+  addCustomDataCategory,
+  DATASET_ID_SEPARATOR,
 } from '../lib/settingsConfig'
-import { SDG_CONCEPT_TEMPLATE } from '../lib/sdgConcepts'
+import { SDG_TOPICS } from '../lib/sdgConcepts'
+import { NMDS_TOPICS } from '../lib/nmdsConcepts'
 import { withAuthHeaders } from '../lib/auth'
 import FileUpload from './FileUpload'
 import GemmaTermsDialog from './GemmaTermsDialog'
@@ -552,26 +562,55 @@ function LocalModelCard({ applyLocalModel }) {
   )
 }
 
-const SETTINGS_METADATA_FIELDS = [
-  ...METADATA_COLUMNS.map((c) => ({
-    key: c.key,
-    label: c.label,
-    title: `Require ${c.label.toLowerCase()}`,
-    desc: `Metadata sheet field “${c.label}” must be filled before submission.`,
-  })),
+/** Accordion groups for metadata sheet required-field toggles (same UI as NMDS). */
+const METADATA_SHEET_SECTIONS = [
   {
-    key: 'owner',
-    label: 'Owner',
-    title: 'Require owner',
-    desc: 'Datasets must be assigned an owner/department.',
+    id: 'core',
+    title: 'Core fields',
+    items: METADATA_COLUMNS
+      .filter((c) => c.type === 'badge')
+      .map((c) => ({ key: c.key, label: c.label })),
   },
   {
-    key: 'autoTagDomain',
-    label: 'Tag domain',
-    title: 'Auto-tag domain',
-    desc: 'Automatically infer and tag the data domain from content.',
+    id: 'dates',
+    title: 'Dates',
+    items: METADATA_COLUMNS
+      .filter((c) => c.type === 'date')
+      .map((c) => ({ key: c.key, label: c.label })),
+  },
+  {
+    id: 'narrative',
+    title: 'Narrative',
+    items: METADATA_COLUMNS
+      .filter((c) => c.type === 'long')
+      .map((c) => ({ key: c.key, label: c.label })),
+  },
+  {
+    id: 'catalogue',
+    title: 'Catalogue options',
+    items: [
+      { key: 'owner', label: 'Owner' },
+      { key: 'autoTagDomain', label: 'Tag domain' },
+    ],
   },
 ]
+
+const ALL_METADATA_SHEET_FIELDS = METADATA_SHEET_SECTIONS.flatMap((section) => section.items)
+
+function normalizeMetadataRequiredFields(stored) {
+  const base = Object.fromEntries(ALL_METADATA_SHEET_FIELDS.map((f) => [f.key, false]))
+  return { ...base, ...(stored && typeof stored === 'object' ? stored : {}) }
+}
+
+/** Stronger All / None controls for metadata required-field panels. */
+const META_ALL_BTN_CLASS =
+  'inline-flex h-7 items-center rounded-md border border-teal bg-sage px-2.5 text-[12px] font-semibold text-teal-deep transition-colors hover:bg-teal hover:text-white'
+const META_NONE_BTN_CLASS =
+  'inline-flex h-7 items-center rounded-md border border-line bg-white px-2.5 text-[12px] font-semibold text-ink transition-colors hover:border-coral/55 hover:bg-[#fff5f5] hover:text-coral'
+const META_ALL_FIELDS_BTN_CLASS =
+  'inline-flex h-6 items-center rounded-md border border-teal/70 bg-sage/70 px-2 text-[11.5px] font-semibold text-teal-deep transition-colors hover:bg-teal hover:text-white'
+const META_NONE_FIELDS_BTN_CLASS =
+  'inline-flex h-6 items-center rounded-md border border-line bg-white px-2 text-[11.5px] font-semibold text-ink-soft transition-colors hover:border-coral/55 hover:bg-[#fff5f5] hover:text-coral'
 
 const CONFIG_TABS = [
   { key: 'dataset', label: 'Dataset ID configuration' },
@@ -613,11 +652,24 @@ export default function Settings({
   )
   const [datasetIdConfig, setDatasetIdConfig] = useState(getDatasetIdConfig)
   const [savedDatasetIdConfig, setSavedDatasetIdConfig] = useState(getDatasetIdConfig)
-  const [extraRequiredFields, setExtraRequiredFields] = useState(getMetadataRequiredFields)
-  const [savedRequiredFields, setSavedRequiredFields] = useState(getMetadataRequiredFields)
+  const [customDataCategories, setCustomDataCategories] = useState(getCustomDataCategories)
+  const [extraRequiredFields, setExtraRequiredFields] = useState(
+    () => normalizeMetadataRequiredFields(getMetadataRequiredFields()),
+  )
+  const [savedRequiredFields, setSavedRequiredFields] = useState(
+    () => normalizeMetadataRequiredFields(getMetadataRequiredFields()),
+  )
+  const [nmdsRequiredFields, setNmdsRequiredFields] = useState(getNmdsRequiredFields)
+  const [savedNmdsRequiredFields, setSavedNmdsRequiredFields] = useState(getNmdsRequiredFields)
+  const [sdgRequiredFields, setSdgRequiredFields] = useState(getSdgRequiredFields)
+  const [savedSdgRequiredFields, setSavedSdgRequiredFields] = useState(getSdgRequiredFields)
+  const [selectedMetadataSection, setSelectedMetadataSection] = useState(null)
+  const [selectedNmdsSection, setSelectedNmdsSection] = useState(null)
+  const [selectedSdgSection, setSelectedSdgSection] = useState(null)
+  /** Under Metadata (NMDS): switch between sheet-field config and NMDS concept sections. */
+  const [nmdsConfigView, setNmdsConfigView] = useState('sheet') // 'sheet' | 'nmds'
   const [metadataStandard, setMetadataStandard] = useState(getMetadataStandard)
   const [savedMetadataStandard, setSavedMetadataStandard] = useState(getMetadataStandard)
-  const [pickingFields, setPickingFields] = useState(false)
 
   // AppContext loads the decrypted key from GET /api/llm-key — keep the form in sync.
   useEffect(() => {
@@ -632,40 +684,61 @@ export default function Settings({
 
   const setField = (key) => (e) => {
     const value = e.target.value
+    const prevProvider = String(local.provider || '').trim()
     const next = { ...local, [key]: value }
     // Switching away from self-hosted: drop Ollama endpoint fields so Save
     // cannot re-persist a leftover localhost base_url with an OpenAI key.
     if (key === 'provider' && value !== 'self-hosted') {
       next.baseUrl = ''
       next.model = ''
-      if (String(next.apiKey || '').trim().toLowerCase() === 'ollama') {
+      // Fresh cloud pick from None / self-hosted: start with an empty key so the
+      // newly mounted password field is not filled by browser autofill leftovers
+      // or the self-hosted "ollama" placeholder.
+      if (!prevProvider || prevProvider === 'self-hosted'
+          || String(next.apiKey || '').trim().toLowerCase() === 'ollama') {
         next.apiKey = ''
       }
+    }
+    // Self-hosted hides the API key field; clear any leftover cloud key from the form.
+    if (key === 'provider' && value === 'self-hosted') {
+      next.apiKey = ''
     }
     setLocal(next)
     onSettingsChange(next)
   }
   const setUserField = (key) => (e) => onUserChange({ ...user, [key]: e.target.value })
 
+  const providerChosen = Boolean(String(local.provider || '').trim())
+  const selfHosted = String(local.provider || '').trim() === 'self-hosted'
+  const hasUnsavedSelfHosted = selfHosted && Boolean(
+    String(local.baseUrl || '').trim() || String(local.model || '').trim(),
+  )
+  const clearingProvider = !providerChosen && keySaved
   const status = llmCryptoError
     ? 'Stored key could not be decrypted — enter a new key'
-    : keySaved
-      ? 'Key saved'
-      : local.apiKey
-        ? 'Unsaved changes'
-        : 'No key configured'
+    : clearingProvider
+      ? 'Unsaved changes'
+      : keySaved
+        ? 'Key saved'
+        : !providerChosen
+          ? 'No provider configured'
+          : (local.apiKey || hasUnsavedSelfHosted)
+            ? 'Unsaved changes'
+            : 'No key configured'
   const statusClass = llmCryptoError
     ? 'settings-key-status-warn'
-    : keySaved
+    : keySaved && !clearingProvider
       ? 'settings-key-status-ok'
-      : local.apiKey
+      : clearingProvider || local.apiKey || hasUnsavedSelfHosted
         ? 'settings-key-status-warn'
         : 'settings-key-status-none'
 
   const datasetIdDirty = JSON.stringify(datasetIdConfig) !== JSON.stringify(savedDatasetIdConfig)
   const requiredFieldsDirty = JSON.stringify(extraRequiredFields) !== JSON.stringify(savedRequiredFields)
+  const nmdsFieldsDirty = JSON.stringify(nmdsRequiredFields) !== JSON.stringify(savedNmdsRequiredFields)
+  const sdgFieldsDirty = JSON.stringify(sdgRequiredFields) !== JSON.stringify(savedSdgRequiredFields)
   const metadataStandardDirty = metadataStandard !== savedMetadataStandard
-  const metadataConfigDirty = requiredFieldsDirty || metadataStandardDirty
+  const metadataConfigDirty = requiredFieldsDirty || nmdsFieldsDirty || sdgFieldsDirty || metadataStandardDirty
   const pendingDirty = Boolean(pendingFile && pendingName.trim())
 
   const loadStandards = useCallback(async () => {
@@ -691,15 +764,56 @@ export default function Settings({
   }, [activeTab, loadStandards])
 
   const saveDatasetIdConfig = () => {
-    persistDatasetIdConfig(datasetIdConfig)
-    setSavedDatasetIdConfig(datasetIdConfig)
+    const next = { ...datasetIdConfig, statistics: String(datasetIdConfig.statistics || '').trim() }
+    persistDatasetIdConfig(next)
+    setDatasetIdConfig(next)
+    setSavedDatasetIdConfig(next)
+    addCustomDataCategory(next.statistics)
+    setCustomDataCategories(getCustomDataCategories())
   }
 
   const saveMetadataConfig = () => {
     persistMetadataRequiredFields(extraRequiredFields)
     setSavedRequiredFields(extraRequiredFields)
+    persistNmdsRequiredFields(nmdsRequiredFields)
+    setSavedNmdsRequiredFields(nmdsRequiredFields)
+    persistSdgRequiredFields(sdgRequiredFields)
+    setSavedSdgRequiredFields(sdgRequiredFields)
     persistMetadataStandard(metadataStandard)
     setSavedMetadataStandard(metadataStandard)
+  }
+
+  const setMetadataSectionFields = (section, value) => {
+    if (!section?.items?.length) return
+    setExtraRequiredFields((prev) => {
+      const next = { ...prev }
+      for (const item of section.items) {
+        if (item?.key) next[item.key] = value
+      }
+      return next
+    })
+  }
+
+  const setNmdsSectionFields = (topic, value) => {
+    if (!topic?.items?.length) return
+    setNmdsRequiredFields((prev) => {
+      const next = { ...prev }
+      for (const item of topic.items) {
+        if (item?.concept) next[item.concept] = value
+      }
+      return next
+    })
+  }
+
+  const setSdgSectionFields = (topic, value) => {
+    if (!topic?.items?.length) return
+    setSdgRequiredFields((prev) => {
+      const next = { ...prev }
+      for (const item of topic.items) {
+        if (item?.concept) next[item.concept] = value
+      }
+      return next
+    })
   }
 
   const resetPendingUpload = () => {
@@ -785,28 +899,39 @@ export default function Settings({
             Save the key here before AI-assisted steps.
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-4">
-          <div className="flex flex-col gap-1.5">
+        <div className={`grid gap-4 ${providerChosen && !selfHosted ? 'grid-cols-2' : 'grid-cols-1'}`}>
+          <div className="flex min-w-0 flex-col gap-1.5">
             <label className={fieldLabelClass}>Provider</label>
-            <select className={inputClass} value={local.provider} onChange={setField('provider')}>
+            <select className={`${inputClass} w-full`} value={local.provider || ''} onChange={setField('provider')}>
+              <option value="">None</option>
               {PROVIDERS.map((p) => (
                 <option key={p.value} value={p.value}>{p.label}</option>
               ))}
             </select>
           </div>
-          <div className="flex flex-col gap-1.5">
-            <label className={fieldLabelClass}>API key</label>
-            <input
-              className={inputClass}
-              type="password"
-              value={local.apiKey}
-              onChange={setField('apiKey')}
-              autoComplete="off"
-              spellCheck={false}
-            />
-          </div>
+          {providerChosen && !selfHosted ? (
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <label className={fieldLabelClass} htmlFor="dhara-llm-api-key">API key</label>
+              <input
+                key={`llm-key-${local.provider || 'none'}`}
+                id="dhara-llm-api-key"
+                name="dhara-llm-api-key"
+                className={`${inputClass} w-full`}
+                type="password"
+                value={local.apiKey}
+                onChange={setField('apiKey')}
+                autoComplete="new-password"
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+                data-1p-ignore="true"
+                data-lpignore="true"
+                data-form-type="other"
+              />
+            </div>
+          ) : null}
         </div>
-        {local.provider === 'self-hosted' ? (
+        {selfHosted ? (
           <div className="grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-1.5">
               <label className={fieldLabelClass}>Base URL</label>
@@ -818,9 +943,6 @@ export default function Settings({
                 autoComplete="off"
                 spellCheck={false}
               />
-              <div className="text-[12px] text-ink-muted">
-                OpenAI-compatible endpoint. On Dhara Desktop with Ollama: http://127.0.0.1:11434/v1
-              </div>
             </div>
             <div className="flex flex-col gap-1.5">
               <label className={fieldLabelClass}>Model</label>
@@ -842,6 +964,7 @@ export default function Settings({
           <Button
             onClick={() => {
               // Persist the form's local value (not a click event / stale context).
+              // None: clears the stored key. Self-hosted: AppContext fills ollama when blank.
               onSaveKey(local)
             }}
           >
@@ -853,13 +976,14 @@ export default function Settings({
 
       {typeof window !== 'undefined' && window.dharaDesktop?.isDesktop ? (
         <LocalModelCard
-          applyLocalModel={({ provider, baseUrl, model, apiKeyPlaceholder }) => {
+          applyLocalModel={({ provider, baseUrl, model }) => {
+            // API key field is hidden for self-hosted; Save injects the ollama placeholder.
             setLocal((prev) => ({
               ...prev,
               provider,
               baseUrl,
               model,
-              apiKey: (prev.apiKey || '').trim() ? prev.apiKey : apiKeyPlaceholder,
+              apiKey: '',
             }))
           }}
         />
@@ -891,49 +1015,83 @@ export default function Settings({
             <div className="-mt-2.5 text-sm text-ink-soft">Controls how new dataset IDs are generated.</div>
             <div className="grid grid-cols-2 gap-4">
               <div className="flex flex-col gap-1.5">
-                <label className={fieldLabelClass}>Prefix</label>
+                <label className={fieldLabelClass}>
+                  Prefix <span className="text-coral" aria-hidden="true">*</span>
+                </label>
                 <input
-                  className={inputClass}
+                  className={`${inputClass} placeholder:text-ink-soft/60`}
                   type="text"
+                  required
+                  aria-required="true"
+                  placeholder="e.g. DDI_DEL_DES"
                   value={datasetIdConfig.prefix}
                   onChange={setDatasetIdField('prefix')}
-                  placeholder="DDI_DES_DEL"
+                />
+                <div className="text-[12px] text-ink-muted">
+                  Catalogue code, state, and department only.
+                  Leave empty until you set it — nothing is preselected.
+                </div>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label className={fieldLabelClass}>
+                  Separator <span className="text-coral" aria-hidden="true">*</span>
+                </label>
+                <input
+                  className={`${inputClass} cursor-not-allowed bg-cream/60 text-ink-soft`}
+                  type="text"
+                  readOnly
+                  aria-readonly="true"
+                  value={DATASET_ID_SEPARATOR}
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className={fieldLabelClass}>Separator</label>
+                <label className={fieldLabelClass}>
+                  Data Category <span className="text-coral" aria-hidden="true">*</span>
+                </label>
                 <input
                   className={inputClass}
                   type="text"
-                  value={datasetIdConfig.separator}
-                  onChange={setDatasetIdField('separator')}
-                  placeholder="_"
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label className={fieldLabelClass}>Statistics</label>
-                <select
-                  className={inputClass}
+                  list="dataset-id-data-category-options"
+                  required
+                  aria-required="true"
+                  placeholder="Select or type a data category"
                   value={datasetIdConfig.statistics}
                   onChange={setDatasetIdField('statistics')}
-                >
-                  {STATISTICS_OPTIONS.map((opt) => (
-                    <option key={opt} value={opt}>{opt}</option>
+                />
+                <datalist id="dataset-id-data-category-options">
+                  {[...STATISTICS_OPTIONS, ...customDataCategories].map((opt) => (
+                    <option key={opt} value={opt} />
                   ))}
-                </select>
+                </datalist>
+                <div className="text-[12px] text-ink-muted">
+                  Pick from the list or type your own. Short form goes in the ID
+                  (e.g. Vital Statistics → VS; custom names use their initials). Nothing preselected.
+                </div>
               </div>
             </div>
             <div className="rounded-lg border border-line bg-[#FFFCF6] px-3 py-2.5 text-[12.5px] text-ink-soft">
-              Example catalogue ID:{' '}
-              <span className="font-mono text-[12px] font-semibold text-ink">
-                {[
-                  datasetIdConfig.prefix,
-                  statisticsShortForm(datasetIdConfig.statistics),
-                  '00042',
-                ].join(datasetIdConfig.separator || '_')}
-              </span>
-              <span className="mt-1 block text-[11.5px]">
-                Prefix + statistics short form + a zero-padded sequence (e.g. 00042). Assigned when tables are extracted, shown in Preview, and kept at publish. Numbers are never reused.
+              <div className="text-[12px] font-semibold text-ink">How a dataset ID is built</div>
+              <div className="mt-1.5 font-mono text-[11.5px] leading-relaxed text-ink">
+                Prefix · Data Category
+              </div>
+              <div className="mt-1 font-mono text-[12px] font-semibold text-ink">
+                {(() => {
+                  const sep = datasetIdConfig.separator || '_'
+                  const prefix = String(datasetIdConfig.prefix || '').trim() || 'DDI_DEL_DES'
+                  const stats = statisticsShortForm(datasetIdConfig.statistics)
+                  return [prefix, stats].join(sep)
+                })()}
+              </div>
+              <span className="mt-1.5 block text-[11.5px] leading-snug">
+                Example: catalogue code DDI, state DEL, department DES, then data category short form
+                ({statisticsShortForm(datasetIdConfig.statistics)}). The Prefix field is the first three
+                parts; Data Category is chosen above. Every dataset gets its own unique ID with this start.
+                Assigned at extraction, shown in Preview, kept at publish.
+                {!String(datasetIdConfig.prefix || '').trim()
+                || !String(datasetIdConfig.separator || '').trim()
+                || !String(datasetIdConfig.statistics || '').trim()
+                  ? ' Set prefix and data category above to use your own start in new IDs.'
+                  : ''}
               </span>
             </div>
             <div className="flex items-center gap-3.5">
@@ -949,18 +1107,12 @@ export default function Settings({
           <>
             <div className="-mt-2.5 text-sm text-ink-soft">Choose the metadata standard and which fields are required when a dataset is submitted.</div>
             <div className="flex flex-col gap-2.5">
-              <div className="flex flex-col gap-0.5">
-                <label className={fieldLabelClass}>Metadata standard</label>
-                <div className="text-[13px] text-ink-soft">
-                  Determines which metadata schema is used when filling dataset metadata.
-                </div>
-              </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {METADATA_STANDARD_OPTIONS.map((opt) => {
                   const selected = metadataStandard === opt.value
                   const blurb = opt.value === 'sdg'
-                    ? 'UN SDG indicator fields for goals, targets, and custodians.'
-                    : 'Configure metadata fields for catalogue publication.'
+                    ? 'Configure SDG indicator fields for catalogue publication.'
+                    : 'Configure catalogue metadata sheet and NMDS sections for publication.'
                   return (
                     <button
                       key={opt.value}
@@ -999,104 +1151,432 @@ export default function Settings({
             <div key={metadataStandard} className="dhara-tab-panel flex flex-col gap-[18px]">
             {metadataStandard === 'sdg' ? (
               <>
-                <div className="text-[13px] font-semibold text-ink">Indicator information (SDG_INDICATOR_INFO)</div>
-                <div className="flex flex-col overflow-hidden rounded-lg border border-line bg-white">
-                  {SDG_CONCEPT_TEMPLATE.filter((row) => !row.section).map((row) => (
-                    <div className="flex cursor-default select-text items-start gap-3 border-b border-line bg-white px-4 py-3.5 last:border-b-0" key={row.code}>
-                      <CheckCircle2 className="mt-0.5 h-4 w-4 flex-none text-green" strokeWidth={1.75} />
-                      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <div className="text-[15px] font-semibold text-ink">
-                          {row.concept}{' '}
-                          <span className="text-[13px] font-medium text-ink-soft">({row.code})</span>
-                        </div>
+            <div className="flex flex-wrap gap-2" role="tablist" aria-label="SDG configuration area">
+              <button
+                type="button"
+                role="tab"
+                aria-selected
+                className="h-8 rounded-full border border-transparent bg-teal-deep px-3.5 text-[12.5px] font-semibold text-cream"
+              >
+                SDG indicator fields
+              </button>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-baseline justify-between gap-3">
+                <div>
+                  <div className="text-[13px] font-semibold text-ink">SDG indicator fields</div>
+                  <div className="mt-0.5 text-[12.5px] text-ink-soft">
+                    Select a section to configure which fields are required before catalogue push.
+                  </div>
+                </div>
+                <div className="flex flex-none gap-2">
+                  <button
+                    type="button"
+                    className={META_ALL_BTN_CLASS}
+                    onClick={() => setSdgRequiredFields(buildDefaultSdgRequiredFields())}
+                  >
+                    All
+                  </button>
+                  <button
+                    type="button"
+                    className={META_NONE_BTN_CLASS}
+                    onClick={() => setSdgRequiredFields(
+                      Object.fromEntries(
+                        Object.keys(buildDefaultSdgRequiredFields()).map((concept) => [concept, false]),
+                      ),
+                    )}
+                  >
+                    None
+                  </button>
+                </div>
+              </div>
+              <div className="flex flex-col overflow-hidden rounded-lg border border-line bg-white">
+                {SDG_TOPICS.map((topic) => {
+                  const sectionId = topic.code || topic.title
+                  const items = topic.items || []
+                  const requiredCount = items.filter((item) => Boolean(sdgRequiredFields[item.concept])).length
+                  const allOn = items.length > 0 && requiredCount === items.length
+                  const someOn = requiredCount > 0 && !allOn
+                  const selected = selectedSdgSection === sectionId
+                  return (
+                    <div key={sectionId} className="border-b border-line last:border-b-0">
+                      <div
+                        className={`flex items-center gap-3 px-4 py-2.5 ${
+                          selected ? 'bg-sage/40' : 'bg-white hover:bg-sage/20'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          className="h-[15px] w-[15px] flex-none accent-teal"
+                          checked={allOn}
+                          ref={(el) => {
+                            if (el) el.indeterminate = someOn
+                          }}
+                          onChange={() => setSdgSectionFields(topic, !allOn)}
+                          title={allOn ? 'Clear all fields in this section' : 'Require all fields in this section'}
+                          aria-label={`Require all fields in ${topic.title}`}
+                        />
+                        <button
+                          type="button"
+                          className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                          onClick={() => setSelectedSdgSection((prev) => (
+                            prev === sectionId ? null : sectionId
+                          ))}
+                          aria-expanded={selected}
+                        >
+                          <span className="min-w-0 flex-1 text-[13.5px] font-semibold text-ink">
+                            {topic.title}
+                            {topic.code ? (
+                              <span className="ml-1.5 text-[12px] font-medium text-ink-soft">({topic.code})</span>
+                            ) : null}
+                          </span>
+                          <span className="flex-none text-[12px] text-ink-soft">
+                            {requiredCount}/{items.length} required
+                          </span>
+                        </button>
                       </div>
+                      {selected && (
+                        <div className="border-t border-line bg-mist/40 px-4 py-2.5">
+                          <div className="mb-2 flex items-center justify-between gap-2">
+                            <div className="text-[12px] text-ink-soft">
+                              Fields in this section — toggle individually.
+                            </div>
+                            <div className="flex flex-none gap-2">
+                              <button
+                                type="button"
+                                className={META_ALL_FIELDS_BTN_CLASS}
+                                onClick={() => setSdgSectionFields(topic, true)}
+                              >
+                                All fields
+                              </button>
+                              <button
+                                type="button"
+                                className={META_NONE_FIELDS_BTN_CLASS}
+                                onClick={() => setSdgSectionFields(topic, false)}
+                              >
+                                None
+                              </button>
+                            </div>
+                          </div>
+                          <div className="flex flex-col gap-1">
+                            {items.map((item) => {
+                              const checked = Boolean(sdgRequiredFields[item.concept])
+                              return (
+                                <label
+                                  key={item.code || item.concept}
+                                  className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-white"
+                                >
+                                  <input
+                                    type="checkbox"
+                                    className="h-[14px] w-[14px] flex-none accent-teal"
+                                    checked={checked}
+                                    onChange={() => setSdgRequiredFields((prev) => ({
+                                      ...prev,
+                                      [item.concept]: !prev[item.concept],
+                                    }))}
+                                  />
+                                  <span className="min-w-0 flex-1 text-[13px] text-ink">
+                                    {item.concept}
+                                    {item.code ? (
+                                      <span className="ml-1.5 text-[12px] text-ink-soft">({item.code})</span>
+                                    ) : null}
+                                  </span>
+                                </label>
+                              )
+                            })}
+                          </div>
+                        </div>
+                      )}
                     </div>
-                  ))}
-                </div>
-                <div className="text-[13px] text-ink-soft">
-                  These SDG indicator fields are filled in Batch Review and saved with each catalogue push.
-                </div>
+                  )
+                })}
+              </div>
+            </div>
               </>
             ) : (
               <>
-            <div className="flex flex-col overflow-hidden rounded-lg border border-line bg-white">
-              {Object.keys(extraRequiredFields).length === 0 && (
-                <div className="flex cursor-default select-text items-start gap-3 border-b border-line bg-white px-4 py-3.5 last:border-b-0">
-                  <div className="flex flex-1 flex-col gap-0.5">
-                    <div className="text-[13px] text-ink-soft">No required fields. Add fields from the metadata sheet below.</div>
-                  </div>
-                </div>
-              )}
-              {Object.keys(extraRequiredFields).map((key) => {
-                const field = SETTINGS_METADATA_FIELDS.find((c) => c.key === key)
-                if (!field) return null
+            <div className="flex flex-wrap gap-2" role="tablist" aria-label="NMDS configuration area">
+              {[
+                { id: 'sheet', label: 'Catalogue Metadata fields' },
+                { id: 'nmds', label: 'NMDS sections' },
+              ].map((chip) => {
+                const selected = nmdsConfigView === chip.id
                 return (
-                  <div className="flex cursor-default select-text items-start gap-3 border-b border-line bg-white px-4 py-3.5 last:border-b-0" key={key}>
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 flex-none text-green" strokeWidth={1.75} />
-                    <div className="flex flex-1 flex-col gap-0.5">
-                      <div className="text-[15px] font-semibold text-ink">{field.title}</div>
-                      <div className="text-[13px] text-ink-soft">{field.desc}</div>
-                    </div>
-                    <input
-                      type="checkbox"
-                      className="mt-1.5 h-[15px] w-[15px] flex-none accent-teal"
-                      checked={extraRequiredFields[key]}
-                      onChange={() => setExtraRequiredFields((prev) => ({ ...prev, [key]: !prev[key] }))}
-                    />
-                    <button
-                      type="button"
-                      className="flex-none rounded-md border border-line px-2.5 py-1 text-xs font-semibold text-ink-soft transition-colors hover:border-coral hover:text-coral"
-                      onClick={() => setExtraRequiredFields((prev) => {
-                        const next = { ...prev }
-                        delete next[key]
-                        return next
-                      })}
-                    >
-                      Remove
-                    </button>
-                  </div>
+                  <button
+                    key={chip.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    className={`h-8 rounded-full border px-3.5 text-[12.5px] font-semibold transition-colors ${
+                      selected
+                        ? 'border-transparent bg-teal-deep text-cream'
+                        : 'border-line bg-white text-ink-soft hover:border-teal/40 hover:bg-sage hover:text-teal-deep'
+                    }`}
+                    onClick={() => {
+                      setNmdsConfigView(chip.id)
+                      setSelectedMetadataSection(null)
+                      setSelectedNmdsSection(null)
+                    }}
+                  >
+                    {chip.label}
+                  </button>
                 )
               })}
             </div>
-            {(() => {
-              const available = SETTINGS_METADATA_FIELDS.filter((c) => extraRequiredFields[c.key] === undefined)
-              return (
-                <>
-                  <div className="flex items-center gap-3">
-                    <button
-                      type="button"
-                      className="inline-flex h-10 items-center rounded-lg border border-teal bg-white px-4 text-sm font-semibold text-teal transition-colors duration-200 hover:bg-sage disabled:cursor-default disabled:opacity-45"
-                      disabled={!available.length}
-                      onClick={() => setPickingFields((open) => !open)}
-                    >
-                      {pickingFields ? 'Hide metadata sheet fields' : '+ Add required field'}
-                    </button>
+
+            {nmdsConfigView === 'sheet' ? (
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-baseline justify-between gap-3">
+                <div>
+                  <div className="text-[13px] font-semibold text-ink">Metadata sheet fields</div>
+                  <div className="mt-0.5 text-[12.5px] text-ink-soft">
+                    Select a section to configure which catalogue fields are required on submission.
                   </div>
-                  {pickingFields && available.length > 0 && (
-                    <div className="flex flex-col gap-2.5 rounded-lg border border-line bg-white px-4 py-3">
-                      <div className="text-[13px] text-ink-soft">
-                        Fields from the metadata sheet. Choose one to require it on submission.
+                </div>
+                <div className="flex flex-none gap-2">
+                  <button
+                    type="button"
+                    className={META_ALL_BTN_CLASS}
+                    onClick={() => setExtraRequiredFields(
+                      Object.fromEntries(ALL_METADATA_SHEET_FIELDS.map((f) => [f.key, true])),
+                    )}
+                  >
+                    All
+                  </button>
+                  <button
+                    type="button"
+                    className={META_NONE_BTN_CLASS}
+                    onClick={() => setExtraRequiredFields(
+                      Object.fromEntries(ALL_METADATA_SHEET_FIELDS.map((f) => [f.key, false])),
+                    )}
+                  >
+                    None
+                  </button>
+                </div>
+              </div>
+              <div className="flex flex-col overflow-hidden rounded-lg border border-line bg-white">
+                {METADATA_SHEET_SECTIONS.map((section) => {
+                  const items = section.items || []
+                  const requiredCount = items.filter((item) => Boolean(extraRequiredFields[item.key])).length
+                  const allOn = items.length > 0 && requiredCount === items.length
+                  const someOn = requiredCount > 0 && !allOn
+                  const selected = selectedMetadataSection === section.id
+                  return (
+                    <div key={section.id} className="border-b border-line last:border-b-0">
+                      <div
+                        className={`flex items-center gap-3 px-4 py-2.5 ${
+                          selected ? 'bg-sage/40' : 'bg-white hover:bg-sage/20'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          className="h-[15px] w-[15px] flex-none accent-teal"
+                          checked={allOn}
+                          ref={(el) => {
+                            if (el) el.indeterminate = someOn
+                          }}
+                          onChange={() => setMetadataSectionFields(section, !allOn)}
+                          title={allOn ? 'Clear all fields in this section' : 'Require all fields in this section'}
+                          aria-label={`Require all fields in ${section.title}`}
+                        />
+                        <button
+                          type="button"
+                          className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                          onClick={() => setSelectedMetadataSection((prev) => (
+                            prev === section.id ? null : section.id
+                          ))}
+                          aria-expanded={selected}
+                        >
+                          <span className="min-w-0 flex-1 text-[13.5px] font-semibold text-ink">
+                            {section.title}
+                          </span>
+                          <span className="flex-none text-[12px] text-ink-soft">
+                            {requiredCount}/{items.length} required
+                          </span>
+                        </button>
                       </div>
-                      <div className="flex flex-wrap gap-2">
-                        {available.map((c) => (
-                          <button
-                            type="button"
-                            key={c.key}
-                            className="h-8 rounded-full border border-line bg-mist px-3 text-[13px] font-semibold text-ink transition-colors hover:bg-sage hover:text-teal-deep"
-                            onClick={() => {
-                              setExtraRequiredFields((prev) => ({ ...prev, [c.key]: true }))
-                              if (available.length <= 1) setPickingFields(false)
-                            }}
-                          >
-                            {c.label}
-                          </button>
-                        ))}
-                      </div>
+                      {selected && (
+                        <div className="border-t border-line bg-mist/40 px-4 py-2.5">
+                          <div className="mb-2 flex items-center justify-between gap-2">
+                            <div className="text-[12px] text-ink-soft">
+                              Fields in this section — toggle individually.
+                            </div>
+                            <div className="flex flex-none gap-2">
+                              <button
+                                type="button"
+                                className={META_ALL_FIELDS_BTN_CLASS}
+                                onClick={() => setMetadataSectionFields(section, true)}
+                              >
+                                All fields
+                              </button>
+                              <button
+                                type="button"
+                                className={META_NONE_FIELDS_BTN_CLASS}
+                                onClick={() => setMetadataSectionFields(section, false)}
+                              >
+                                None
+                              </button>
+                            </div>
+                          </div>
+                          <div className="flex flex-col gap-1">
+                            {items.map((item) => {
+                              const checked = Boolean(extraRequiredFields[item.key])
+                              return (
+                                <label
+                                  key={item.key}
+                                  className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-white"
+                                >
+                                  <input
+                                    type="checkbox"
+                                    className="h-[14px] w-[14px] flex-none accent-teal"
+                                    checked={checked}
+                                    onChange={() => setExtraRequiredFields((prev) => ({
+                                      ...prev,
+                                      [item.key]: !prev[item.key],
+                                    }))}
+                                  />
+                                  <span className="min-w-0 flex-1 text-[13px] text-ink">
+                                    {item.label}
+                                  </span>
+                                </label>
+                              )
+                            })}
+                          </div>
+                        </div>
+                      )}
                     </div>
-                  )}
-                </>
-              )
-            })()}
+                  )
+                })}
+              </div>
+            </div>
+            ) : (
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-baseline justify-between gap-3">
+                <div>
+                  <div className="text-[13px] font-semibold text-ink">NMDS sections</div>
+                  <div className="mt-0.5 text-[12.5px] text-ink-soft">
+                    Select a section to configure which fields are required before catalogue push.
+                  </div>
+                </div>
+                <div className="flex flex-none gap-2">
+                  <button
+                    type="button"
+                    className={META_ALL_BTN_CLASS}
+                    onClick={() => setNmdsRequiredFields(buildDefaultNmdsRequiredFields())}
+                  >
+                    All
+                  </button>
+                  <button
+                    type="button"
+                    className={META_NONE_BTN_CLASS}
+                    onClick={() => setNmdsRequiredFields(
+                      Object.fromEntries(
+                        Object.keys(buildDefaultNmdsRequiredFields()).map((concept) => [concept, false]),
+                      ),
+                    )}
+                  >
+                    None
+                  </button>
+                </div>
+              </div>
+              <div className="flex flex-col overflow-hidden rounded-lg border border-line bg-white">
+                {NMDS_TOPICS.map((topic) => {
+                  const items = topic.items || []
+                  const requiredCount = items.filter((item) => Boolean(nmdsRequiredFields[item.concept])).length
+                  const allOn = items.length > 0 && requiredCount === items.length
+                  const someOn = requiredCount > 0 && !allOn
+                  const selected = String(selectedNmdsSection) === String(topic.item_no)
+                  return (
+                    <div key={topic.item_no} className="border-b border-line last:border-b-0">
+                      <div
+                        className={`flex items-center gap-3 px-4 py-2.5 ${
+                          selected ? 'bg-sage/40' : 'bg-white hover:bg-sage/20'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          className="h-[15px] w-[15px] flex-none accent-teal"
+                          checked={allOn}
+                          ref={(el) => {
+                            if (el) el.indeterminate = someOn
+                          }}
+                          onChange={() => setNmdsSectionFields(topic, !allOn)}
+                          title={allOn ? 'Clear all fields in this section' : 'Require all fields in this section'}
+                          aria-label={`Require all fields in ${topic.title}`}
+                        />
+                        <button
+                          type="button"
+                          className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                          onClick={() => setSelectedNmdsSection((prev) => (
+                            String(prev) === String(topic.item_no) ? null : topic.item_no
+                          ))}
+                          aria-expanded={selected}
+                        >
+                          <span className="min-w-0 flex-1 text-[13.5px] font-semibold text-ink">
+                            <span className="mr-1.5 tabular-nums text-ink-soft">{topic.item_no}.</span>
+                            {topic.title}
+                          </span>
+                          <span className="flex-none text-[12px] text-ink-soft">
+                            {requiredCount}/{items.length} required
+                          </span>
+                        </button>
+                      </div>
+                      {selected && (
+                        <div className="border-t border-line bg-mist/40 px-4 py-2.5">
+                          <div className="mb-2 flex items-center justify-between gap-2">
+                            <div className="text-[12px] text-ink-soft">
+                              Fields in this section — toggle individually.
+                            </div>
+                            <div className="flex flex-none gap-2">
+                              <button
+                                type="button"
+                                className={META_ALL_FIELDS_BTN_CLASS}
+                                onClick={() => setNmdsSectionFields(topic, true)}
+                              >
+                                All fields
+                              </button>
+                              <button
+                                type="button"
+                                className={META_NONE_FIELDS_BTN_CLASS}
+                                onClick={() => setNmdsSectionFields(topic, false)}
+                              >
+                                None
+                              </button>
+                            </div>
+                          </div>
+                          <div className="flex flex-col gap-1">
+                            {items.map((item) => {
+                              const checked = Boolean(nmdsRequiredFields[item.concept])
+                              return (
+                                <label
+                                  key={item.item_no || item.concept}
+                                  className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-white"
+                                >
+                                  <input
+                                    type="checkbox"
+                                    className="h-[14px] w-[14px] flex-none accent-teal"
+                                    checked={checked}
+                                    onChange={() => setNmdsRequiredFields((prev) => ({
+                                      ...prev,
+                                      [item.concept]: !prev[item.concept],
+                                    }))}
+                                  />
+                                  <span className="min-w-0 flex-1 text-[13px] text-ink">
+                                    <span className="mr-1.5 tabular-nums text-ink-soft">{item.item_no}</span>
+                                    {item.concept}
+                                  </span>
+                                </label>
+                              )
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+            )}
               </>
             )}
             </div>
@@ -1112,8 +1592,9 @@ export default function Settings({
         {activeTab === 'classification' && (
           <>
             <div className="-mt-2.5 text-sm text-ink-soft">
-              NCO 2015 and LGD codes are pre-configured from the backend. You can upload more
-              CSVs and select which standard Classify should use for suggestions.
+              NCO 2015, NIC 2008, NIC 2025, and LGD codes are all pre-configured from the backend.
+              In Classify, pick which standard to use per column when suggesting codes. You can
+              still upload more CSVs below.
             </div>
 
             <div className="flex flex-col overflow-hidden rounded-lg border border-line bg-white">
@@ -1126,46 +1607,65 @@ export default function Settings({
                 </div>
               )}
               {standards.map((s) => {
-                const selected = Boolean(s.is_selected)
+                const bundled = String(s.uploaded_by || '') === 'system'
+                // Bundled NCO/NIC are all configured and available; Classify picks per column.
+                // Do not surface activation_blocked / source-count validation to stewards.
+                const configured = bundled || Boolean(s.is_selected)
                 return (
                   <div
                     key={s.id}
                     className={`flex items-start gap-3 border-b border-line px-4 py-3.5 last:border-b-0 ${
-                      selected ? 'bg-sage/40' : 'bg-white'
+                      configured ? 'bg-sage/40' : 'bg-white'
                     }`}
                   >
-                    <button
-                      type="button"
-                      className={`mt-0.5 flex h-5 w-5 flex-none items-center justify-center rounded-full border transition-colors disabled:cursor-default ${
-                        selected
-                          ? 'border-transparent bg-green text-white'
-                          : 'border-line bg-white text-transparent hover:border-teal'
-                      }`}
-                      aria-pressed={selected}
-                      aria-label={selected ? `${s.name} selected` : `Use ${s.name} for classification`}
-                      disabled={standardsBusy || selected}
-                      onClick={() => selectStandard(s.id)}
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2.25} />
-                    </button>
+                    {bundled ? (
+                      <span
+                        className="mt-0.5 flex h-5 w-5 flex-none items-center justify-center rounded-full border border-transparent bg-green text-white"
+                        aria-hidden
+                        title="Pre-configured"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2.25} />
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        className={`mt-0.5 flex h-5 w-5 flex-none items-center justify-center rounded-full border transition-colors disabled:cursor-default ${
+                          configured
+                            ? 'border-transparent bg-green text-white'
+                            : 'border-line bg-white text-transparent hover:border-teal'
+                        }`}
+                        aria-pressed={configured}
+                        aria-label={configured ? `${s.name} available` : `Enable ${s.name}`}
+                        disabled={standardsBusy || configured}
+                        onClick={() => selectStandard(s.id)}
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2.25} />
+                      </button>
+                    )}
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <div className="text-[15px] font-semibold text-ink">{s.name}</div>
                       <div className="text-[13px] text-ink-soft">
-                        {selected ? 'Selected for classification. ' : 'Click the check to use this for classification. '}
+                        {bundled
+                          ? 'Pre-configured — available in Classify. '
+                          : configured
+                            ? 'Available for Classify. '
+                            : 'Click the check to enable for Classify. '}
                         {(s.row_count ?? 0).toLocaleString()} codes
                         {s.uploaded_by !== 'system' && s.original_filename
                           ? ` · ${s.original_filename}`
                           : ''}
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      className="flex-none rounded-md border border-line px-2.5 py-1 text-xs font-semibold text-ink-soft transition-colors hover:border-coral hover:text-coral disabled:opacity-45"
-                      disabled={standardsBusy}
-                      onClick={() => removeStandard(s.id)}
-                    >
-                      Remove
-                    </button>
+                    {!bundled && (
+                      <button
+                        type="button"
+                        className="flex-none rounded-md border border-line px-2.5 py-1 text-xs font-semibold text-ink-soft transition-colors hover:border-coral hover:text-coral disabled:opacity-45"
+                        disabled={standardsBusy}
+                        onClick={() => removeStandard(s.id)}
+                      >
+                        Remove
+                      </button>
+                    )}
                   </div>
                 )
               })}
@@ -1173,17 +1673,21 @@ export default function Settings({
               {referenceStandards.map((s) => (
                 <div
                   key={s.id}
-                  className="flex items-start gap-3 border-b border-line bg-white px-4 py-3.5 last:border-b-0"
+                  className="flex items-start gap-3 border-b border-line bg-sage/40 px-4 py-3.5 last:border-b-0"
                 >
                   <span
                     className="mt-0.5 flex h-5 w-5 flex-none items-center justify-center rounded-full border border-transparent bg-green text-white"
                     aria-hidden
+                    title="Pre-configured"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2.25} />
                   </span>
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <div className="text-[15px] font-semibold text-ink">{s.name}</div>
-                    <div className="text-[13px] text-ink-soft">Selected for classification.</div>
+                    <div className="text-[13px] text-ink-soft">
+                      Pre-configured — available in Classify.
+                      {s.row_count != null ? ` ${(s.row_count ?? 0).toLocaleString()} codes` : ''}
+                    </div>
                   </div>
                 </div>
               ))}

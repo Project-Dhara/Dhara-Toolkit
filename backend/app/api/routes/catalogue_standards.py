@@ -49,6 +49,7 @@ from app.services.standards.classification_standards import (
     ensure_bundled_nco_standard as ensure_bundled_classification_standard,
     ensure_selected_loaded as ensure_classification_standard_loaded,
     list_standards as list_classification_standards,
+    load_standard_for_matching as load_classification_standard_for_matching,
     select_standard as select_classification_standard,
 )
 from app.services.standards.reference_standards import list_reference_standards
@@ -254,7 +255,10 @@ async def match_nco(
     user_email: str = Depends(require_user_email),
     db: Session = Depends(get_db),
 ):
-    """Match occupation labels to NCO 2015 occupation codes from the selected standard.
+    """Match labels to the chosen classification standard (NCO / NIC).
+
+    ``standard_id`` in the body selects the catalogue for this request (per-column
+    in Classify). When omitted, falls back to Settings ``is_selected``.
 
     Local hybrid retrieval scores the whole list. The chat model is used only
     for a few ambiguous rows, and only to choose among retrieved codes.
@@ -266,6 +270,7 @@ async def match_nco(
 
     from app.services.classification import nco_matching as _nco
     from app.services.classification.nco_embedder import retrieval_status
+    from sqlalchemy import text as sa_text
 
     data = body.model_dump()
     values = data.get("values") or []
@@ -277,12 +282,29 @@ async def match_nco(
         if s and s not in unique:
             unique.append(s)
     context = data.get("context") if isinstance(data.get("context"), dict) else None
+    requested_standard_id = data.get("standard_id")
+    if requested_standard_id is not None:
+        try:
+            requested_standard_id = int(requested_standard_id)
+        except (TypeError, ValueError):
+            raise HTTPException(400, "standard_id must be an integer") from None
+
     # DHARA_NCO_LLM defaults off: local retrieval only; chat never auto-fills.
     nco_llm_on = (os.environ.get("DHARA_NCO_LLM") or "off").strip().lower() in (
         "1", "true", "yes", "on",
     )
     extractor = _extractor_for(request, user_email, db=db) if nco_llm_on else None
     desktop = (os.environ.get("DHARA_DESKTOP") or "").strip() in ("1", "true", "yes")
+
+    if requested_standard_id is None:
+        standard_row = db.execute(
+            sa_text(
+                "SELECT id FROM classification_standards WHERE is_selected = TRUE LIMIT 1"
+            )
+        ).fetchone()
+        standard_id = standard_row[0] if standard_row else None
+    else:
+        standard_id = requested_standard_id
 
     if desktop:
         from app.api.dependencies import resolve_llm_credentials
@@ -302,14 +324,10 @@ async def match_nco(
                 "model": creds.model,
             }
 
-        from sqlalchemy import text as sa_text
-
-        standard_row = db.execute(
-            sa_text(
-                "SELECT id FROM classification_standards WHERE is_selected = TRUE LIMIT 1"
-            )
-        ).fetchone()
-        standard_id = standard_row[0] if standard_row else None
+        from app.services.classification.match_errors import (
+            SAFE_ENQUEUE_ERROR,
+            http_exception_from_match_failure,
+        )
 
         try:
             maintenance(db)
@@ -322,8 +340,16 @@ async def match_nco(
                 standard_id=standard_id,
                 llm_on=nco_llm_on,
             )
+        except HTTPException:
+            raise
         except Exception as e:
-            raise HTTPException(500, str(e).strip() or "Failed to enqueue NCO match") from e
+            raise http_exception_from_match_failure(
+                e,
+                standard_id=standard_id,
+                owner=user_email,
+                where="match-nco-enqueue",
+                unexpected_fallback=SAFE_ENQUEUE_ERROR,
+            ) from e
 
         worker = read_worker_status()
         payload["worker"] = worker
@@ -332,11 +358,17 @@ async def match_nco(
             return payload
         return payload
 
+    from app.services.classification.match_errors import http_exception_from_match_failure
+
     def _run():
         with session_scope() as session:
-            ensure_classification_standard_loaded(dbapi_connection(session))
+            conn = dbapi_connection(session)
+            if standard_id is not None:
+                load_classification_standard_for_matching(conn, int(standard_id))
+            else:
+                ensure_classification_standard_loaded(conn)
             matches = _nco.match_occupations(
-                dbapi_connection(session),
+                conn,
                 unique,
                 extractor=extractor,
                 context=context,
@@ -344,7 +376,17 @@ async def match_nco(
             status = retrieval_status()
             return matches, status
 
-    matches, status = await asyncio.to_thread(_run)
+    try:
+        matches, status = await asyncio.to_thread(_run)
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise http_exception_from_match_failure(
+            e,
+            standard_id=standard_id,
+            owner=user_email,
+            where="match-nco-sync",
+        ) from e
     return {
         "matches": matches,
         "llm_used": bool(extractor is not None and not getattr(extractor, "skip_llm", True)),
@@ -432,6 +474,7 @@ async def save_nco_aliases(
     """Learn occupation → NCO mappings from steward Verify in Classify.
 
     Never silently overwrites a different existing code; conflicts are returned.
+    When steward value aliases are disabled for matcher eval, writes are no-ops.
     """
     aliases = body.aliases
     if not isinstance(aliases, list):

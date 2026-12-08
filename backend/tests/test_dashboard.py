@@ -125,3 +125,61 @@ def test_pdf_dashboard_row_stays_visible_after_metadata():
     assert row7 is not None
     assert row7["status_key"] == "published"
     assert row7["href"] == "/catalogue"
+
+
+def _dashboard_with(monkeypatch, summaries):
+    import asyncio
+    import uuid
+    from contextlib import contextmanager
+    from types import SimpleNamespace
+
+    import app.api.routes.dashboard as dash
+
+    @contextmanager
+    def _scope():
+        yield None
+
+    monkeypatch.setattr(dash, "session_scope", _scope)
+    monkeypatch.setattr(dash, "list_dashboard", lambda s, e: {"stats": {}, "rows": []})
+    monkeypatch.setattr(
+        dash.pdf_jobs_repo, "list_dashboard_job_summaries", lambda s, **kw: summaries
+    )
+    monkeypatch.setattr(dash, "_pdf_jobs", {})
+    user = SimpleNamespace(email="a@b.c", organisation_id=uuid.uuid4())
+    return asyncio.run(dash.get_dashboard(user))
+
+
+def _summary(job_id, filename, **extra):
+    return {
+        "job_id": job_id,
+        "filename": filename,
+        "status": "done",
+        "percent": 100,
+        "created_at": 1.0,
+        "updated_at": 1.0,
+        "table_count": 0,
+        "extracted_table_count": 2,
+        "needs_review_count": 0,
+        **extra,
+    }
+
+
+def test_dashboard_lists_batch_upload_once(monkeypatch):
+    out = _dashboard_with(monkeypatch, [
+        _summary("batch1", "8Rate.xlsx", pipeline_step=5, grouping_status="saved"),
+        _summary("child1", "8Rate.xlsx", parent_batch_id="batch1"),
+        _summary("batch2", "2 files"),
+        _summary("child2a", "a.xlsx", parent_batch_id="batch2"),
+        _summary("child2b", "b.pdf", parent_batch_id="batch2"),
+        _summary("solo", "report.pdf"),
+    ])
+    assert [r["job_id"] for r in out["rows"]] == ["batch1", "batch2", "solo"]
+    assert out["rows"][0]["status_key"] == "classification_review"
+    assert out["stats"]["datasets"] == 3
+
+
+def test_dashboard_keeps_child_whose_batch_is_gone(monkeypatch):
+    out = _dashboard_with(monkeypatch, [
+        _summary("orphan", "a.xlsx", parent_batch_id="deleted-batch"),
+    ])
+    assert [r["job_id"] for r in out["rows"]] == ["orphan"]

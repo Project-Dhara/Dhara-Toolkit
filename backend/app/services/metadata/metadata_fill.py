@@ -75,6 +75,92 @@ _PRIORITY_FILL_FIELDS = (
 )
 
 _EMPTY_PLACEHOLDERS = frozenset({"-", "—", "–", "n/a", "na", "none", "null"})
+_UNTITLED_GROUP_LABEL_RE = re.compile(r"(?i)^untitled(?:\s|\(|$)")
+
+
+def _looks_like_untitled_group_label(text: Optional[str]) -> bool:
+    """True for blank / ``Untitled (…)`` / ``Untitled group`` placeholder names."""
+    t = str(text or "").strip()
+    if not t:
+        return True
+    return bool(_UNTITLED_GROUP_LABEL_RE.match(t))
+
+
+def _table_dicts_from_group(group: Optional[dict]) -> list:
+    """Matched-table rows, or flat ``tables`` (PDF propose shape)."""
+    if not isinstance(group, dict):
+        return []
+    out = []
+    for mt in group.get("matched_tables") or []:
+        table = mt.get("table") if isinstance(mt, dict) else None
+        if isinstance(table, dict):
+            out.append(table)
+    if out:
+        return out
+    return [t for t in (group.get("tables") or []) if isinstance(t, dict)]
+
+
+def _primary_matched_table_title(group: Optional[dict]) -> str:
+    """First real table title in the group (never invents from dataset ids)."""
+    for table in _table_dicts_from_group(group):
+        name = str(table.get("title") or table.get("table_name") or "").strip()
+        if not name or name.lower() in _EMPTY_PLACEHOLDERS:
+            continue
+        if _looks_like_untitled_group_label(name):
+            continue
+        return name
+    return ""
+
+
+def _resolve_group_title_for_autofill(meta: Optional[dict], group: Optional[dict]) -> str:
+    """Prefer a real table title over ``Untitled (dataset_id)`` group placeholders.
+
+    Dataset ids stay on the table rows; this only picks the catalogue/group title
+    string used during Stage 4 autofill. When no table title exists, keeps the
+    Untitled (…) placeholder (or blank).
+    """
+    meta = meta if isinstance(meta, dict) else {}
+    group = group if isinstance(group, dict) else {}
+    current = str(
+        meta.get("title") or group.get("file_name") or group.get("name") or ""
+    ).strip()
+    table_title = _primary_matched_table_title(group)
+    if table_title and _looks_like_untitled_group_label(current):
+        return table_title
+    if current and not _looks_like_untitled_group_label(current):
+        return current
+    return table_title or current
+
+
+def _promote_group_display_title(group: dict) -> str:
+    """Write resolved title onto metadata + file_name when Untitled / blank.
+
+    Used for single-table skip-grouping flows where the group was named
+    ``Untitled (table_id)`` even though the table already has a real title.
+    Returns the title string that should be used (may still be Untitled).
+    """
+    if not isinstance(group, dict):
+        return ""
+    meta = dict(group.get("metadata") or {})
+    title = _resolve_group_title_for_autofill(meta, group)
+    if not title:
+        return ""
+    if _is_blank(meta.get("title")) or _looks_like_untitled_group_label(meta.get("title")):
+        if not _looks_like_untitled_group_label(title):
+            meta["title"] = title
+            group["metadata"] = meta
+        elif _is_blank(meta.get("title")):
+            meta["title"] = title
+            group["metadata"] = meta
+    current_name = str(group.get("file_name") or group.get("name") or "").strip()
+    if (
+        not _looks_like_untitled_group_label(title)
+        and (_looks_like_untitled_group_label(current_name) or not current_name)
+    ):
+        group["file_name"] = title
+        if "name" in group or group.get("name") is not None:
+            group["name"] = title
+    return title
 
 # Truncated activity/table captions that must not become geography on compact.
 _CAPTION_GEO_RE = re.compile(
@@ -868,12 +954,11 @@ def _apply_catalogue_fallbacks(
     """Ensure product / description / key_statistics / remarks are not left blank."""
     out = dict(meta or {})
     kyds = kyds if isinstance(kyds, dict) else {}
-    title = str(
-        out.get("title")
-        or group.get("file_name")
-        or group.get("name")
-        or ""
-    ).strip()
+    title = _resolve_group_title_for_autofill(out, group)
+    if _is_blank(out.get("title")) and title:
+        out["title"] = title
+    elif title and _looks_like_untitled_group_label(out.get("title")):
+        out["title"] = title
 
     if _is_blank(out.get("product")):
         product = str(kyds.get("datasetName") or "").strip()
@@ -921,13 +1006,10 @@ def _prefill_structural_metadata(
     """
     out = dict(meta or {})
     kyds = kyds if isinstance(kyds, dict) else {}
-    title = str(
-        out.get("title")
-        or group.get("file_name")
-        or group.get("name")
-        or ""
-    ).strip()
+    title = _resolve_group_title_for_autofill(out, group)
     if _is_blank(out.get("title")) and title:
+        out["title"] = title
+    elif title and _looks_like_untitled_group_label(out.get("title")):
         out["title"] = title
 
     if _is_blank(out.get("product")):
@@ -1050,6 +1132,9 @@ def _fill_empty_group_metadata(
     # names alone so groups can still differ when appropriate.
     for g in groups:
         _sanitize_group_data_source(g, kyds_responses, _known_filenames_for_group(g))
+        # Singleton / skip-grouping often lands as ``Untitled (table_id)`` even
+        # when the table already has a real title — promote before LLM/skip.
+        _promote_group_display_title(g)
 
     if not fill_ids:
         return False, []
@@ -1267,7 +1352,9 @@ def _fill_empty_group_metadata(
                     if not _is_blank(meta.get(f)) and _is_blank(original_prior.get(f))
                 ]
                 filled_fields = list(g["_llm_filled_fields"])
-            # Keep a display name when the client sent PDF-style groups.
+            # Keep display name aligned with resolved catalogue / table title
+            # (table title wins over Untitled placeholders; dataset ids stay on rows).
+            _promote_group_display_title(g)
             if not g.get("file_name") and g.get("name"):
                 g["file_name"] = g["name"]
             stats = dict(getattr(extractor, "_last_complete_stats", None) or {})

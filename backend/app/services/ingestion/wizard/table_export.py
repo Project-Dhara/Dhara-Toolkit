@@ -21,7 +21,9 @@ from openpyxl.utils import get_column_letter
 
 
 # Catalogue enrichment headers (group_export) — mild highlight so stewards spot them.
-_STANDARD_CODE_HEADERS = frozenset({"NCO 2015 codes", "LGD codes"})
+_STANDARD_CODE_HEADERS = frozenset(
+    {"NCO 2015 codes", "NIC 2008 codes", "NIC 2025 codes", "LGD codes"}
+)
 _STANDARD_CODE_HEADER_FILL = PatternFill(
     start_color="DDEBF7",
     end_color="DDEBF7",
@@ -305,7 +307,7 @@ def _build_header_segments(paths: list[list[str]]) -> tuple[int, list[list[dict]
 
 
 def _apply_standard_code_header_style(cell) -> None:
-    """Bold + soft fill when leaf header is NCO 2015 codes or LGD codes."""
+    """Bold + soft fill when leaf header is an NCO / NIC / LGD codes header."""
     if cell.value in _STANDARD_CODE_HEADERS:
         cell.font = _STANDARD_CODE_HEADER_FONT
         cell.fill = _STANDARD_CODE_HEADER_FILL
