@@ -37,7 +37,7 @@ def test_pdf_dashboard_row_default_pending_is_preview_not_failed():
     assert row is not None
     assert row["status_key"] == "table_review"
     assert row["status"] == "Preview"
-    assert row["href"] == "/console/review/j-xlsx"
+    assert row["href"] == "/console/review?jobId=j-xlsx"
 
     empty = {
         **preview,
@@ -48,7 +48,7 @@ def test_pdf_dashboard_row_default_pending_is_preview_not_failed():
     assert row_empty is not None
     assert row_empty["status_key"] == "failed"
     assert row_empty["status"] == "No tables extracted"
-    assert row_empty["href"] == "/console/processing/j-empty"
+    assert row_empty["href"] == "/console/processing?jobId=j-empty"
 
     failed = {
         **preview,
@@ -75,7 +75,7 @@ def test_pdf_dashboard_row_persisted_tables_infer_grouping():
     row = _pdf_dashboard_row(job, "pending", None)
     assert row is not None
     assert row["status_key"] == "harmonisation"
-    assert row["href"] == "/console/grouping/j-grouped?step=3"
+    assert row["href"] == "/console/grouping?jobId=j-grouped&step=3"
 
 
 def test_pdf_dashboard_row_stays_visible_after_metadata():
@@ -93,33 +93,33 @@ def test_pdf_dashboard_row_stays_visible_after_metadata():
     assert row5["source"] == "PDF"
     assert row5["status_key"] == "classification_review"
     # Open the step shown on the Dashboard (Preview still via stage rail).
-    assert row5["href"] == "/console/grouping/j1?step=5"
+    assert row5["href"] == "/console/grouping?jobId=j1&step=5"
 
     row4 = _pdf_dashboard_row(job, "saved", 4)
     assert row4 is not None
     assert row4["status_key"] == "metadata_review"
-    assert row4["href"] == "/console/grouping/j1?step=4"
+    assert row4["href"] == "/console/grouping?jobId=j1&step=4"
 
     row3 = _pdf_dashboard_row(job, "pending", 3)
     assert row3 is not None
     assert row3["status_key"] == "harmonisation"
-    assert row3["href"] == "/console/grouping/j1?step=3"
+    assert row3["href"] == "/console/grouping?jobId=j1&step=3"
 
     row2 = _pdf_dashboard_row(job, None, 2)
     assert row2 is not None
-    assert row2["href"] == "/console/review/j1"
+    assert row2["href"] == "/console/review?jobId=j1"
 
     xlsx_job = {**job, "job_id": "j2", "filename": "districts.xlsx"}
     row_xlsx = _pdf_dashboard_row(xlsx_job, "pending", 3)
     assert row_xlsx is not None
     assert row_xlsx["source"] == "XLSX"
-    assert row_xlsx["href"] == "/console/grouping/j2?step=3"
+    assert row_xlsx["href"] == "/console/grouping?jobId=j2&step=3"
 
     row6 = _pdf_dashboard_row(job, "saved", 6)
     assert row6 is not None
     assert row6["status_key"] == "harmonisation_review"
     assert row6["status"] == "Harmonisation"
-    assert row6["href"] == "/console/grouping/j1?step=6"
+    assert row6["href"] == "/console/grouping?jobId=j1&step=6"
 
     row7 = _pdf_dashboard_row(job, "saved", 7)
     assert row7 is not None
@@ -127,13 +127,15 @@ def test_pdf_dashboard_row_stays_visible_after_metadata():
     assert row7["href"] == "/catalogue"
 
 
-def _dashboard_with(monkeypatch, summaries):
+def _dashboard_with(monkeypatch, summaries, published_job_ids=None):
     import asyncio
     import uuid
     from contextlib import contextmanager
     from types import SimpleNamespace
 
     import app.api.routes.dashboard as dash
+
+    published = set(published_job_ids or ())
 
     @contextmanager
     def _scope():
@@ -145,6 +147,15 @@ def _dashboard_with(monkeypatch, summaries):
         dash.pdf_jobs_repo, "list_dashboard_job_summaries", lambda s, **kw: summaries
     )
     monkeypatch.setattr(dash, "_pdf_jobs", {})
+    monkeypatch.setattr(
+        dash.pdf_jobs_repo,
+        "get_job_metadata_id_list",
+        lambda s, jid, email: [],
+    )
+    monkeypatch.setattr(
+        "app.db.repositories.catalogue.job_is_dashboard_published",
+        lambda session, job_id, user_email, pipeline_step: job_id in published,
+    )
     user = SimpleNamespace(email="a@b.c", organisation_id=uuid.uuid4())
     return asyncio.run(dash.get_dashboard(user))
 

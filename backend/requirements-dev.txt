@@ -1,3 +1,5 @@
 # Test runner (CI and local dev). Not installed in production/desktop bundles.
 pytest>=8,<9
 pytest-asyncio>=0.24,<1
+# Used only to regenerate tests/fixtures/edit_matrix/*.xls (see make_fixtures.py).
+xlwt>=1.3,<2

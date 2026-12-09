@@ -1,12 +1,14 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, Check, Download } from 'lucide-react'
 import Button from '../ui/Button'
+import { withAuthHeaders } from '../../lib/auth'
 import { downloadCatalogueGroupsZip } from '../../lib/catalogueDownload'
 import { publicApiDatasetsUrl, publicMcpUrl } from '../../lib/publicUrls'
 
-// Confirmation screen after Continue to publish writes the release to Postgres.
+// Confirmation screen: flips Metadata Save drafts to Catalogue-visible and
+// persists pipeline step 7 for the Dashboard Published chip.
 
 const PUBLISH_STEPS = [
   'Validating harmonised columns',
@@ -21,6 +23,7 @@ export default function Publish({
   datasetLabel,
   metadataId,
   metadataIds,
+  pdfJobId = null,
   onGoDashboard,
   onUploadAnother,
   onGoCatalogue,
@@ -32,6 +35,33 @@ export default function Publish({
   const [version, setVersion] = useState('v1')
   const [copied, setCopied] = useState(null)
   const [downloading, setDownloading] = useState(false)
+  const releasePublishStarted = useRef(false)
+
+  const sessionIds = useMemo(() => {
+    const fromList = (Array.isArray(metadataIds) ? metadataIds : [])
+      .map((id) => String(id || '').trim())
+      .filter(Boolean)
+    if (fromList.length) return [...new Set(fromList)]
+    const one = String(metadataId || '').trim()
+    return one ? [one] : []
+  }, [metadataId, metadataIds])
+
+  // Make draft metadata groups Catalogue-visible + persist pipeline step 7.
+  useEffect(() => {
+    if (releasePublishStarted.current) return
+    releasePublishStarted.current = true
+    const fd = new FormData()
+    if (sessionIds.length) {
+      fd.append('metadata_ids_json', JSON.stringify(sessionIds))
+    }
+    if (pdfJobId) {
+      fd.append('pdf_job_id', String(pdfJobId))
+    }
+    if (!sessionIds.length && !pdfJobId) return
+    fetch('/api/catalogue/release-publish', withAuthHeaders({ method: 'POST', body: fd })).catch(
+      () => {},
+    )
+  }, [pdfJobId, sessionIds])
 
   useEffect(() => {
     if (!publishing) return
@@ -43,14 +73,6 @@ export default function Publish({
     return () => clearTimeout(t)
   }, [publishing, doneSteps])
 
-  const sessionIds = (() => {
-    const fromList = (Array.isArray(metadataIds) ? metadataIds : [])
-      .map((id) => String(id || '').trim())
-      .filter(Boolean)
-    if (fromList.length) return [...new Set(fromList)]
-    const one = String(metadataId || '').trim()
-    return one ? [one] : []
-  })()
   const idBase = sessionIds[0] || metadataId || 'DHARA_NEW_RELEASE'
   const apiUrl = publicApiDatasetsUrl(idBase)
   const mcpUrl = publicMcpUrl()

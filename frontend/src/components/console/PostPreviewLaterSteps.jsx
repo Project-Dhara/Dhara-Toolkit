@@ -123,6 +123,7 @@ export default function PostPreviewLaterSteps({
           datasetLabel={metaLabel || datasetLabel || 'This dataset'}
           metadataId={metadataId}
           metadataIds={metadataIds}
+          pdfJobId={pdfJobId || matchResult?.pdf_job_id || null}
           onGoDashboard={onGoDashboard}
           onGoCatalogue={onGoCatalogue}
           onUploadAnother={onUploadAnother}

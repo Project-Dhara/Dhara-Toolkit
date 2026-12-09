@@ -738,7 +738,7 @@ def push_to_catalogue(
                     frequency, time_period, data_source, last_updated_date,
                     future_release, key_statistics, remarks,
                     metadata_excel, table_ids, classifications, concepts, full_record,
-                    user_email, nmds_concepts, organisation_id
+                    user_email, nmds_concepts, organisation_id, catalogue_published
                 ) VALUES (
                     :metadata_id, :title, :description, :product, :category, :geography,
                     :frequency, :time_period, :data_source, :last_updated_date,
@@ -746,7 +746,7 @@ def push_to_catalogue(
                     :metadata_excel, :table_ids, CAST(:classifications AS jsonb),
                     :concepts, CAST(:full_record AS jsonb),
                     :user_email, CAST(:nmds_concepts AS jsonb),
-                    CAST(:organisation_id AS uuid)
+                    CAST(:organisation_id AS uuid), false
                 )
                 """
             ),

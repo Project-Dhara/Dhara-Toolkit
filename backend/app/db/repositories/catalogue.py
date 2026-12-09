@@ -264,13 +264,16 @@ def _mappings(result) -> list[dict]:
 def list_catalogue_datasets(
     session: Session, *, organisation_id: uuid.UUID | str | None = None
 ) -> list[dict]:
+    """Published catalogue datasets only (draft Metadata Saves are omitted)."""
+    published_clause = "COALESCE(m.catalogue_published, false) = true"
     if organisation_id is not None:
         rows = _mappings(
             session.execute(
                 text(
                     _DATASET_SELECT
-                    + """
-                WHERE d.organisation_id = :org_id OR d.organisation_id IS NULL
+                    + f"""
+                WHERE ({published_clause})
+                  AND (d.organisation_id = :org_id OR d.organisation_id IS NULL)
                 ORDER BY m.last_updated_date DESC NULLS LAST, d.dataset_id DESC
                 """
                 ),
@@ -282,7 +285,8 @@ def list_catalogue_datasets(
             session.execute(
                 text(
                     _DATASET_SELECT
-                    + """
+                    + f"""
+                WHERE {published_clause}
                 ORDER BY m.last_updated_date DESC NULLS LAST, d.dataset_id DESC
                 """
                 )
@@ -404,13 +408,16 @@ def _tables_for_groups(
 def list_catalogue_groups(
     session: Session, *, organisation_id: uuid.UUID | str | None = None
 ) -> list[dict]:
+    """Published catalogue groups only (hidden until Console Publish)."""
+    published_clause = "COALESCE(m.catalogue_published, false) = true"
     if organisation_id is not None:
         groups = _mappings(
             session.execute(
                 text(
                     _GROUP_SELECT
-                    + """
-                WHERE m.organisation_id = :org_id OR m.organisation_id IS NULL
+                    + f"""
+                WHERE ({published_clause})
+                  AND (m.organisation_id = :org_id OR m.organisation_id IS NULL)
                 ORDER BY m.last_updated_date DESC NULLS LAST, m.metadata_id DESC
                 """
                 ),
@@ -422,7 +429,8 @@ def list_catalogue_groups(
             session.execute(
                 text(
                     _GROUP_SELECT
-                    + """
+                    + f"""
+                WHERE {published_clause}
                 ORDER BY m.last_updated_date DESC NULLS LAST, m.metadata_id DESC
                 """
                 )
@@ -508,24 +516,33 @@ def get_catalogue_dataset(
     dataset_id: str,
     *,
     organisation_id: uuid.UUID | str | None = None,
+    published_only: bool = True,
 ):
+    """Fetch one dataset. Defaults to Catalogue-visible rows only (Access/MCP)."""
     ds_id = (dataset_id or "").strip()
     if not ds_id:
         return None
+    published_clause = (
+        " AND COALESCE(m.catalogue_published, false) = true" if published_only else ""
+    )
     if organisation_id is not None:
         row = session.execute(
             text(
                 _DATASET_SELECT
-                + """
+                + f"""
                 WHERE d.dataset_id = :ds_id
                   AND (d.organisation_id = :org_id OR d.organisation_id IS NULL)
+                  {published_clause}
                 """
             ),
             {"ds_id": ds_id, "org_id": str(organisation_id)},
         ).mappings().first()
     else:
         row = session.execute(
-            text(_DATASET_SELECT + " WHERE d.dataset_id = :ds_id"),
+            text(
+                _DATASET_SELECT
+                + f" WHERE d.dataset_id = :ds_id{published_clause}"
+            ),
             {"ds_id": ds_id},
         ).mappings().first()
     if not row:
@@ -681,3 +698,106 @@ def tag_publish_organisation(
         {"org": org, "mid": metadata_id},
     )
     session.flush()
+
+
+def mark_catalogue_published(
+    session: Session,
+    metadata_ids: list[str],
+    *,
+    user_email: str | None = None,
+) -> list[str]:
+    """Flip draft groups to Catalogue-visible. Returns ids that were updated."""
+    ids = [str(m).strip() for m in (metadata_ids or []) if str(m or "").strip()]
+    if not ids:
+        return []
+    params: dict[str, Any] = {"ids": ids}
+    owner_clause = ""
+    if user_email:
+        owner_clause = " AND user_email = :email"
+        params["email"] = user_email
+    result = session.execute(
+        text(
+            f"""
+            UPDATE metadata_groups
+               SET catalogue_published = true
+             WHERE metadata_id = ANY(:ids)
+               {owner_clause}
+         RETURNING metadata_id
+            """
+        ),
+        params,
+    )
+    session.flush()
+    return [str(r[0]) for r in result.fetchall()]
+
+
+def metadata_ids_catalogue_published(
+    session: Session, metadata_ids: list[str]
+) -> set[str]:
+    """Return the subset of metadata_ids that are Catalogue-visible."""
+    ids = [str(m).strip() for m in (metadata_ids or []) if str(m or "").strip()]
+    if not ids:
+        return set()
+    rows = session.execute(
+        text(
+            """
+            SELECT metadata_id FROM metadata_groups
+             WHERE metadata_id = ANY(:ids)
+               AND COALESCE(catalogue_published, false) = true
+            """
+        ),
+        {"ids": ids},
+    ).fetchall()
+    return {str(r[0]) for r in rows}
+
+
+def groups_fully_catalogue_published(
+    session: Session, metadata_ids: list[str]
+) -> bool:
+    """True when every id is Catalogue-visible (non-empty list required)."""
+    ids = [str(m).strip() for m in (metadata_ids or []) if str(m or "").strip()]
+    unique = list(dict.fromkeys(ids))
+    if not unique:
+        return False
+    published = metadata_ids_catalogue_published(session, unique)
+    return len(published) == len(unique)
+
+
+def job_is_dashboard_published(
+    session: Session,
+    job_id: str,
+    user_email: str,
+    pipeline_step: int | None,
+) -> bool:
+    """Upload job row counts as Dashboard Published (PDF/XLSX/CSV).
+
+    Requires every linked group ``catalogue_published``, plus pipeline_step >= 7
+    or legacy jobs with no stored step but all groups already published.
+    """
+    from app.db.repositories import pdf_jobs as pdf_jobs_repo
+
+    ids = pdf_jobs_repo.get_job_metadata_id_list(session, job_id, user_email)
+    if not groups_fully_catalogue_published(session, ids):
+        return False
+    if pipeline_step is not None:
+        try:
+            step = int(pipeline_step)
+        except (TypeError, ValueError):
+            step = None
+    else:
+        step = None
+    if step is not None and step >= 7:
+        return True
+    if step is None:
+        return True
+    return False
+
+
+def job_has_catalogue_published(
+    session: Session, job_id: str, user_email: str
+) -> bool:
+    """True when every linked metadata group is Catalogue-visible."""
+    from app.db.repositories import pdf_jobs as pdf_jobs_repo
+
+    ids = pdf_jobs_repo.get_job_metadata_id_list(session, job_id, user_email)
+    return groups_fully_catalogue_published(session, ids)
