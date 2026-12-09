@@ -136,9 +136,14 @@ async def test_match_nco_docker_returns_sync_matches(monkeypatch):
     scope_cm.__enter__.return_value = session
     scope_cm.__exit__.return_value = None
 
+    # No selected standard → ensure_* path (avoid MagicMock truthy activation_blocked).
+    db.execute.return_value.fetchone.return_value = None
+
     with patch.object(mod, "session_scope", return_value=scope_cm), patch.object(
         mod, "dbapi_connection", return_value=MagicMock()
-    ), patch.object(mod, "ensure_classification_standard_loaded"), patch(
+    ), patch.object(mod, "ensure_classification_standard_loaded"), patch.object(
+        mod, "load_classification_standard_for_matching"
+    ), patch(
         "app.services.classification.nco_matching.match_occupations",
         return_value={"Teacher": {"code": "23", "title": "Teachers"}},
     ), patch(

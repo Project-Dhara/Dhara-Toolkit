@@ -800,6 +800,17 @@ def _is_title_peel_row(inf: RowInfo, width: int) -> bool:
         return bool(inf.wide or inf.merge_w == 1 or inf.merge_w >= 2 or inf.merge_w / width >= 0.5)
     if inf.n_anchor == 2 and inf.n_text == 2 and inf.n_ph == 0:
         return True
+    # Excel merge-fill expands a caption / short table code across every column
+    # (same label repeated). Treat that as a title banner, not a header level.
+    if inf.n_anchor >= 2 and inf.n_ph == 0:
+        labels = [clean_text(v) or "" for _, v in inf.anchors]
+        labels = [x for x in labels if x]
+        if (
+            labels
+            and len({x.upper() for x in labels}) == 1
+            and len(labels) >= max(2, int(width * 0.6))
+        ):
+            return True
     return False
 
 
@@ -1007,8 +1018,9 @@ def segment_sheet(grid: Grid, cfg: Config) -> list[Block]:
             split.append([a, b, c0, c1, an, inherit])
 
     def _title_from_row(an: Analysis, r: int) -> str:
-        parts = [clean_text(v) or "" for _, v in an.infos[r].anchors]
-        return " / ".join(p for p in parts if p)
+        parts = [clean_text(v) or "" for _, v in an.infos[r].anchors if clean_text(v)]
+        # Dedupe fill-expanded banners ("Scheme …" × N) while keeping bilingual pairs.
+        return " / ".join(dict.fromkeys(parts))
 
     # 4) turn items into table blocks / free-text (titles & notes)
     blocks: list[Block] = []
@@ -1201,6 +1213,7 @@ def _is_year_continuation_side_panels(
 
 def _lead_titles(grid: Grid, a: int, b: int, c0: int, c1: int) -> list[str]:
     out = []
+    width = c1 - c0 + 1
     for r in range(a, b + 1):
         anchors = [(c, grid.val[r][c]) for c in range(c0, c1 + 1) if grid.val[r][c] is not None]
         if not anchors or any(is_num(v) for _, v in anchors):
@@ -1214,7 +1227,16 @@ def _lead_titles(grid: Grid, a: int, b: int, c0: int, c1: int) -> list[str]:
             else:
                 break
         else:
-            break
+            # Fill-expanded caption (same label across columns).
+            labels = [clean_text(v) or "" for _, v in anchors if clean_text(v)]
+            if (
+                labels
+                and len({x.upper() for x in labels}) == 1
+                and len(labels) >= max(2, int(width * 0.6))
+            ):
+                out.append(labels[0])
+            else:
+                break
     return [t for t in out if t]
 
 
