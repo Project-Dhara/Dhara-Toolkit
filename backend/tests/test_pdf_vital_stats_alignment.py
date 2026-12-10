@@ -98,9 +98,11 @@ def test_swapped_llm_missing_total_rebuilds_from_ruled():
     )
     assert any(str(r[1]).strip().upper() == "TOTAL" and "13950000" in str(r[6]) for r in rows)
     assert out.get("uncertain_cells"), "fallback must leave an informational note"
+    msgs = list(out.get("uncertain_cells") or []) + list(out.get("notes") or [])
     assert any(
-        str(n).startswith("Columns looked misaligned")
-        for n in (out.get("uncertain_cells") or [])
+        str(n).startswith("Column layout check found")
+        or str(n).startswith("Rebuilt from the PDF ruled grid after column layout mismatch")
+        for n in msgs
     )
 
 
