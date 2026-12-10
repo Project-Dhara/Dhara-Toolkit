@@ -63,6 +63,8 @@ Write-Host '=== Verifying runtime payload ===' -ForegroundColor Cyan
 $required = @(
   'pgsql\bin\postgres.exe', 'pgsql\bin\initdb.exe', 'pgsql\bin\pg_ctl.exe', 'pgsql\bin\pg_dump.exe',
   'pgsql\bin\pg_restore.exe', 'pgsql\bin\psql.exe', 'pgsql\bin\pg_isready.exe', 'pgsql\share\postgres.bki',
+  # App-local VC++ 2015–2022 CRT (EnterpriseDB zip omits these; required without system vc_redist).
+  'pgsql\bin\vcruntime140.dll', 'pgsql\bin\vcruntime140_1.dll', 'pgsql\bin\msvcp140.dll',
   'python\python.exe', 'python\Lib\site-packages\uvicorn',
   'backend\main.py', 'backend\alembic.ini', 'backend\migrations',
   'frontend\index.html'

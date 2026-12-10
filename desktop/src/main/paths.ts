@@ -108,6 +108,10 @@ export function requiredRuntimePaths(): string[] {
     runtime.pgBin('pg_restore.exe'),
     runtime.pgBin('psql.exe'),
     runtime.pgBin('pg_isready.exe'),
+    // App-local VC++ CRT shipped beside Postgres (no system vc_redist required).
+    runtime.pgBin('vcruntime140.dll'),
+    runtime.pgBin('vcruntime140_1.dll'),
+    runtime.pgBin('msvcp140.dll'),
     runtime.pythonExe(),
     path.join(runtime.backendDir(), 'main.py'),
     path.join(runtime.backendDir(), 'alembic.ini'),

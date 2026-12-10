@@ -5,7 +5,7 @@ everything Dhara needs — there is nothing else to install and nothing to confi
 
 | Piece | How it ships |
 |-------|--------------|
-| **PostgreSQL 16 + pgvector** | Native `pgsql\` binaries (incl. `pg_dump.exe`), listening on `127.0.0.1` only |
+| **PostgreSQL 16 + pgvector** | Native `pgsql\` binaries (incl. `pg_dump.exe`), plus app-local VC++ CRT DLLs in `pgsql\bin`, listening on `127.0.0.1` only |
 | **API + web UI** | Bundled embeddable Python 3.11 runs `uvicorn main:app` on `127.0.0.1`; it serves the static (exported) UI, `/api` and `/mcp` on **one** port |
 | **Background jobs** | A separate `python -m app.workers.job_worker` process (PDF / Excel / CSV work never runs inside the API) |
 | **Shell** | Electron: splash, tray, one window pointed at the API origin |
@@ -186,7 +186,7 @@ resources/       logo, helpers/ (PowerShell helpers); win-x64/ is generated and 
 |---------|-----------|
 | “Dhara cannot run with administrator rights” | Close Dhara and open it normally (not “Run as administrator”). |
 | “could not open a local network port” | Another program or security tool blocks loopback ports. Close it or restart the PC. |
-| “could not start its local database” | Tray → **Open logs folder** and send `postgres.log` / `desktop.log`. Never delete `pgdata` or `backups`. |
+| “could not start its local database” | Tray → **Open logs folder** and send `postgres.log` / `desktop.log`. Never delete `pgdata` or `backups`. If logs show `initdb exit 3221225781`, the build is missing app-local VC++ CRT DLLs in `pgsql\bin` — re-run `fetch-win-deps.ps1` and rebuild the installer (no admin install of `vc_redist` is required for end users). |
 | Database “in use by another program” | Close other copies of Dhara (tray, Task Manager). A stale lock file after a crash is cleaned automatically. |
 | “Not enough free disk space to back up your data” | Free space (about 1.5× your database size, minimum 2 GB) and start again. Nothing was changed. |
 | Support request | Tray → **Copy diagnostics** and paste the text into your email. It contains no secrets or catalogue data. |

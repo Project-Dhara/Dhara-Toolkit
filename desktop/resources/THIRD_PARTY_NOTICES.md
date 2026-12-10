@@ -1,5 +1,25 @@
 # Third-party notices (Dhara Desktop)
 
+## Microsoft Visual C++ Redistributable (app-local)
+
+Dhara Desktop bundles unmodified Visual C++ 2015–2022 (VC143) runtime DLLs next to the
+bundled PostgreSQL binaries (`resources/win-x64/pgsql/bin`) so `initdb` / `postgres` can
+start on PCs that do not have the system-wide Visual C++ Redistributable installed and
+cannot run `vc_redist.x64.exe` (no administrator rights).
+
+- Source: Visual Studio `VC\Redist\MSVC\…\x64\Microsoft.VC143.CRT`, or the official
+  Visual C++ Redistributable package (`https://aka.ms/vs/17/release/vc_redist.x64.exe`),
+  copied by `scripts/fetch-win-deps.ps1`
+- Files are redistributed **unmodified** as part of this application (Microsoft-supported
+  app-local deployment)
+- License: Microsoft Software License Terms for Visual Studio / Visual C++ Redistributable
+  (distribution limited to licensed Visual Studio / Build Tools users on the build machine)
+- Docs: https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files  
+  https://learn.microsoft.com/en-us/visualstudio/releases/2022/redistribution
+
+These DLLs are updated when Dhara Desktop is rebuilt with a newer CRT; they are not
+serviced by Windows Update while they live in the application folder.
+
 ## Ollama
 
 Ollama is an optional local LLM runtime bundled for Windows (standalone CLI zip).

@@ -6,6 +6,7 @@
 .DESCRIPTION
   Output (git-ignored):
     desktop/resources/win-x64/pgsql     PostgreSQL 16 binaries (EnterpriseDB zip, pruned)
+                                         + app-local VC++ 2015–2022 CRT DLLs in pgsql\bin
     desktop/resources/win-x64/python    Python embeddable distribution (pip is added by prepare-backend.ps1)
     desktop/resources/win-x64/ollama    Ollama standalone Windows CLI (via fetch-ollama.ps1)
     desktop/.cache/downloads            Cached archives
@@ -16,6 +17,12 @@
   Without pgvector the app still runs, but semantic-embedding features are disabled;
   build-installer.ps1 refuses to package without it unless -AllowNoPgVector is passed.
 
+  The EnterpriseDB PostgreSQL zip does not include the Visual C++ runtime. Locked-down PCs
+  (no admin rights to install vc_redist.x64.exe) fail at initdb with exit 3221225781
+  (STATUS_DLL_NOT_FOUND). This script copies the unmodified Microsoft.VC143.CRT DLLs into
+  pgsql\bin (Microsoft-supported app-local deployment) so Postgres starts without a
+  system-wide redistributable.
+
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File scripts\fetch-win-deps.ps1 -BuildPgVector
 #>
@@ -25,6 +32,7 @@ param(
   [string]$PythonVersion = '3.11.9',
   [string]$PgSha256 = '',
   [string]$PythonSha256 = '',
+  [string]$VcRedistSha256 = '',
   [string]$PgVectorSource = '',
   [switch]$BuildPgVector,
   [string]$PgVectorTag = 'v0.8.0',
@@ -194,6 +202,131 @@ foreach ($d in 'include') {
   if (Test-Path $p) { Remove-Item -Recurse -Force $p }
 }
 
+# ------------------------------------------------------- VC++ CRT (app-local)
+# Unmodified Microsoft.VC143.CRT next to initdb.exe / postgres.exe so locked-down
+# Windows hosts (no admin → cannot install vc_redist) can still create the cluster.
+# See https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files
+$VcCrtRequired = @(
+  'vcruntime140.dll',
+  'vcruntime140_1.dll',
+  'msvcp140.dll'
+)
+
+function Test-VcCrtPresent {
+  param([string]$Dir)
+  foreach ($name in $VcCrtRequired) {
+    if (-not (Test-Path (Join-Path $Dir $name))) { return $false }
+  }
+  return $true
+}
+
+function Find-VsVc143CrtDir {
+  $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+  $roots = @()
+  if ($env:VCToolsRedistDir -and (Test-Path $env:VCToolsRedistDir)) {
+    $roots += $env:VCToolsRedistDir.TrimEnd('\')
+  }
+  if (Test-Path $vswhere) {
+    $vs = & $vswhere -latest -products * -property installationPath 2>$null
+    if ($vs) {
+      $msvc = Join-Path $vs 'VC\Redist\MSVC'
+      if (Test-Path $msvc) { $roots += $msvc }
+    }
+  }
+  foreach ($root in $roots) {
+    $candidates = @()
+    if (Test-Path (Join-Path $root 'x64\Microsoft.VC143.CRT')) {
+      $candidates += (Join-Path $root 'x64\Microsoft.VC143.CRT')
+    }
+    Get-ChildItem -Path $root -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+      $crt = Join-Path $_.FullName 'x64\Microsoft.VC143.CRT'
+      if (Test-Path $crt) { $candidates += $crt }
+    }
+    $hit = $candidates |
+      Where-Object { Test-VcCrtPresent -Dir $_ } |
+      Sort-Object { (Get-Item (Join-Path $_ 'vcruntime140.dll')).VersionInfo.FileVersion } -Descending |
+      Select-Object -First 1
+    if ($hit) { return $hit }
+  }
+  return $null
+}
+
+function Expand-VcRedistPackage {
+  param([string]$Exe, [string]$Dest)
+  if (Test-Path $Dest) { Remove-Item -Recurse -Force $Dest }
+  New-Item -ItemType Directory -Force -Path $Dest | Out-Null
+  Write-Host "Extracting $(Split-Path -Leaf $Exe) (app-local CRT)..."
+  $p = Start-Process -FilePath $Exe -ArgumentList @("/extract:`"$Dest`"", '/quiet') -PassThru -Wait -WindowStyle Hidden
+  if ($null -ne $p.ExitCode -and $p.ExitCode -ne 0) {
+    throw "vc_redist extract failed (exit $($p.ExitCode))"
+  }
+  # Burn layout leaves .cab payloads; expand them so the CRT DLLs are reachable.
+  Get-ChildItem -Path $Dest -Filter '*.cab' -Recurse -ErrorAction SilentlyContinue | ForEach-Object {
+    $cabOut = Join-Path $_.DirectoryName ($_.BaseName + '_expanded')
+    New-Item -ItemType Directory -Force -Path $cabOut | Out-Null
+    & expand.exe $_.FullName -F:* $cabOut | Out-Null
+  }
+}
+
+function Install-AppLocalVcRuntime {
+  param([string]$PgBin)
+  if (-not $Force -and (Test-VcCrtPresent -Dir $PgBin)) {
+    Write-Host 'VC++ CRT already present in pgsql\bin (use -Force to refresh).'
+    return
+  }
+
+  $crtCache = Join-Path $Cache 'vc143-crt-x64'
+  $sourceDir = $null
+
+  if (-not $Force -and (Test-VcCrtPresent -Dir $crtCache)) {
+    $sourceDir = $crtCache
+    Write-Host 'Using cached VC++ CRT DLLs'
+  }
+
+  if (-not $sourceDir) {
+    $vsCrt = Find-VsVc143CrtDir
+    if ($vsCrt) {
+      Write-Host "Copying VC++ CRT from Visual Studio Redist: $vsCrt"
+      if (Test-Path $crtCache) { Remove-Item -Recurse -Force $crtCache }
+      New-Item -ItemType Directory -Force -Path $crtCache | Out-Null
+      Get-ChildItem -Path $vsCrt -Filter '*.dll' | Copy-Item -Destination $crtCache -Force
+      $sourceDir = $crtCache
+    }
+  }
+
+  if (-not $sourceDir) {
+    $vcExe = Join-Path $Cache 'vc_redist.x64.exe'
+    Get-Download -Url 'https://aka.ms/vs/17/release/vc_redist.x64.exe' -Dest $vcExe -Sha256 $VcRedistSha256
+    $extract = Join-Path $Work 'vcredist-extract'
+    Expand-VcRedistPackage -Exe $vcExe -Dest $extract
+    $found = Get-ChildItem -Path $extract -Recurse -Filter 'vcruntime140.dll' -ErrorAction SilentlyContinue |
+      Where-Object { Test-VcCrtPresent -Dir $_.DirectoryName } |
+      Select-Object -First 1
+    if (-not $found) {
+      throw 'Could not find Microsoft.VC143.CRT DLLs inside vc_redist.x64.exe. Install Visual Studio Build Tools (C++) on the build machine, or place the CRT DLLs under .cache/downloads/vc143-crt-x64.'
+    }
+    Write-Host "Copying VC++ CRT from extracted redistributable: $($found.DirectoryName)"
+    if (Test-Path $crtCache) { Remove-Item -Recurse -Force $crtCache }
+    New-Item -ItemType Directory -Force -Path $crtCache | Out-Null
+    Get-ChildItem -Path $found.DirectoryName -Filter '*.dll' | Copy-Item -Destination $crtCache -Force
+    Remove-Item -Recurse -Force $extract
+    $sourceDir = $crtCache
+  }
+
+  if (-not (Test-VcCrtPresent -Dir $sourceDir)) {
+    throw "VC++ CRT source is incomplete: $sourceDir"
+  }
+  New-Item -ItemType Directory -Force -Path $PgBin | Out-Null
+  Get-ChildItem -Path $sourceDir -Filter '*.dll' | Copy-Item -Destination $PgBin -Force
+  Write-Host "VC++ CRT installed into pgsql\bin ($((Get-ChildItem $PgBin -Filter 'vcruntime140*.dll').Count) vcruntime + msvcp DLLs)"
+}
+
+$PgBin = Join-Path $PgDir 'bin'
+if (-not (Test-Path (Join-Path $PgDir 'bin\postgres.exe'))) {
+  throw 'PostgreSQL bin folder is missing; cannot install app-local VC++ CRT.'
+}
+Install-AppLocalVcRuntime -PgBin $PgBin
+
 # ----------------------------------------------------------------------- Ollama
 if (-not $SkipOllama) {
   Write-Host ''
@@ -212,6 +345,11 @@ foreach ($f in 'bin\postgres.exe', 'bin\initdb.exe', 'bin\pg_ctl.exe', 'bin\pg_d
                'bin\psql.exe', 'bin\pg_isready.exe', 'share\postgres.bki') {
   if (-not (Test-Path (Join-Path $PgDir $f))) { throw "PostgreSQL is missing $f" }
 }
+foreach ($f in $VcCrtRequired) {
+  if (-not (Test-Path (Join-Path $PgDir "bin\$f"))) {
+    throw "PostgreSQL is missing app-local VC++ CRT DLL bin\$f (required for initdb on PCs without a system VC++ redistributable)."
+  }
+}
 if (-not (Test-Path (Join-Path $PyDir 'python.exe'))) { throw 'Python is missing python.exe' }
 
 $haveVector = (Test-Path $vecDll) -and (Test-Path $vecControl)
@@ -219,6 +357,7 @@ $haveOllama = Test-Path (Join-Path $Out 'ollama\ollama.exe')
 Write-Host ''
 Write-Host "PostgreSQL : $(& (Join-Path $PgDir 'bin\postgres.exe') --version)"
 Write-Host "Python     : $PythonVersion (embeddable)"
+Write-Host "VC++ CRT   : app-local in pgsql\bin ($($VcCrtRequired -join ', '))"
 if ($haveVector) {
   Write-Host 'pgvector   : present'
 } else {
