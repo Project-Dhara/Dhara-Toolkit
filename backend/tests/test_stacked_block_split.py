@@ -101,7 +101,7 @@ def test_workers_hook_applies_stacked_split_only_for_single_marker_segment():
     tab.bbox = (0, 0, 100, 400)
     tab.rows = []
 
-    def _df(seg_rows):
+    def _df(seg_rows, **_kwargs):
         # Minimal non-empty frame so candidate survives empty checks.
         return pd.DataFrame({"a": [1], "b": [2], "c": [3]})
 
@@ -151,7 +151,7 @@ def test_workers_hook_skips_stacked_when_marker_already_split():
         return_value=marker_segs,
     ), patch(
         "app.services.extraction.pdf.utils.header_utils.dataframe_from_extracted_rows",
-        side_effect=lambda seg: pd.DataFrame({"a": [1], "b": [2], "c": [3]}),
+        side_effect=lambda seg, **_kwargs: pd.DataFrame({"a": [1], "b": [2], "c": [3]}),
     ), patch(
         "app.services.extraction.pdf.confidence_validation.table_confidence.looks_like_chart_candidate",
         return_value=(False, ""),

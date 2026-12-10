@@ -95,7 +95,8 @@ def test_merge_maps_surrogate_ids_from_llm(monkeypatch):
         ]
 
     monkeypatch.setattr(
-        "app.services.grouping.pdf_grouping._call_singleton_merge_llm_batched", fake_batched
+        "app.services.grouping.singleton_merge._call_singleton_merge_llm_batched",
+        fake_batched,
     )
     multi = {
         "name": "Already grouped",
@@ -147,7 +148,7 @@ def test_surrogate_id_remap_in_llm_response(monkeypatch):
         choices = [Choice()]
 
     class FakeClient:
-        def __init__(self, api_key=None):
+        def __init__(self, api_key=None, **kwargs):
             self.api_key = api_key
 
         class chat:
@@ -156,11 +157,6 @@ def test_surrogate_id_remap_in_llm_response(monkeypatch):
                 def create(**kwargs):
                     return FakeResp()
 
-    import app.services.grouping.pdf_grouping as mod
-
-    monkeypatch.setattr(mod, "OpenAI", FakeClient, raising=False)
-
-    # Patch openai import inside the function
     import sys
     import types
 
@@ -168,7 +164,7 @@ def test_surrogate_id_remap_in_llm_response(monkeypatch):
     fake_openai.OpenAI = FakeClient
     monkeypatch.setitem(sys.modules, "openai", fake_openai)
 
-    from app.services.grouping.pdf_grouping import _call_singleton_merge_llm
+    from app.services.grouping.singleton_merge import _call_singleton_merge_llm
 
     items = [
         {"id": "uuid-1", "title": "LIVE BIRTHS BY BIRTH ORDER AND BIRTH WEIGHT"},

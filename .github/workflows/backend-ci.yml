@@ -84,5 +84,12 @@ jobs:
       - name: Migrate database
         run: alembic upgrade head
 
+      # Belt-and-suspenders: fixtures are committed, but regenerate if missing.
+      - name: Ensure edit-matrix fixtures
+        run: |
+          test -f tests/fixtures/edit_matrix/edit_matrix.xlsx \
+            && test -f tests/fixtures/edit_matrix/edit_matrix.xls \
+            || python tests/fixtures/edit_matrix/make_fixtures.py
+
       - name: Pytest (PostgreSQL integration)
         run: python -m pytest -q -m postgres tests/integration

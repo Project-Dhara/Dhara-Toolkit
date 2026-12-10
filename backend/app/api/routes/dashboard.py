@@ -252,6 +252,17 @@ async def pdf_set_pipeline_step(
                 if job_org and str(job_org) != org_id:
                     return None
             pdf_jobs_repo.set_pipeline_step(session, job_id, step)
+            # Console Publish (step 7): make Metadata Save drafts Catalogue-visible.
+            if int(step) >= 7:
+                from app.db.repositories import catalogue as catalogue_repo
+
+                mids = pdf_jobs_repo.get_job_metadata_id_list(
+                    session, job_id, user_email
+                )
+                if mids:
+                    catalogue_repo.mark_catalogue_published(
+                        session, mids, user_email=user_email
+                    )
             return pdf_jobs_repo.get_pipeline_step(session, job_id)
 
     try:
@@ -286,14 +297,34 @@ async def get_dashboard(user: CurrentUser = Depends(require_user)):
     org_uuid = uuid.UUID(org_id)
 
     def _run():
+        from app.db.repositories import catalogue as catalogue_repo
+
         with session_scope() as session:
             base = list_dashboard(session, user_email)
             summaries = pdf_jobs_repo.list_dashboard_job_summaries(
                 session, user_email=user_email, organisation_id=org_uuid
             )
-        return base, summaries
+            published_job_ids = set()
+            job_linked_metadata_ids: set[str] = set()
+            for s in summaries:
+                jid = s.get("job_id")
+                if not jid:
+                    continue
+                mids = pdf_jobs_repo.get_job_metadata_id_list(
+                    session, jid, user_email
+                )
+                for mid in mids:
+                    job_linked_metadata_ids.add(str(mid))
+                step = s.get("pipeline_step")
+                if catalogue_repo.job_is_dashboard_published(
+                    session, jid, user_email, step
+                ):
+                    published_job_ids.add(jid)
+        return base, summaries, published_job_ids, job_linked_metadata_ids
 
-    base, summaries = await asyncio.to_thread(_run)
+    base, summaries, catalogue_published_jobs, job_linked_metadata_ids = (
+        await asyncio.to_thread(_run)
+    )
     pdf_db = {s["job_id"]: s for s in summaries if s.get("job_id")}
 
     # Overlay live in-memory progress without hydrating every Postgres result.
@@ -402,7 +433,30 @@ async def get_dashboard(user: CurrentUser = Depends(require_user)):
             db.get("pipeline_step"),
         )
         if row:
-            pdf_rows.append(row)
+            # Published chip/row only when Console Publish flipped Catalogue visibility.
+            if row.get("status_key") == "published" and jid not in catalogue_published_jobs:
+                step = int(row.get("pipeline_step") or 6)
+                # Stay on Harmonisation (or prior mapped step) until release-publish.
+                fallback_step = 6 if step >= 6 else step
+                row = _pdf_dashboard_row(
+                    {
+                        "job_id": jid,
+                        "filename": db.get("filename"),
+                        "status": db.get("status") or "done",
+                        "percent": int(db.get("percent") or 0),
+                        "message": db.get("message") or "",
+                        "error": db.get("error"),
+                        "created_at": db.get("updated_at") or db.get("created_at"),
+                        "table_count": int(db.get("table_count") or 0),
+                        "extracted_table_count": db.get("extracted_table_count"),
+                        "needs_review_count": int(db.get("needs_review_count") or 0),
+                        "pipeline_step": fallback_step,
+                    },
+                    db.get("grouping_status"),
+                    fallback_step,
+                )
+            if row:
+                pdf_rows.append(row)
     catalogue_rows = list(base.get("rows") or [])
     if pdf_rows:
         # PDF uploads already cover that file end-to-end. Keep catalogue rows
@@ -411,6 +465,13 @@ async def get_dashboard(user: CurrentUser = Depends(require_user)):
         catalogue_rows = [
             r for r in catalogue_rows
             if str(r.get("source") or "").upper() in ("XLSX", "CSV", "SQL")
+        ]
+    # Same release must not appear twice (file row + catalogue row).
+    if job_linked_metadata_ids:
+        catalogue_rows = [
+            r
+            for r in catalogue_rows
+            if str(r.get("metadata_id") or "") not in job_linked_metadata_ids
         ]
 
     awaiting_pdf = sum(

@@ -1,4 +1,4 @@
-# ── Stage 1: Build the Next.js frontend ────────────────────────────────────
+# ── Stage 1: Install Next.js frontend deps and production build ─────────────
 FROM node:20-slim AS frontend
 WORKDIR /frontend
 COPY frontend/package*.json ./
@@ -27,8 +27,7 @@ RUN python3 -m venv /opt/venv \
 ENV PATH="/opt/venv/bin:${PATH}"
 COPY backend/ ./backend/
 
-# Frontend (built) -- copy the whole app dir (standalone Next output isn't
-# used here to keep this simple; `next start` needs node_modules + .next).
+# Frontend -- copy source, node_modules, and .next production build.
 COPY --from=frontend /frontend /app/frontend
 
 ENV BACKEND_PORT=8000

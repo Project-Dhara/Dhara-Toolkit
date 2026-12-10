@@ -23,8 +23,10 @@ _TABLE_CAPTION_RE = re.compile(
     re.I,
 )
 
+# Compound ids like ``A-1 & A-2`` (same rule as caption._TABLE_ID_CORE_RE).
 _TABLE_CAPTION_ID_CORE = (
-    r"(?:[A-Z0-9][\w.\-–—/]*(?:\s*\([^)]{0,48}\))?|\([^)]{1,48}\))"
+    r"(?:[A-Z0-9][\w.\-–—/]*(?:\s*(?:&|and|,|/)\s*[A-Z0-9][\w.\-–—/]*)*"
+    r"(?:\s*\([^)]{0,48}\))?|\([^)]{1,48}\))"
 )
 
 _EXTENDED_CAPTION_RES = (
@@ -198,6 +200,11 @@ def title_is_narrative(title: Optional[str]) -> bool:
         return True
     words = s.split()
     if len(words) >= 6 and _NARRATIVE_END_RE.search(s):
+        # ALL-CAPS / near-all-caps table captions often wrap mid-phrase on
+        # FOR/AND/OF (Excel row wrap). That is not running prose.
+        letters = [c for c in s if c.isalpha()]
+        if letters and (sum(1 for c in letters if c.isupper()) / len(letters)) >= 0.85:
+            return False
         return True
     return False
 

@@ -583,7 +583,9 @@ def upsert_table_snapshots(
 
 
 def set_pipeline_step(session: Session, job_id: str, step: int) -> None:
-    step_i = max(1, min(6, int(step)))
+    # Console steps are 1–7 (7 = Publish). Clamping to 6 made Dashboard
+    # Published impossible: release-publish / PATCH 7 were silently stored as 6.
+    step_i = max(1, min(7, int(step)))
     session.execute(
         text(
             """
@@ -697,6 +699,14 @@ def get_job_metadata_ids(
     ).all()
     ids = [r[0] for r in rows if r[0]]
     return ids, ("linked" if ids else "none")
+
+
+def get_job_metadata_id_list(
+    session: Session, job_id: str, user_email: str
+) -> list[str]:
+    """Return linked metadata_id strings only (unpacks ``get_job_metadata_ids``)."""
+    ids, _source = get_job_metadata_ids(session, job_id, user_email)
+    return list(ids)
 
 
 def _table_row_values(t: dict) -> dict:

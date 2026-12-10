@@ -333,3 +333,65 @@ async def batch_push(
     return {"results": results, "groups_pushed": len(results)}
 
 
+@router.post("/api/catalogue/release-publish")
+async def release_publish(
+    metadata_ids_json: Optional[str] = Form(
+        None,
+        description="JSON array of metadata_id strings to make Catalogue-visible",
+    ),
+    pdf_job_id: Optional[str] = Form(
+        None, description="Optional PDF/upload job id (loads metadata_ids from the job)"
+    ),
+    user: CurrentUser = Depends(require_roles(*MUTATING_ROLES)),
+):
+    """Mark draft metadata groups as Catalogue-visible (Console Publish step).
+
+    Metadata Save still creates groups as drafts (``catalogue_published=false``).
+    This endpoint flips them after Classification / Harmonisation Publish.
+    """
+    from app.db.repositories import catalogue as catalogue_repo
+
+    user_email = user.email
+    ids: list[str] = []
+    if metadata_ids_json and str(metadata_ids_json).strip():
+        try:
+            parsed = _json.loads(metadata_ids_json)
+        except Exception as e:
+            raise HTTPException(400, f"Invalid metadata_ids_json: {e}") from e
+        if not isinstance(parsed, list):
+            raise HTTPException(400, "metadata_ids_json must be a JSON array")
+        ids.extend(str(x).strip() for x in parsed if str(x or "").strip())
+
+    job_id = (pdf_job_id or "").strip() or None
+
+    def _run():
+        with session_scope() as session:
+            collected = list(ids)
+            if job_id:
+                job = pdf_jobs_repo.get_job(session, job_id)
+                if not job or job.get("user_email") != user_email:
+                    return None
+                from_job = pdf_jobs_repo.get_job_metadata_id_list(
+                    session, job_id, user_email
+                )
+                collected.extend(from_job)
+                pdf_jobs_repo.set_pipeline_step(session, job_id, 7)
+            # Dedupe preserving order
+            seen = set()
+            ordered = []
+            for mid in collected:
+                if mid not in seen:
+                    seen.add(mid)
+                    ordered.append(mid)
+            updated = catalogue_repo.mark_catalogue_published(
+                session, ordered, user_email=user_email
+            )
+            return {"metadata_ids": updated, "pipeline_step": 7 if job_id else None}
+
+    try:
+        payload = await asyncio.to_thread(_run)
+    except Exception as e:
+        raise HTTPException(500, f"Could not publish release: {e}") from e
+    if payload is None:
+        raise HTTPException(404, "Job not found")
+    return payload
