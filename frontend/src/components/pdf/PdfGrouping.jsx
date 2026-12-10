@@ -127,7 +127,14 @@ export default function PdfGrouping({ jobId }) {
     [searchParams],
   )
   const skipGrouping = searchParams?.get('skipGrouping') === '1'
-  const initialStep = requestedStep ?? persisted?.pipelineStep ?? 3
+  // Prefer session step when URL ?step= is stale (sidebar return often keeps an
+  // older step while the user had already advanced to Publish).
+  const initialStep = (() => {
+    const stored = Number(persisted?.pipelineStep)
+    const hasStored = Number.isFinite(stored) && stored >= 3
+    if (requestedStep != null && hasStored) return Math.max(requestedStep, stored)
+    return requestedStep ?? (hasStored ? stored : 3)
+  })()
 
   const [filename, setFilename] = useState(persisted?.filename ?? '')
   const [method, setMethod] = useState(persisted?.method ?? null)
@@ -197,14 +204,29 @@ export default function PdfGrouping({ jobId }) {
   }, [jobId, metadataIdsResolved])
 
   // Honour Dashboard ?step= once grouping data is available (metadata+ need matchResult).
+  // Never rewind below the step already saved for this job in the tab.
   useEffect(() => {
     if (appliedQueryStepRef.current || requestedStep == null) return
     if (requestedStep >= 4 && !matchResult) return
     appliedQueryStepRef.current = true
-    setPipelineStep(requestedStep)
-    setMaxStepReached((prev) => Math.max(prev, requestedStep))
-    if (requestedStep >= 4) setMetadataStarted(true)
+    const stored = Number(persisted?.pipelineStep)
+    const target = Number.isFinite(stored) && stored >= 3
+      ? Math.max(requestedStep, stored)
+      : requestedStep
+    setPipelineStep(target)
+    setMaxStepReached((prev) => Math.max(prev, target))
+    if (target >= 4) setMetadataStarted(true)
   }, [requestedStep, matchResult])
+
+  // Keep ?step= in sync so sidebar Console return does not restore a stale step.
+  useEffect(() => {
+    if (!jobId || pipelineStep < 3) return
+    const params = new URLSearchParams(searchParams?.toString() || '')
+    if (!params.get('jobId')) params.set('jobId', jobId)
+    if (params.get('step') === String(pipelineStep)) return
+    params.set('step', String(pipelineStep))
+    router.replace(`/console/grouping?${params.toString()}`, { scroll: false })
+  }, [jobId, pipelineStep, router, searchParams])
 
   useEffect(() => {
     savePdfPipeline(jobId, {

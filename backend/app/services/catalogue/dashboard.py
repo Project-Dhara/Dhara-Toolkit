@@ -80,6 +80,7 @@ def list_dashboard(session: Session, user_email: str) -> dict:
               m.classifications,
               m.last_updated_date,
               m.user_email,
+              COALESCE(m.catalogue_published, false) AS catalogue_published,
               (SELECT COUNT(*)::int FROM datasets d WHERE d.metadata_id = m.metadata_id) AS dataset_count
             FROM metadata_groups m
             WHERE m.user_email = :user_email
@@ -115,9 +116,11 @@ def list_dashboard(session: Session, user_email: str) -> dict:
         title = (g.get("title") or g["metadata_id"]).strip()
         name = file_name or title
         ds_n = int(g.get("dataset_count") or 0)
+        is_catalogue_published = bool(g.get("catalogue_published"))
 
-        # Metadata already pushed → never "Metadata review".
-        if has_dims and fill >= 0.9:
+        # Catalogue-visible after Console Publish (same rule as PDF job rows).
+        # Draft after Metadata Save stays in review; readiness % still uses fill.
+        if is_catalogue_published:
             status = "Published"
             status_key = "published"
             pct = 100
