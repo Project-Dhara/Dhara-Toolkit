@@ -12665,30 +12665,6 @@
   },
   {
     "standard": "nic_2008",
-    "code": "602",
-    "level": "group",
-    "title": "Television programming and broadcasting activities",
-    "parent_code": "60",
-    "parent_level": "division"
-  },
-  {
-    "standard": "nic_2008",
-    "code": "6020",
-    "level": "class",
-    "title": "Television programming and broadcasting activities",
-    "parent_code": "602",
-    "parent_level": "group"
-  },
-  {
-    "standard": "nic_2008",
-    "code": "60200",
-    "level": "subclass",
-    "title": "Television programming and broadcasting activities",
-    "parent_code": "6020",
-    "parent_level": "class"
-  },
-  {
-    "standard": "nic_2008",
     "code": "61",
     "level": "division",
     "title": "Telecommunications",

@@ -7,6 +7,7 @@ generic hierarchy engine. Validation reports are persisted on the standard.
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 import json
 import os
@@ -31,15 +32,29 @@ from app.services.classification.standard_config import (
 )
 
 # Leaf column aliases accepted by the parser (codes always strings).
+# NIC-native Sub_Class_* takes precedence when present (see parse_concordance_csv).
+_LEAF_CODE_COLUMNS_NIC = (
+    "Sub_Class_Code",
+    "NIC_2008_Code",
+    "NIC_2025_Code",
+)
+_LEAF_TITLE_COLUMNS_NIC = (
+    "Sub_Class_Title",
+    "Industry_Title",
+    "Occupation_Title",
+    "Title",
+)
 _LEAF_CODE_COLUMNS = (
     "NCO_2015_Code",
     "NIC_2008_Code",
     "NIC_2025_Code",
+    "Sub_Class_Code",
     "Code",
 )
 _LEAF_TITLE_COLUMNS = (
     "Occupation_Title",
     "Industry_Title",
+    "Sub_Class_Title",
     "Title",
 )
 
@@ -77,11 +92,25 @@ def _set_active_config_from_standard(row: dict | None) -> None:
         pass
 
 
+def _field_get(row: dict, *names: str) -> Any:
+    for name in names:
+        if name in row and row.get(name) not in (None, ""):
+            return row.get(name)
+    for name in names:
+        if name in row:
+            return row.get(name)
+    return None
+
+
 def parse_concordance_csv(content: bytes | str) -> list[tuple]:
     """Parse a classification CSV into insert tuples for nco_2015_codes shape.
 
-    Accepts NCO / NIC leaf column aliases. Codes are kept as strings.
+    NIC-native headers (Section / Division / Group / Class / Sub_Class) take
+    precedence and map into NCO-shaped storage slots. Codes stay strings;
+    null/NaN never become the literals ``None`` / ``nan``.
     """
+    from app.services.classification.code_text import raw_code_text, raw_title_text
+
     if isinstance(content, bytes):
         text = content.decode("utf-8-sig")
     else:
@@ -90,8 +119,13 @@ def parse_concordance_csv(content: bytes | str) -> list[tuple]:
     if not reader.fieldnames:
         raise ValueError("CSV has no header row")
     fields = {(f or "").strip() for f in reader.fieldnames}
-    code_col = next((c for c in _LEAF_CODE_COLUMNS if c in fields), None)
-    title_col = next((c for c in _LEAF_TITLE_COLUMNS if c in fields), None)
+    nic_native = "Section_Code" in fields and "Sub_Class_Code" in fields
+    if nic_native:
+        code_col = next((c for c in _LEAF_CODE_COLUMNS_NIC if c in fields), None)
+        title_col = next((c for c in _LEAF_TITLE_COLUMNS_NIC if c in fields), None)
+    else:
+        code_col = next((c for c in _LEAF_CODE_COLUMNS if c in fields), None)
+        title_col = next((c for c in _LEAF_TITLE_COLUMNS if c in fields), None)
     if not code_col or not title_col:
         raise ValueError(
             "CSV is missing required leaf columns. Expected a code column "
@@ -100,22 +134,40 @@ def parse_concordance_csv(content: bytes | str) -> list[tuple]:
         )
     rows = []
     for r in reader:
-        code = str(r.get(code_col) or "").strip()
-        title = str(r.get(title_col) or "").strip()
+        code = raw_code_text(r.get(code_col))
+        title = raw_title_text(r.get(title_col))
         if not code or not title:
             continue
+        if nic_native:
+            # Storage slots: division=section, subdivision=division, family=class.
+            div_code = raw_code_text(_field_get(r, "Section_Code")) or ""
+            div_title = raw_title_text(_field_get(r, "Section_Title")) or ""
+            sub_code = raw_code_text(_field_get(r, "Division_Code")) or ""
+            sub_title = raw_title_text(_field_get(r, "Division_Title")) or ""
+            fam_code = raw_code_text(_field_get(r, "Class_Code")) or ""
+            fam_title = raw_title_text(_field_get(r, "Class_Title")) or ""
+        else:
+            div_code = raw_code_text(_field_get(r, "Division_Code")) or ""
+            div_title = raw_title_text(_field_get(r, "Division_Title")) or ""
+            sub_code = raw_code_text(_field_get(r, "SubDivision_Code")) or ""
+            sub_title = raw_title_text(_field_get(r, "SubDivision_Title")) or ""
+            fam_code = raw_code_text(_field_get(r, "Family_Code", "Class_Code")) or ""
+            fam_title = raw_title_text(_field_get(r, "Family_Title", "Class_Title")) or ""
+        grp_code = raw_code_text(_field_get(r, "Group_Code")) or ""
+        grp_title = raw_title_text(_field_get(r, "Group_Title")) or ""
+        qp = raw_title_text(_field_get(r, "QP_NOS_Reference")) or ""
         rows.append((
             code,
             title,
-            str(r.get("Division_Code") or "").strip(),
-            str(r.get("Division_Title") or "").strip(),
-            str(r.get("SubDivision_Code") or "").strip(),
-            str(r.get("SubDivision_Title") or "").strip(),
-            str(r.get("Group_Code") or "").strip(),
-            str(r.get("Group_Title") or "").strip(),
-            str(r.get("Family_Code") or "").strip(),
-            str(r.get("Family_Title") or "").strip(),
-            str(r.get("QP_NOS_Reference") or "").strip(),
+            div_code,
+            div_title,
+            sub_code,
+            sub_title,
+            grp_code,
+            grp_title,
+            fam_code,
+            fam_title,
+            qp,
         ))
     if not rows:
         raise ValueError("CSV has no usable leaf rows (need code and title)")
@@ -569,6 +621,156 @@ def resolve_concordance_csv_path(csv_path: str | None = None) -> str | None:
     return None
 
 
+def _concordance_content_hash(raw: bytes) -> str:
+    return hashlib.sha256(raw).hexdigest()
+
+
+def replace_standard_content(
+    conn,
+    standard_id: int,
+    *,
+    csv_bytes: bytes,
+    config_key: str | None = None,
+    hierarchy_nodes: list[HierarchyNode] | None = None,
+    validation_report: dict | None = None,
+    original_filename: str | None = None,
+) -> dict:
+    """Transactionally replace codes + hierarchy nodes for an existing standard.
+
+    Idempotent: DELETE codes / nodes then INSERT. If the standard is selected,
+    reloads the matching working set. No duplicate or stale leaf rows remain.
+    """
+    rows = parse_concordance_csv(csv_bytes)
+    row_dicts = _row_dicts_from_tuples(rows)
+    content_hash = _concordance_content_hash(csv_bytes)
+
+    with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+        cur.execute(
+            """
+            SELECT id, name, is_selected, config_key
+              FROM classification_standards WHERE id = %s
+            """,
+            (standard_id,),
+        )
+        existing = cur.fetchone()
+        if not existing:
+            raise ValueError("Classification standard not found")
+        existing = dict(existing)
+
+    cfg = (
+        get_config(config_key)
+        or get_config(existing.get("config_key"))
+        or config_for_standard_name(existing.get("name"))
+        or NCO_2015
+    )
+    config_key = cfg.id
+
+    if hierarchy_nodes is None:
+        if cfg.id.startswith("nic_"):
+            raise ValueError("NIC standards require hierarchy nodes at import time")
+        hierarchy_nodes = derive_nco_nodes_from_leaves(row_dicts, standard_id=cfg.id)
+
+    report_obj = None
+    if validation_report is None:
+        report_obj = validate_import(
+            config=cfg, leaf_rows=row_dicts, nodes=hierarchy_nodes, standard_id=cfg.id
+        )
+        validation_report = report_obj.to_dict()
+    activation_blocked = bool(
+        (report_obj.activation_blocked if report_obj else validation_report.get("activation_blocked"))
+    )
+
+    with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+        cur.execute(
+            "DELETE FROM classification_standard_codes WHERE standard_id = %s",
+            (standard_id,),
+        )
+        psycopg2.extras.execute_values(
+            cur,
+            """
+            INSERT INTO classification_standard_codes (
+                standard_id, nco_code, occupation_title,
+                division_code, division_title,
+                subdivision_code, subdivision_title,
+                group_code, group_title,
+                family_code, family_title,
+                qp_nos_reference
+            ) VALUES %s
+            """,
+            [(standard_id, *row) for row in rows],
+            page_size=500,
+        )
+        try:
+            cur.execute(
+                """
+                UPDATE classification_standards
+                   SET row_count = %s,
+                       validation_report = %s,
+                       activation_blocked = %s,
+                       config_key = %s,
+                       original_filename = COALESCE(%s, original_filename),
+                       content_hash = %s
+                 WHERE id = %s
+                RETURNING id, name, description, original_filename, row_count,
+                          is_selected, uploaded_by, created_at, config_key,
+                          validation_report, activation_blocked
+                """,
+                (
+                    len(rows),
+                    psycopg2.extras.Json(validation_report),
+                    activation_blocked,
+                    config_key,
+                    (original_filename or "").strip() or None,
+                    content_hash,
+                    standard_id,
+                ),
+            )
+        except Exception:
+            cur.execute(
+                """
+                UPDATE classification_standards
+                   SET row_count = %s,
+                       validation_report = %s,
+                       activation_blocked = %s,
+                       config_key = %s,
+                       original_filename = COALESCE(%s, original_filename)
+                 WHERE id = %s
+                RETURNING id, name, description, original_filename, row_count,
+                          is_selected, uploaded_by, created_at, config_key,
+                          validation_report, activation_blocked
+                """,
+                (
+                    len(rows),
+                    psycopg2.extras.Json(validation_report),
+                    activation_blocked,
+                    config_key,
+                    (original_filename or "").strip() or None,
+                    standard_id,
+                ),
+            )
+        standard = dict(cur.fetchone())
+
+    try:
+        _replace_hierarchy_nodes(conn, standard_id, hierarchy_nodes)
+    except Exception:
+        pass
+
+    if standard.get("is_selected") and not activation_blocked:
+        _reload_active_into_nco_table(conn, standard_id)
+    else:
+        _clear_matching_cache()
+    conn.commit()
+
+    if standard.get("created_at") is not None:
+        standard["created_at"] = standard["created_at"].isoformat()
+    standard["validation_report"] = validation_report
+    standard["activation_blocked"] = activation_blocked
+    standard["config_key"] = config_key
+    standard["content_hash"] = content_hash
+    standard["replaced"] = True
+    return standard
+
+
 def _ensure_one_bundled(
     conn,
     cfg: StandardHierarchyConfig,
@@ -576,13 +778,33 @@ def _ensure_one_bundled(
     has_selected: bool,
 ) -> dict | None:
     display_name = cfg.display_name
-    with conn.cursor() as cur:
-        cur.execute(
-            "SELECT id FROM classification_standards WHERE lower(name) = lower(%s)",
-            (display_name,),
-        )
-        if cur.fetchone():
-            return None
+    existing_id = None
+    existing_hash = None
+    hash_column_available = True
+    with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+        try:
+            cur.execute(
+                """
+                SELECT id, is_selected, content_hash
+                  FROM classification_standards
+                 WHERE lower(name) = lower(%s)
+                """,
+                (display_name,),
+            )
+        except Exception:
+            hash_column_available = False
+            cur.execute(
+                """
+                SELECT id, is_selected, row_count
+                  FROM classification_standards
+                 WHERE lower(name) = lower(%s)
+                """,
+                (display_name,),
+            )
+        row = cur.fetchone()
+        if row:
+            existing_id = int(row["id"])
+            existing_hash = row.get("content_hash")
 
     concord = os.path.join(_DATA_DIR, cfg.concordance_filename or "")
     if not cfg.concordance_filename or not os.path.isfile(concord):
@@ -610,9 +832,30 @@ def _ensure_one_bundled(
                 with open(report_path, encoding="utf-8") as rf:
                     report = json.load(rf)
 
+    new_hash = _concordance_content_hash(raw)
+
+    # Existing standard: replace codes+nodes when bundled concordance changed.
+    if existing_id is not None:
+        if existing_hash and existing_hash == new_hash:
+            return None
+        # Without content_hash column we cannot cheaply detect drift — keep
+        # legacy skip-if-exists behaviour to avoid re-importing on every request.
+        if not hash_column_available:
+            return None
+        # Hash column present but NULL / mismatch → transactional replace.
+        return replace_standard_content(
+            conn,
+            existing_id,
+            csv_bytes=raw,
+            config_key=cfg.id,
+            hierarchy_nodes=nodes,
+            validation_report=report,
+            original_filename=os.path.basename(concord),
+        )
+
     # Prefer selecting NCO when seeding fresh.
     want_select = (not has_selected) and (cfg.id == NCO_2015.id)
-    return create_standard(
+    created = create_standard(
         conn,
         name=display_name,
         csv_bytes=raw,
@@ -624,6 +867,18 @@ def _ensure_one_bundled(
         hierarchy_nodes=nodes,
         validation_report=report,
     )
+    # Persist content_hash when the column exists (best-effort).
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE classification_standards SET content_hash = %s WHERE id = %s",
+                (new_hash, created["id"]),
+            )
+        conn.commit()
+        created["content_hash"] = new_hash
+    except Exception:
+        pass
+    return created
 
 
 def ensure_bundled_nco_standard(

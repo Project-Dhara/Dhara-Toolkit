@@ -694,6 +694,23 @@ def run_nco_match_payload(job: dict) -> Tuple[dict, dict]:
         "retrieval_reason": status.get("retrieval_reason") or "",
         "timings": timings,
     }
+    # Optional JSONL archive of codes/scores (off unless DHARA_DUMP_NCO_MATCHES=1).
+    try:
+        from app.services.classification.match_suggest_dump import (
+            maybe_dump_match_suggestions,
+        )
+
+        maybe_dump_match_suggestions(
+            matches,
+            standard_id=job_standard_id,
+            context=context,
+            job_id=job_id,
+            source="desktop_job",
+            retrieval_mode=result["retrieval_mode"],
+            retrieval_reason=result["retrieval_reason"],
+        )
+    except Exception:
+        logger.debug("Suggest match dump hook failed", exc_info=True)
     return result, timings
 
 

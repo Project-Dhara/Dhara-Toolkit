@@ -387,11 +387,29 @@ async def match_nco(
             owner=user_email,
             where="match-nco-sync",
         ) from e
+    retrieval_mode = status.get("retrieval_mode") or "keyword-only"
+    retrieval_reason = status.get("retrieval_reason") or ""
+    # Optional JSONL archive of codes/scores (off unless DHARA_DUMP_NCO_MATCHES=1).
+    try:
+        from app.services.classification.match_suggest_dump import (
+            maybe_dump_match_suggestions,
+        )
+
+        maybe_dump_match_suggestions(
+            matches,
+            standard_id=standard_id,
+            context=context,
+            source="sync_api",
+            retrieval_mode=retrieval_mode,
+            retrieval_reason=retrieval_reason,
+        )
+    except Exception:
+        pass
     return {
         "matches": matches,
         "llm_used": bool(extractor is not None and not getattr(extractor, "skip_llm", True)),
-        "retrieval_mode": status.get("retrieval_mode") or "keyword-only",
-        "retrieval_reason": status.get("retrieval_reason") or "",
+        "retrieval_mode": retrieval_mode,
+        "retrieval_reason": retrieval_reason,
     }
 
 

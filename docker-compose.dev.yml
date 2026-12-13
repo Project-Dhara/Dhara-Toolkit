@@ -1,17 +1,15 @@
 # Dev overlay — use with: make dev  (or COMPOSE_FILE=docker-compose.yml:docker-compose.dev.yml)
-# API auto-reloads; frontend runs `npm run dev` on :3000 with a source bind-mount.
-# Production `make up` still uses the default compose file only (build + start on :80).
+# Frontend runs `npm run dev` on :3000 with a source bind-mount.
+# Backend reload is opt-in via DHARA_UVICORN_RELOAD=1 (default off so the
+# embedding model stays warm across Suggest runs). Production `make up` still
+# uses the default compose file only (build + start on :80).
 services:
   backend:
     command:
       [
-        "uvicorn",
-        "main:app",
-        "--host",
-        "0.0.0.0",
-        "--port",
-        "8000",
-        "--reload",
+        "/bin/sh",
+        "-c",
+        'if [ "${DHARA_UVICORN_RELOAD:-0}" = "1" ]; then exec uvicorn main:app --host 0.0.0.0 --port 8000 --reload; else exec uvicorn main:app --host 0.0.0.0 --port 8000; fi',
       ]
 
   frontend:

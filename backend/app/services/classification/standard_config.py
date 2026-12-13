@@ -48,12 +48,10 @@ class LevelCodeFormat:
 
     def normalize(self, raw) -> Optional[str]:
         """Return a string code, applying width padding when safe. Never invents codes."""
-        if raw is None:
-            return None
-        if isinstance(raw, float) and raw == int(raw):
-            raw = int(raw)
-        s = str(raw).strip()
-        if not s or s.lower() in {"none", "nan"}:
+        from app.services.classification.code_text import raw_code_text
+
+        s = raw_code_text(raw)
+        if s is None:
             return None
         if self.letter_alphabet is not None:
             s = s.upper()

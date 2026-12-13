@@ -57,6 +57,8 @@ _MARGIN = 0.05
 _UNMATCHED_LEXICAL = 0.42
 # Each method contributes its own top hits. The merged shortlist is capped
 # after deduplication; these sizes are benchmarks, not a recall guarantee.
+# Raised K / shortlist improve ranks 2–N recall (correct codes less often
+# missed) without changing the weighted score formula used for the primary hit.
 _FUZZY_K = 10
 _BM25_K = 10
 _PHRASE_K = 10
@@ -417,6 +419,7 @@ def build_index(rows, extra_aliases=None):
         tfidf.append(vec)
 
     embeddings = None
+    doc_codes = [str(d.get("nco_code") or "") for d in docs]
     if docs:
         try:
             from app.services.classification.nco_embedder import (
@@ -424,9 +427,7 @@ def build_index(rows, extra_aliases=None):
                 set_retrieval_status,
             )
 
-            prebuilt = load_prebuilt_occupation_embeddings(
-                [str(d.get("nco_code") or "") for d in docs]
-            )
+            prebuilt = load_prebuilt_occupation_embeddings(doc_codes)
             if prebuilt is not None:
                 embeddings = prebuilt
                 set_retrieval_status("semantic", "prebuilt occupation index")
@@ -437,6 +438,7 @@ def build_index(rows, extra_aliases=None):
         if embedder is not None and docs:
             try:
                 from app.services.classification.nco_embedder import (
+                    persist_prebuilt_occupation_embeddings,
                     set_retrieval_status,
                     touch_embedder_used,
                 )
@@ -447,6 +449,12 @@ def build_index(rows, extra_aliases=None):
                 )
                 touch_embedder_used()
                 set_retrieval_status("semantic", "")
+                # Cache identical vectors for the next cold start (opt-in via env).
+                persist_prebuilt_occupation_embeddings(
+                    doc_codes,
+                    embeddings,
+                    titles=[str(d.get("title") or "") for d in docs],
+                )
             except Exception:
                 embeddings = None
 
@@ -565,13 +573,13 @@ def _pack_level_index(docs):
         (doc["level"], doc["code"]): idx for idx, doc in enumerate(docs)
     }
     embeddings = None
+    keys = [f"{d.get('level')}:{d.get('code')}" for d in docs]
     if docs:
         try:
             from app.services.classification.nco_embedder import (
                 load_prebuilt_hierarchy_embeddings,
             )
 
-            keys = [f"{d.get('level')}:{d.get('code')}" for d in docs]
             embeddings = load_prebuilt_hierarchy_embeddings(keys)
         except Exception:
             embeddings = None
@@ -579,10 +587,17 @@ def _pack_level_index(docs):
         embedder = _load_embedder()
         if embedder is not None and docs:
             try:
+                from app.services.classification.nco_embedder import (
+                    persist_prebuilt_hierarchy_embeddings,
+                    touch_embedder_used,
+                )
+
                 texts = [d["search_text"] or d["title"] for d in docs]
                 embeddings = embedder.encode(
                     texts, normalize_embeddings=True, show_progress_bar=False,
                 )
+                touch_embedder_used()
+                persist_prebuilt_hierarchy_embeddings(keys, embeddings)
             except Exception:
                 embeddings = None
     return {
@@ -1061,6 +1076,18 @@ _LEVEL_REASON = {
 
 # Steward pick list size for medium/low review (primary + runners-up).
 _REVIEW_ALT_LIMIT = 5
+# Private dump-only shortlist (Suggest UI / API still use ``_REVIEW_ALT_LIMIT``).
+_DUMP_SUGGEST_LIMIT = 10
+_DUMP_SUGGEST_KEY = "_dump_suggestions"
+
+
+def _dump_matches_enabled() -> bool:
+    return (os.environ.get("DHARA_DUMP_NCO_MATCHES") or "").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+        "on",
+    )
 
 
 def _mixed_alternatives(items, chosen, limit=4):
@@ -1113,6 +1140,72 @@ def _primary_pick_from_result(result: dict) -> dict | None:
     }
 
 
+def _build_dump_suggestions(
+    result: dict,
+    scored_pool: list | None,
+    *,
+    limit: int = _DUMP_SUGGEST_LIMIT,
+) -> list[dict]:
+    """Top-N codes+scores for optional file dump only (not shown in the UI)."""
+    picks: list[dict] = []
+    seen: set[str] = set()
+
+    def _push(item: dict | None) -> None:
+        if not item or len(picks) >= limit:
+            return
+        code = str(item.get("code") or "").strip()
+        if not code or code in seen:
+            return
+        seen.add(code)
+        picks.append({
+            "rank": len(picks) + 1,
+            "level": item.get("level"),
+            "code": code,
+            "title": item.get("title"),
+            "score": item.get("score"),
+        })
+
+    _push(_primary_pick_from_result(result))
+    for item in result.get("candidates") or []:
+        _push(item)
+    for item in result.get("alternatives") or []:
+        _push(item)
+    if scored_pool and len(picks) < limit:
+        chosen = {
+            "level": result.get("level"),
+            "code": result.get("code") or result.get("nco_code"),
+        }
+        for item in _mixed_alternatives(scored_pool, chosen, limit=limit):
+            _push(item)
+            if len(picks) >= limit:
+                break
+    return picks
+
+
+def _attach_dump_suggestions(
+    result: dict | None,
+    scored_pool: list | None = None,
+) -> dict | None:
+    """Attach or preserve private ``_dump_suggestions`` when dump env is on."""
+    if not result or not isinstance(result, dict):
+        return result
+    prior = result.get(_DUMP_SUGGEST_KEY)
+    if not _dump_matches_enabled():
+        if _DUMP_SUGGEST_KEY in result:
+            out = dict(result)
+            out.pop(_DUMP_SUGGEST_KEY, None)
+            return out
+        return result
+    out = dict(result)
+    if scored_pool:
+        out[_DUMP_SUGGEST_KEY] = _build_dump_suggestions(out, scored_pool)
+    elif isinstance(prior, list) and prior:
+        out[_DUMP_SUGGEST_KEY] = prior
+    else:
+        out[_DUMP_SUGGEST_KEY] = _build_dump_suggestions(out, None)
+    return out
+
+
 def finalize_review_pick_list(
     result: dict | None,
     scored_pool: list | None = None,
@@ -1125,29 +1218,33 @@ def finalize_review_pick_list(
     steward must review (medium/low, needs_review), runners-up from retrieval
     are exposed as ``candidates`` + ``ambiguous`` so the Suggest UI shows chips
     (same pattern as curated span crosswalk picks). Works for NCO and NIC.
+
+    When ``DHARA_DUMP_NCO_MATCHES`` is on, also attaches a private
+    ``_dump_suggestions`` list (top 10) for file dump; callers strip it before
+    API/job responses so UI shortlist size is unchanged.
     """
     if not result or not isinstance(result, dict):
         return result
     if result.get("status") == "not_an_occupation":
-        return result
+        return _attach_dump_suggestions(result, scored_pool)
     # Curated span / already multi — leave alone.
     existing = [c for c in (result.get("candidates") or []) if str(c.get("code") or "").strip()]
     if result.get("ambiguous") and len(existing) > 1:
-        return result
+        return _attach_dump_suggestions(result, scored_pool)
     # Do not alter high-confidence auto paths.
     if result.get("auto_fill") and result.get("confidence") == "high":
-        return result
+        return _attach_dump_suggestions(result, scored_pool)
     if result.get("status") in ("exact_match", "alias_match"):
-        return result
+        return _attach_dump_suggestions(result, scored_pool)
     if result.get("status") == "auto_matched" and result.get("confidence") == "high":
-        return result
+        return _attach_dump_suggestions(result, scored_pool)
     reviewable = (
         result.get("needs_manual_review")
         or result.get("status") in ("needs_review", "unmatched")
         or result.get("confidence") in ("medium", "low")
     )
     if not reviewable:
-        return result
+        return _attach_dump_suggestions(result, scored_pool)
 
     out = dict(result)
     chosen = {
@@ -1205,7 +1302,7 @@ def finalize_review_pick_list(
     if len(picks) <= 1:
         if picks:
             out["candidates"] = picks
-        return out
+        return _attach_dump_suggestions(out, scored_pool)
 
     out["candidates"] = picks
     out["alternatives"] = picks[1:]
@@ -1216,7 +1313,7 @@ def finalize_review_pick_list(
         out["status"] = "needs_review"
     if out.get("confidence") == "high":
         out["confidence"] = "medium"
-    return out
+    return _attach_dump_suggestions(out, scored_pool)
 
 
 def _score_pool(
@@ -1486,10 +1583,18 @@ def _ensure_hierarchy_embeddings(hierarchy):
     if embedder is None:
         return
     try:
+        from app.services.classification.nco_embedder import (
+            persist_prebuilt_hierarchy_embeddings,
+            touch_embedder_used,
+        )
+
+        keys = [f"{d.get('level')}:{d.get('code')}" for d in docs]
         texts = [d.get("search_text") or d.get("title") or "" for d in docs]
         hierarchy["embeddings"] = embedder.encode(
             texts, normalize_embeddings=True, show_progress_bar=False,
         )
+        touch_embedder_used()
+        persist_prebuilt_hierarchy_embeddings(keys, hierarchy["embeddings"])
     except Exception:
         hierarchy["embeddings"] = None
 

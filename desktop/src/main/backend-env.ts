@@ -156,7 +156,7 @@ export function buildBackendEnv(
     TORCH_NUM_THREADS: String(t.torchThreads),
     // Gemma needs more headroom than BGE-small; fall back to keyword-only if tight.
     NCO_EMBEDDING_MIN_RAM_MB: profile === 'large' ? '900' : '1200',
-    NCO_EMBEDDING_IDLE_SEC: '480',
+    NCO_EMBEDDING_IDLE_SEC: '7200',
     // Acceptance gate for EmbeddingGemma (loader checks hash; model path stays set).
     ...gemmaAcceptanceEnvSafe(),
     // Client poll budget after claim; worker max must stay higher for late done-cache.

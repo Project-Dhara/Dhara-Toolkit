@@ -41,33 +41,50 @@ def _load_nic(config):
         )
         for n in raw_nodes
     ]
-    # Map to storage rows for pipeline (leaf code column is standard-specific).
-    leaf_code_col = {
-        "nic_2008": "NIC_2008_Code",
-        "nic_2025": "NIC_2025_Code",
-    }.get(config.id, "NCO_2015_Code")
+    # NIC-native headers map into NCO-shaped storage slots.
     rows = []
     for r in leaves:
-        code = (
-            r.get(leaf_code_col)
-            or r.get("NIC_2008_Code")
-            or r.get("NIC_2025_Code")
-            or r.get("NCO_2015_Code")
-            or ""
-        )
-        title = r.get("Occupation_Title") or r.get("Industry_Title") or ""
-        rows.append({
-            "nco_code": code,
-            "occupation_title": title,
-            "division_code": r["Division_Code"],
-            "division_title": r["Division_Title"],
-            "subdivision_code": r["SubDivision_Code"],
-            "subdivision_title": r["SubDivision_Title"],
-            "group_code": r["Group_Code"],
-            "group_title": r["Group_Title"],
-            "family_code": r["Family_Code"],
-            "family_title": r["Family_Title"],
-        })
+        nic_native = bool(r.get("Section_Code") and r.get("Sub_Class_Code"))
+        if nic_native:
+            code = r.get("Sub_Class_Code") or ""
+            title = r.get("Sub_Class_Title") or r.get("Industry_Title") or ""
+            rows.append({
+                "nco_code": code,
+                "occupation_title": title,
+                "division_code": r.get("Section_Code") or "",
+                "division_title": r.get("Section_Title") or "",
+                "subdivision_code": r.get("Division_Code") or "",
+                "subdivision_title": r.get("Division_Title") or "",
+                "group_code": r.get("Group_Code") or "",
+                "group_title": r.get("Group_Title") or "",
+                "family_code": r.get("Class_Code") or "",
+                "family_title": r.get("Class_Title") or "",
+            })
+        else:
+            leaf_code_col = {
+                "nic_2008": "NIC_2008_Code",
+                "nic_2025": "NIC_2025_Code",
+            }.get(config.id, "NCO_2015_Code")
+            code = (
+                r.get(leaf_code_col)
+                or r.get("NIC_2008_Code")
+                or r.get("NIC_2025_Code")
+                or r.get("NCO_2015_Code")
+                or ""
+            )
+            title = r.get("Occupation_Title") or r.get("Industry_Title") or ""
+            rows.append({
+                "nco_code": code,
+                "occupation_title": title,
+                "division_code": r["Division_Code"],
+                "division_title": r["Division_Title"],
+                "subdivision_code": r["SubDivision_Code"],
+                "subdivision_title": r["SubDivision_Title"],
+                "group_code": r["Group_Code"],
+                "group_title": r["Group_Title"],
+                "family_code": r["Family_Code"],
+                "family_title": r["Family_Title"],
+            })
     return rows, nodes
 
 

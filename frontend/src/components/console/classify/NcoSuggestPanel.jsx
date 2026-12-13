@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
-import NcoHierarchy from './NcoHierarchy'
+import NcoHierarchy, { classificationLevelLabel } from './NcoHierarchy'
 import { isStandardCode } from '../../../lib/classifyColumns'
 
 /** Merge primary + candidates + alternatives, deduped by code. */
@@ -347,8 +347,10 @@ export default function NcoSuggestPanel({
                             </div>
                           )}
                         </td>
-                        <td className="border-b border-[#f1ebdf] px-3 py-2.5 align-top text-[13px] font-medium capitalize text-ink">
-                          {notOccupation ? '—' : (displayLevel || '—')}
+                        <td className="border-b border-[#f1ebdf] px-3 py-2.5 align-top text-[13px] font-medium text-ink">
+                          {notOccupation
+                            ? '—'
+                            : (classificationLevelLabel(displayLevel, expanded || m || { standard_id: standardName }, displayCode) || '—')}
                         </td>
                         <td className="border-b border-[#f1ebdf] px-3 py-2.5 align-top text-[13px] font-semibold tabular-nums text-ink">
                           {notOccupation ? '—' : (displayCode || '—')}
@@ -477,13 +479,17 @@ export default function NcoSuggestPanel({
                                         >
                                           {String(pending.code || '').trim()}
                                         </span>
-                                        <span className={`text-[11.5px] font-medium capitalize ${
+                                        <span className={`text-[11.5px] font-medium ${
                                           resolved && String(pending.code || '').trim() === confirmedCode
                                             ? 'text-white/80'
                                             : 'text-ink-soft'
                                         }`}
                                         >
-                                          {pending.level || ''}
+                                          {classificationLevelLabel(
+                                            pending.level,
+                                            pending.standard_id ? pending : (m || { standard_id: standardName }),
+                                            pending.code,
+                                          )}
                                           {resolved && String(pending.code || '').trim() === confirmedCode
                                             ? ' · confirmed'
                                             : ' · selected'}
