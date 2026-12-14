@@ -694,6 +694,16 @@ def run_nco_match_payload(job: dict) -> Tuple[dict, dict]:
         "retrieval_reason": status.get("retrieval_reason") or "",
         "timings": timings,
     }
+    try:
+        from app.services.classification.nic_retrieval_ablation import (
+            ablation_active_for_matching,
+            effective_retrieval_ablation,
+        )
+
+        if ablation_active_for_matching():
+            result["retrieval_ablation"] = effective_retrieval_ablation()
+    except Exception:
+        pass
     # Optional JSONL archive of codes/scores (off unless DHARA_DUMP_NCO_MATCHES=1).
     try:
         from app.services.classification.match_suggest_dump import (

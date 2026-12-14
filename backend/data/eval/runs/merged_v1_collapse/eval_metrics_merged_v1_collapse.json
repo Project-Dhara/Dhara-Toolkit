@@ -1,0 +1,44 @@
+{
+  "run_id": "merged_v1_collapse",
+  "standard": "nic_2025",
+  "n_rows": 488,
+  "elapsed_sec": 210.48,
+  "confusion_matrix": {
+    "code": {
+      "code": 114,
+      "needs_review": 231,
+      "unmatched": 0,
+      "not_an_industry": 0
+    },
+    "needs_review": {
+      "code": 0,
+      "needs_review": 15,
+      "unmatched": 11,
+      "not_an_industry": 0
+    },
+    "unmatched": {
+      "code": 0,
+      "needs_review": 36,
+      "unmatched": 32,
+      "not_an_industry": 9
+    },
+    "not_an_industry": {
+      "code": 0,
+      "needs_review": 18,
+      "unmatched": 18,
+      "not_an_industry": 4
+    }
+  },
+  "outcome_accuracy": 0.3381,
+  "pos_code_rows": 345,
+  "primary_accuracy_on_pos_code": 0.6812,
+  "gold_at_1_on_pos_code": 0.6812,
+  "gold_at_5_on_pos_code": 0.7478,
+  "gold_at_10_on_pos_code": 0.7739,
+  "paths": {
+    "summary": "/backend/data/eval/runs/merged_v1_collapse/eval_summary_merged_v1_collapse.csv",
+    "candidates": "/backend/data/eval/runs/merged_v1_collapse/eval_candidates_merged_v1_collapse.csv",
+    "jsonl": "/backend/data/eval/runs/merged_v1_collapse/eval_merged_v1_collapse.jsonl",
+    "metrics": "/backend/data/eval/runs/merged_v1_collapse/eval_metrics_merged_v1_collapse.json"
+  }
+}

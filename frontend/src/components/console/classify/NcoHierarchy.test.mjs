@@ -90,6 +90,14 @@ assert.deepEqual(ncoLines, [
 ])
 
 // classificationLevelLabel — NIC shows Sub-class / Class, not occupation / family.
+function normalizeLevelKey(level) {
+  return String(level || '')
+    .trim()
+    .toLowerCase()
+    .replace(/_/g, '-')
+    .replace(/^sub-class$/, 'subclass')
+}
+
 function classificationLevelLabel(level, matchOrStandardId, code) {
   const raw = String(level || '').trim()
   if (!raw) return ''
@@ -97,19 +105,30 @@ function classificationLevelLabel(level, matchOrStandardId, code) {
     ? String(matchOrStandardId?.standard_id || matchOrStandardId?.config_key || '').toLowerCase()
     : String(matchOrStandardId || '').toLowerCase()
   const nic = id.startsWith('nic')
-  if (!nic) {
-    const nco = { division: 'Division', subdivision: 'Subdivision', group: 'Group', family: 'Family', occupation: 'Occupation' }
-    return nco[raw.toLowerCase()] || raw
+  const nco = { division: 'Division', subdivision: 'Subdivision', group: 'Group', family: 'Family', occupation: 'Occupation' }
+  const nicLabels = {
+    section: 'Section',
+    division: 'Division',
+    group: 'Group',
+    class: 'Class',
+    subclass: 'Sub-class',
+    'sub-class': 'Sub-class',
+    occupation: 'Sub-class',
+    family: 'Class',
+    subdivision: 'Division',
   }
-  let key = raw.toLowerCase()
-  const legacy = { occupation: 'subclass', family: 'class', subdivision: 'division' }
-  if (legacy[key]) key = legacy[key]
-  else if (key === 'division') {
-    const c = String(code || (typeof matchOrStandardId === 'object' ? matchOrStandardId?.code : '') || '').trim()
-    if (c.length === 1 && /[A-Za-z]/.test(c)) key = 'section'
+  if (nic) {
+    let key = normalizeLevelKey(raw)
+    const legacy = { occupation: 'subclass', family: 'class', subdivision: 'division' }
+    if (legacy[key]) key = legacy[key]
+    else if (key === 'division') {
+      const c = String(code || (typeof matchOrStandardId === 'object' ? matchOrStandardId?.code : '') || '').trim()
+      if (c.length === 1 && /[A-Za-z]/.test(c)) key = 'section'
+    }
+    return nicLabels[key] || nicLabels[normalizeLevelKey(raw)] || raw
   }
-  const labels = { section: 'Section', division: 'Division', group: 'Group', class: 'Class', subclass: 'Sub-class' }
-  return labels[key] || raw
+  const key = normalizeLevelKey(raw)
+  return nco[key] || nicLabels[key] || raw
 }
 
 assert.equal(classificationLevelLabel('occupation', { standard_id: 'nic_2025' }, '011101'), 'Sub-class')
@@ -118,5 +137,9 @@ assert.equal(classificationLevelLabel('subclass', { standard_id: 'nic_2008' }), 
 assert.equal(classificationLevelLabel('occupation', { standard_id: 'nco_2015' }), 'Occupation')
 assert.equal(classificationLevelLabel('division', { standard_id: 'nic_2025', code: 'A' }, 'A'), 'Section')
 assert.equal(classificationLevelLabel('division', { standard_id: 'nic_2025' }, '01'), 'Division')
+// Pending chip without standard_id must still show Sub-class (not raw "subclass").
+assert.equal(classificationLevelLabel('subclass', {}), 'Sub-class')
+assert.equal(classificationLevelLabel('sub-class', null), 'Sub-class')
+assert.equal(classificationLevelLabel('Sub_class', { title: 'x' }), 'Sub-class')
 
 console.log('NcoHierarchy.test.mjs: ok')

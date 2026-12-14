@@ -405,12 +405,23 @@ async def match_nco(
         )
     except Exception:
         pass
-    return {
+    out = {
         "matches": matches,
         "llm_used": bool(extractor is not None and not getattr(extractor, "skip_llm", True)),
         "retrieval_mode": retrieval_mode,
         "retrieval_reason": retrieval_reason,
     }
+    try:
+        from app.services.classification.nic_retrieval_ablation import (
+            ablation_active_for_matching,
+            effective_retrieval_ablation,
+        )
+
+        if ablation_active_for_matching():
+            out["retrieval_ablation"] = effective_retrieval_ablation()
+    except Exception:
+        pass
+    return out
 
 
 @router.get("/api/catalogue/match-nco/{job_id}")

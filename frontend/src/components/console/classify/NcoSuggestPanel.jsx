@@ -315,9 +315,22 @@ export default function NcoSuggestPanel({
                     const confirmedCode = String(row.code || '').trim()
                     const pendingCode = String(pending?.code || '').trim()
                     const displayCode = pendingCode || (confirmedCode !== '-' ? confirmedCode : '')
-                    const displayLevel = pending?.level || m?.level
+                    // Do not preview primary level until the steward picks (chip or Select to apply).
+                    // Multi-pick unresolved, or single-candidate "Review before Confirm", both start blank.
+                    const awaitingSelection = Boolean(
+                      !pending
+                      && (
+                        (needsPick && !resolved)
+                        || needsReviewSingle
+                      ),
+                    )
+                    const displayLevel = pending?.level || (awaitingSelection ? '' : m?.level)
                     const displayTitle = pending?.title || m?.title || (needsPick ? 'Choose a candidate' : '—')
                     const expanded = pending || (resolved ? m : null)
+                    // Pending chips often omit standard_id — keep match/standard for labels.
+                    const labelContext = (pending?.standard_id || pending?.config_key)
+                      ? pending
+                      : (m || { standard_id: standardName })
                     const showConfirmedDetail = resolved && !needsPick
                     return (
                       <tr
@@ -350,7 +363,7 @@ export default function NcoSuggestPanel({
                         <td className="border-b border-[#f1ebdf] px-3 py-2.5 align-top text-[13px] font-medium text-ink">
                           {notOccupation
                             ? '—'
-                            : (classificationLevelLabel(displayLevel, expanded || m || { standard_id: standardName }, displayCode) || '—')}
+                            : (classificationLevelLabel(displayLevel, labelContext, displayCode) || '—')}
                         </td>
                         <td className="border-b border-[#f1ebdf] px-3 py-2.5 align-top text-[13px] font-semibold tabular-nums text-ink">
                           {notOccupation ? '—' : (displayCode || '—')}
@@ -487,7 +500,7 @@ export default function NcoSuggestPanel({
                                         >
                                           {classificationLevelLabel(
                                             pending.level,
-                                            pending.standard_id ? pending : (m || { standard_id: standardName }),
+                                            labelContext,
                                             pending.code,
                                           )}
                                           {resolved && String(pending.code || '').trim() === confirmedCode

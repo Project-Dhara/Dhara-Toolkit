@@ -8,9 +8,18 @@ function isNicStandard(matchOrId) {
   return String(matchOrId || '').toLowerCase().startsWith('nic')
 }
 
+/** Normalize level tokens: Sub-class / sub_class / SUBCLASS → subclass. */
+export function normalizeLevelKey(level) {
+  return String(level || '')
+    .trim()
+    .toLowerCase()
+    .replace(/_/g, '-')
+    .replace(/^sub-class$/, 'subclass')
+}
+
 /** Map pipeline/storage slot names → NIC canonical level keys. */
 export function canonicalNicLevel(level, code) {
-  const lv = String(level || '').toLowerCase()
+  const lv = normalizeLevelKey(level)
   if (!lv) return lv
   const legacy = {
     occupation: 'subclass',
@@ -32,6 +41,8 @@ const NIC_LEVEL_LABELS = {
   group: 'Group',
   class: 'Class',
   subclass: 'Sub-class',
+  // Hyphen / underscore variants (defensive).
+  'sub-class': 'Sub-class',
   // Legacy pipeline names (defensive if an older payload slips through).
   occupation: 'Sub-class',
   family: 'Class',
@@ -52,11 +63,16 @@ export function classificationLevelLabel(level, matchOrStandardId, code) {
   if (!raw) return ''
   const nic = isNicStandard(matchOrStandardId)
   if (nic) {
-    const key = canonicalNicLevel(raw, code ?? (typeof matchOrStandardId === 'object' ? matchOrStandardId?.code : undefined))
-    return NIC_LEVEL_LABELS[key] || NIC_LEVEL_LABELS[raw.toLowerCase()] || raw
+    const key = canonicalNicLevel(
+      raw,
+      code ?? (typeof matchOrStandardId === 'object' ? matchOrStandardId?.code : undefined),
+    )
+    return NIC_LEVEL_LABELS[key] || NIC_LEVEL_LABELS[normalizeLevelKey(raw)] || raw
   }
-  const key = raw.toLowerCase()
-  return NCO_LEVEL_LABELS[key] || raw
+  const key = normalizeLevelKey(raw)
+  // Prefer NCO labels; fall back to shared/NIC display names so pending chips
+  // without standard_id still show "Sub-class" instead of raw "subclass".
+  return NCO_LEVEL_LABELS[key] || NIC_LEVEL_LABELS[key] || raw
 }
 
 export function ncoHierarchyLines(match) {

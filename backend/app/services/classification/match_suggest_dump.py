@@ -47,7 +47,23 @@ _CSV_FIELDS = (
     "auto_fill",
     "retrieval_mode",
     "retrieval_reason",
+    "retrieval_ablation",
 )
+
+
+def _ablation_dump_dir(base: Path) -> Path:
+    """Nest under ``ablation/{mode}/`` when NIC retrieval ablation is active."""
+    try:
+        from app.services.classification.nic_retrieval_ablation import (
+            ablation_active_for_matching,
+            effective_retrieval_ablation,
+        )
+
+        if ablation_active_for_matching():
+            return base / "ablation" / effective_retrieval_ablation()
+    except Exception:
+        pass
+    return base
 
 
 def _enabled() -> bool:
@@ -103,9 +119,21 @@ def _jsonl_path(standard_key: str) -> Path:
     if explicit:
         p = Path(explicit)
         if p.suffix:
-            return _unique_dump_path(p.parent, f"{p.stem}_{standard_key}", p.suffix)
-        return _unique_dump_path(p, f"suggestions_{standard_key}", ".jsonl")
-    return _unique_dump_path(_dump_dir(), f"suggestions_{standard_key}", ".jsonl")
+            return _unique_dump_path(
+                _ablation_dump_dir(p.parent),
+                f"{p.stem}_{standard_key}",
+                p.suffix,
+            )
+        return _unique_dump_path(
+            _ablation_dump_dir(p),
+            f"suggestions_{standard_key}",
+            ".jsonl",
+        )
+    return _unique_dump_path(
+        _ablation_dump_dir(_dump_dir()),
+        f"suggestions_{standard_key}",
+        ".jsonl",
+    )
 
 
 def _csv_path(jsonl: Path, standard_key: str) -> Path:
@@ -238,6 +266,16 @@ def maybe_dump_match_suggestions(
         return None
     written: Optional[Path] = None
     try:
+        from app.services.classification.nic_retrieval_ablation import (
+            ablation_active_for_matching,
+            effective_retrieval_ablation,
+        )
+
+        retrieval_ablation = (
+            effective_retrieval_ablation()
+            if ablation_active_for_matching()
+            else None
+        )
         key = _resolve_standard_key(standard_key)
         jsonl = _jsonl_path(key)
         csv_path = _csv_path(jsonl, key)
@@ -271,6 +309,7 @@ def maybe_dump_match_suggestions(
                 "alternatives": _slim_list(m.get("alternatives") if m else None),
                 "retrieval_mode": retrieval_mode,
                 "retrieval_reason": retrieval_reason,
+                "retrieval_ablation": retrieval_ablation,
             }
             json_lines.append(json.dumps(record, ensure_ascii=False, default=str))
             primary_code = record["code"]
@@ -290,6 +329,7 @@ def maybe_dump_match_suggestions(
                 "auto_fill": record["auto_fill"] if record["auto_fill"] is not None else "",
                 "retrieval_mode": retrieval_mode or "",
                 "retrieval_reason": retrieval_reason or "",
+                "retrieval_ablation": retrieval_ablation or "",
             }
             if suggestions:
                 for sug in suggestions:

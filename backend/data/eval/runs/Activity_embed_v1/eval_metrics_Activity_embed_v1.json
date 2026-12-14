@@ -1,0 +1,44 @@
+{
+  "run_id": "Activity_embed_v1",
+  "standard": "nic_2025",
+  "n_rows": 141,
+  "elapsed_sec": 324.5,
+  "confusion_matrix": {
+    "code": {
+      "code": 18,
+      "needs_review": 101,
+      "unmatched": 2,
+      "not_an_industry": 0
+    },
+    "needs_review": {
+      "code": 0,
+      "needs_review": 18,
+      "unmatched": 2,
+      "not_an_industry": 0
+    },
+    "unmatched": {
+      "code": 0,
+      "needs_review": 0,
+      "unmatched": 0,
+      "not_an_industry": 0
+    },
+    "not_an_industry": {
+      "code": 0,
+      "needs_review": 0,
+      "unmatched": 0,
+      "not_an_industry": 0
+    }
+  },
+  "outcome_accuracy": 0.2553,
+  "pos_code_rows": 121,
+  "primary_accuracy_on_pos_code": 0.3223,
+  "gold_at_1_on_pos_code": 0.3223,
+  "gold_at_5_on_pos_code": 0.719,
+  "gold_at_10_on_pos_code": 0.7851,
+  "paths": {
+    "summary": "/backend/data/eval/runs/Activity_embed_v1/eval_summary_Activity_embed_v1.csv",
+    "candidates": "/backend/data/eval/runs/Activity_embed_v1/eval_candidates_Activity_embed_v1.csv",
+    "jsonl": "/backend/data/eval/runs/Activity_embed_v1/eval_Activity_embed_v1.jsonl",
+    "metrics": "/backend/data/eval/runs/Activity_embed_v1/eval_metrics_Activity_embed_v1.json"
+  }
+}

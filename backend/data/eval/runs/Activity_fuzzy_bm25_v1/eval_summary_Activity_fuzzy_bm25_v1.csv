@@ -1,0 +1,142 @@
+run_id,row_id,input_text,expected_outcome,predicted_outcome,expected_code,expected_level,best_candidate_code,best_candidate_level,best_candidate_score,status,confidence,auto_fill,gold_at_1,gold_at_5,gold_at_10,score_margin,match_ok,latency_ms,standard
+Activity_fuzzy_bm25_v1,ACT-001,Growing of wheat,code,code,011101,subclass,011101,subclass,1.0,exact_match,high,True,True,True,True,,True,7.75,nic_2025
+Activity_fuzzy_bm25_v1,ACT-002,Cultivation of paddy and harvesting of rice,code,needs_review,0112,class,465302,subclass,0.521,needs_review,medium,False,False,True,True,-0.004,False,215067.34,nic_2025
+Activity_fuzzy_bm25_v1,ACT-003,Growing of maize and other cereals,code,needs_review,0111,class,011103,subclass,0.647,needs_review,medium,False,False,True,True,0.066,False,428.22,nic_2025
+Activity_fuzzy_bm25_v1,ACT-004,Cultivation of sugarcane,code,needs_review,0114,class,462008,subclass,0.578,needs_review,medium,False,False,False,False,0.091,False,187.95,nic_2025
+Activity_fuzzy_bm25_v1,ACT-005,Growing of cotton,code,code,011601,subclass,011601,subclass,1.0,exact_match,high,True,True,True,True,,True,0.15,nic_2025
+Activity_fuzzy_bm25_v1,ACT-006,"Growing of tomatoes, onions and other vegetables",code,needs_review,0113,class,011302,subclass,0.715,needs_review,medium,False,False,True,True,0.149,False,335.93,nic_2025
+Activity_fuzzy_bm25_v1,ACT-007,Cultivation of grapes for the fresh fruit market,code,needs_review,012100,subclass,472102,subclass,0.51,needs_review,medium,False,False,True,True,0.025,False,385.13,nic_2025
+Activity_fuzzy_bm25_v1,ACT-008,Dairy farming and production of raw milk,code,needs_review,0141,class,463002,subclass,0.623,needs_review,medium,False,False,False,True,0.114,False,505.51,nic_2025
+Activity_fuzzy_bm25_v1,ACT-009,Rearing of poultry for egg production,code,needs_review,014601,subclass,016200,subclass,0.54,needs_review,medium,False,False,False,True,0.031,False,511.92,nic_2025
+Activity_fuzzy_bm25_v1,ACT-010,Raising goats for meat and milk,code,needs_review,0144,class,014400,subclass,0.794,needs_review,medium,False,False,True,True,0.211,False,430.51,nic_2025
+Activity_fuzzy_bm25_v1,ACT-011,Fish farming in freshwater ponds,code,needs_review,0322,class,031,group,0.772,needs_review,medium,False,False,True,True,0.002,False,352.5,nic_2025
+Activity_fuzzy_bm25_v1,ACT-012,Growing of flowers for commercial sale,code,needs_review,011901,subclass,011901,subclass,0.607,needs_review,medium,False,True,True,True,0.05,True,427.54,nic_2025
+Activity_fuzzy_bm25_v1,ACT-013,Manufacture of wheat flour in a small flour mill,code,needs_review,1061,class,106102,subclass,0.497,needs_review,medium,False,False,True,True,-0.052,False,642.59,nic_2025
+Activity_fuzzy_bm25_v1,ACT-014,Rice milling and polishing,code,needs_review,106101,subclass,106101,subclass,0.733,needs_review,medium,False,True,True,True,0.187,True,322.44,nic_2025
+Activity_fuzzy_bm25_v1,ACT-015,Processing and preservation of frozen vegetables,code,needs_review,1030,class,103002,subclass,0.585,needs_review,medium,False,False,True,True,-0.031,False,1177.12,nic_2025
+Activity_fuzzy_bm25_v1,ACT-016,Manufacture of packaged fruit juices,code,needs_review,1030,class,103003,subclass,0.58,needs_review,medium,False,False,False,True,0.002,False,784.08,nic_2025
+Activity_fuzzy_bm25_v1,ACT-017,"Manufacture of bread, buns and bakery products",code,needs_review,107101,subclass,107199,subclass,0.623,needs_review,medium,False,False,True,True,-0.125,False,499.94,nic_2025
+Activity_fuzzy_bm25_v1,ACT-018,Production of biscuits and cookies,code,needs_review,107103,subclass,10,division,0.782,needs_review,medium,False,False,True,True,0.021,False,682.21,nic_2025
+Activity_fuzzy_bm25_v1,ACT-019,Manufacture of dairy products including paneer and yoghurt,code,needs_review,105004,subclass,105004,subclass,0.61,needs_review,medium,False,True,True,True,-0.084,True,701.09,nic_2025
+Activity_fuzzy_bm25_v1,ACT-020,Processing and preservation of meat,code,needs_review,101005,subclass,101005,subclass,0.828,needs_review,medium,False,True,True,True,0.112,True,466.07,nic_2025
+Activity_fuzzy_bm25_v1,ACT-021,Manufacture of edible vegetable oils,code,needs_review,1040,class,104004,subclass,0.689,needs_review,medium,False,False,True,True,-0.055,False,497.14,nic_2025
+Activity_fuzzy_bm25_v1,ACT-022,"Manufacture of spices, masalas and blended seasonings",code,needs_review,107906,subclass,107906,subclass,0.497,needs_review,medium,False,True,True,True,-0.001,True,608.33,nic_2025
+Activity_fuzzy_bm25_v1,ACT-023,Manufacture of ready-to-eat snacks and namkeen,code,needs_review,1079,class,141007,subclass,0.486,needs_review,medium,False,False,False,False,0.014,False,605.87,nic_2025
+Activity_fuzzy_bm25_v1,ACT-024,Manufacture of bottled drinking water,code,needs_review,1105,class,110503,subclass,0.565,needs_review,medium,False,False,True,True,-0.13,False,413.31,nic_2025
+Activity_fuzzy_bm25_v1,ACT-025,Manufacture of cotton yarn,code,needs_review,131101,subclass,131,group,0.809,needs_review,medium,False,False,True,True,0.023,False,275.13,nic_2025
+Activity_fuzzy_bm25_v1,ACT-026,Weaving of cotton fabric,code,needs_review,1312,class,13,division,0.781,needs_review,medium,False,False,True,True,0.217,False,294.03,nic_2025
+Activity_fuzzy_bm25_v1,ACT-027,Dyeing and printing of textile fabrics,code,needs_review,1313,class,131305,subclass,0.633,needs_review,medium,False,False,False,False,0.063,False,374.08,nic_2025
+Activity_fuzzy_bm25_v1,ACT-028,Manufacture of knitted garments,code,needs_review,1430,class,141002,subclass,0.601,needs_review,medium,False,False,True,True,-0.094,False,239.08,nic_2025
+Activity_fuzzy_bm25_v1,ACT-029,Manufacture of readymade shirts and trousers,code,needs_review,1410,class,107503,subclass,0.54,needs_review,medium,False,False,False,False,0.017,False,382.69,nic_2025
+Activity_fuzzy_bm25_v1,ACT-030,Manufacture of leather footwear,code,needs_review,1520,class,952300,subclass,0.633,needs_review,medium,False,False,True,True,-0.124,False,403.64,nic_2025
+Activity_fuzzy_bm25_v1,ACT-031,Manufacture of handbags and travel goods from leather,code,needs_review,151201,subclass,464915,subclass,0.516,needs_review,medium,False,False,False,False,-0.026,False,441.04,nic_2025
+Activity_fuzzy_bm25_v1,ACT-032,Sawing and planing of wood,code,needs_review,161001,subclass,161001,subclass,0.828,needs_review,medium,False,True,True,True,0.117,True,273.26,nic_2025
+Activity_fuzzy_bm25_v1,ACT-033,Manufacture of wooden doors and window frames,code,needs_review,162202,subclass,162202,subclass,0.772,needs_review,medium,False,True,True,True,0.184,True,386.78,nic_2025
+Activity_fuzzy_bm25_v1,ACT-034,Manufacture of household wooden furniture,code,code,3101,class,3101,class,0.85,auto_matched,high,True,True,True,True,0.064,True,266.49,nic_2025
+Activity_fuzzy_bm25_v1,ACT-035,Manufacture of paper bags and corrugated cardboard boxes,code,needs_review,1702,class,170201,subclass,0.597,needs_review,medium,False,False,True,True,-0.033,False,316.52,nic_2025
+Activity_fuzzy_bm25_v1,ACT-036,Printing of newspapers,code,code,181101,subclass,181101,subclass,1.0,exact_match,high,True,True,True,True,,True,0.11,nic_2025
+Activity_fuzzy_bm25_v1,ACT-037,"Commercial printing of books, brochures and business cards",code,needs_review,1811,class,181102,subclass,0.534,needs_review,medium,False,False,True,True,-0.007,False,339.72,nic_2025
+Activity_fuzzy_bm25_v1,ACT-038,Manufacture of plastic packaging materials,code,needs_review,2220,class,282902,subclass,0.524,needs_review,medium,False,False,True,True,-0.111,False,325.0,nic_2025
+Activity_fuzzy_bm25_v1,ACT-039,Manufacture of plastic pipes and fittings,code,needs_review,2220,class,239202,subclass,0.662,needs_review,medium,False,False,True,True,0.028,False,312.44,nic_2025
+Activity_fuzzy_bm25_v1,ACT-040,Manufacture of rubber tyres and tubes,code,needs_review,221101,subclass,2211,class,0.916,needs_review,medium,False,False,True,True,0.135,False,297.98,nic_2025
+Activity_fuzzy_bm25_v1,ACT-041,"Manufacture of paints, varnishes and similar coatings",code,needs_review,202201,subclass,2022,class,0.908,needs_review,medium,False,False,True,True,0.251,False,420.45,nic_2025
+Activity_fuzzy_bm25_v1,ACT-042,"Manufacture of soaps, detergents and cleaning preparations",code,needs_review,2023,class,2023,class,0.882,needs_review,medium,False,True,True,True,0.204,True,388.88,nic_2025
+Activity_fuzzy_bm25_v1,ACT-043,Manufacture of pharmaceutical formulations and medicines,code,needs_review,210002,subclass,210008,subclass,0.567,needs_review,medium,False,False,False,True,-0.034,False,340.21,nic_2025
+Activity_fuzzy_bm25_v1,ACT-044,Manufacture of cement,code,needs_review,239401,subclass,2394,class,0.901,needs_review,medium,False,False,True,True,0.106,False,287.82,nic_2025
+Activity_fuzzy_bm25_v1,ACT-045,Manufacture of bricks and clay building materials,code,code,2392,class,2392,class,0.821,auto_matched,high,True,True,True,True,0.106,True,182.21,nic_2025
+Activity_fuzzy_bm25_v1,ACT-046,"Cutting, shaping and finishing of granite",code,needs_review,2396,class,239699,subclass,0.662,needs_review,medium,False,False,True,True,-0.102,False,267.32,nic_2025
+Activity_fuzzy_bm25_v1,ACT-047,Manufacture of basic iron and steel,code,code,2410,class,2410,class,1.0,exact_match,high,True,True,True,True,,True,2.16,nic_2025
+Activity_fuzzy_bm25_v1,ACT-048,Casting of iron and steel,code,code,2431,class,2431,class,1.0,exact_match,high,True,True,True,True,,True,0.14,nic_2025
+Activity_fuzzy_bm25_v1,ACT-049,Manufacture of aluminium utensils,code,needs_review,2420,class,242004,subclass,0.633,needs_review,medium,False,False,False,False,0.0,False,262.93,nic_2025
+Activity_fuzzy_bm25_v1,ACT-050,Manufacture of structural metal products,code,code,2511,class,2511,class,1.0,exact_match,high,True,True,True,True,,True,0.11,nic_2025
+Activity_fuzzy_bm25_v1,ACT-051,"Manufacture of metal doors, gates and grills",code,needs_review,251101,subclass,251101,subclass,0.62,needs_review,medium,False,True,True,True,0.058,True,364.01,nic_2025
+Activity_fuzzy_bm25_v1,ACT-052,Manufacture of agricultural tractors and farm machinery,code,needs_review,2821,class,331204,subclass,0.591,needs_review,medium,False,False,True,True,-0.095,False,371.54,nic_2025
+Activity_fuzzy_bm25_v1,ACT-053,Manufacture of industrial pumps and compressors,code,needs_review,2813,class,281399,subclass,0.667,needs_review,medium,False,False,True,True,-0.054,False,354.24,nic_2025
+Activity_fuzzy_bm25_v1,ACT-054,Manufacture of machine tools for metalworking,code,needs_review,2822,class,331,group,0.777,needs_review,medium,False,False,True,True,0.015,False,366.18,nic_2025
+Activity_fuzzy_bm25_v1,ACT-055,Manufacture of electric motors and generators,code,needs_review,2710,class,2710,class,0.917,needs_review,medium,False,True,True,True,0.271,True,386.14,nic_2025
+Activity_fuzzy_bm25_v1,ACT-056,Manufacture of transformers and electrical distribution equipment,code,needs_review,2710,class,271002,subclass,0.586,needs_review,medium,False,False,True,True,-0.141,False,437.56,nic_2025
+Activity_fuzzy_bm25_v1,ACT-057,Manufacture of insulated electrical wires and cables,code,needs_review,2732,class,273201,subclass,0.686,needs_review,medium,False,False,True,True,0.022,False,467.71,nic_2025
+Activity_fuzzy_bm25_v1,ACT-058,Manufacture of batteries and accumulators,code,code,2720,class,2720,class,1.0,exact_match,high,True,True,True,True,,True,0.19,nic_2025
+Activity_fuzzy_bm25_v1,ACT-059,Manufacture of computers and peripheral equipment,code,code,2620,class,2620,class,1.0,exact_match,high,True,True,True,True,,True,0.1,nic_2025
+Activity_fuzzy_bm25_v1,ACT-060,Manufacture of electronic components and circuit boards,code,code,2619,class,261,group,0.821,auto_matched,high,True,False,True,True,0.111,False,156.56,nic_2025
+Activity_fuzzy_bm25_v1,ACT-061,Manufacture of mobile phones and communication equipment,code,needs_review,2630,class,465204,subclass,0.655,needs_review,medium,False,False,True,True,-0.094,False,301.43,nic_2025
+Activity_fuzzy_bm25_v1,ACT-062,Manufacture of motor vehicle parts and accessories,code,needs_review,2930,class,2930,class,0.941,needs_review,medium,False,True,True,True,0.134,True,270.58,nic_2025
+Activity_fuzzy_bm25_v1,ACT-063,Manufacture of motorcycles and scooters,code,needs_review,3091,class,309101,subclass,0.825,needs_review,medium,False,False,True,True,0.038,False,404.25,nic_2025
+Activity_fuzzy_bm25_v1,ACT-064,Body building of commercial vehicles,code,needs_review,2920,class,931103,subclass,0.551,needs_review,medium,False,False,False,False,0.035,False,302.86,nic_2025
+Activity_fuzzy_bm25_v1,ACT-065,Repair and maintenance of motor vehicles,code,code,9531,class,9531,class,1.0,exact_match,high,True,True,True,True,,True,0.16,nic_2025
+Activity_fuzzy_bm25_v1,ACT-066,Repair and servicing of motorcycles,needs_review,needs_review,,,954002,subclass,0.589,needs_review,medium,False,,,,-0.119,,345.41,nic_2025
+Activity_fuzzy_bm25_v1,ACT-067,Generation of electricity using solar power,code,needs_review,351202,subclass,351202,subclass,0.721,needs_review,medium,False,True,True,True,0.202,True,278.16,nic_2025
+Activity_fuzzy_bm25_v1,ACT-068,Transmission and distribution of electric power,code,needs_review,3513,class,351,group,0.847,needs_review,medium,False,False,True,True,-0.074,False,270.58,nic_2025
+Activity_fuzzy_bm25_v1,ACT-069,Production and distribution of gas through mains,code,needs_review,352004,subclass,352004,subclass,0.616,needs_review,medium,False,True,True,True,-0.15,True,319.45,nic_2025
+Activity_fuzzy_bm25_v1,ACT-070,"Water collection, treatment and supply",code,code,3600,class,3600,class,1.0,exact_match,high,True,True,True,True,,True,0.23,nic_2025
+Activity_fuzzy_bm25_v1,ACT-071,Collection of non-hazardous municipal waste,code,code,381101,subclass,3811,class,0.821,auto_matched,high,True,False,True,True,0.083,False,113.3,nic_2025
+Activity_fuzzy_bm25_v1,ACT-072,Treatment and disposal of hazardous waste,code,code,3822,class,3822,class,1.0,exact_match,high,True,True,True,True,,True,0.08,nic_2025
+Activity_fuzzy_bm25_v1,ACT-073,"Wholesale of cereals, pulses and agricultural raw materials",code,needs_review,4620,class,462099,subclass,0.658,needs_review,medium,False,False,True,True,-0.058,False,319.58,nic_2025
+Activity_fuzzy_bm25_v1,ACT-074,Wholesale of pharmaceutical and medical goods,code,code,464907,subclass,464907,subclass,1.0,exact_match,high,True,True,True,True,,True,0.1,nic_2025
+Activity_fuzzy_bm25_v1,ACT-075,Wholesale of computers and computer peripherals,code,needs_review,4651,class,4651,class,0.906,needs_review,medium,False,True,True,True,0.125,True,303.29,nic_2025
+Activity_fuzzy_bm25_v1,ACT-076,Retail sale of groceries in neighbourhood stores,code,needs_review,4711,class,479002,subclass,0.57,needs_review,medium,False,False,False,False,0.013,False,237.87,nic_2025
+Activity_fuzzy_bm25_v1,ACT-077,Retail sale of mobile phones and accessories,code,needs_review,474004,subclass,474004,subclass,0.65,needs_review,medium,False,True,True,True,-0.016,True,259.54,nic_2025
+Activity_fuzzy_bm25_v1,ACT-078,Retail sale of clothing in specialised shops,code,needs_review,4771,class,477102,subclass,0.582,needs_review,medium,False,False,True,True,-0.029,False,270.98,nic_2025
+Activity_fuzzy_bm25_v1,ACT-079,Retail sale of medicines through a pharmacy,code,needs_review,4772,class,352004,subclass,0.534,needs_review,medium,False,False,False,False,-0.047,False,229.03,nic_2025
+Activity_fuzzy_bm25_v1,ACT-080,Operation of a supermarket,code,needs_review,4711,class,561002,subclass,0.508,needs_review,medium,False,False,False,False,-0.079,False,220.03,nic_2025
+Activity_fuzzy_bm25_v1,ACT-081,Passenger transport by taxis and app-based cabs,code,needs_review,492203,subclass,492199,subclass,0.537,needs_review,medium,False,False,False,False,0.007,False,261.77,nic_2025
+Activity_fuzzy_bm25_v1,ACT-082,Urban and suburban bus passenger transport,code,needs_review,4922,class,492199,subclass,0.655,needs_review,medium,False,False,False,True,-0.141,False,231.04,nic_2025
+Activity_fuzzy_bm25_v1,ACT-083,Freight transport by road using trucks,code,needs_review,492301,subclass,492301,subclass,0.616,needs_review,medium,False,True,True,True,-0.165,True,239.61,nic_2025
+Activity_fuzzy_bm25_v1,ACT-084,Warehousing and storage of frozen goods,code,needs_review,521001,subclass,521099,subclass,0.592,needs_review,medium,False,False,True,True,-0.094,False,301.52,nic_2025
+Activity_fuzzy_bm25_v1,ACT-085,Cold storage services for agricultural produce,code,needs_review,521001,subclass,521001,subclass,0.52,needs_review,medium,False,True,True,True,0.019,True,406.15,nic_2025
+Activity_fuzzy_bm25_v1,ACT-086,Courier and local parcel delivery services,needs_review,needs_review,,,532002,subclass,0.576,needs_review,medium,False,,,,0.067,,272.27,nic_2025
+Activity_fuzzy_bm25_v1,ACT-087,Hotel accommodation with daily housekeeping,code,needs_review,551001,subclass,551001,subclass,0.585,needs_review,medium,False,True,True,True,0.01,True,239.94,nic_2025
+Activity_fuzzy_bm25_v1,ACT-088,Operation of a restaurant serving meals,code,needs_review,561001,subclass,563099,subclass,0.524,needs_review,medium,False,False,False,True,0.008,False,304.5,nic_2025
+Activity_fuzzy_bm25_v1,ACT-089,Preparation and serving of food at a takeaway outlet,needs_review,needs_review,,,563099,subclass,0.517,needs_review,medium,False,,,,0.015,,388.38,nic_2025
+Activity_fuzzy_bm25_v1,ACT-090,Catering services for weddings and corporate events,code,needs_review,562100,subclass,562100,subclass,0.556,needs_review,medium,False,True,True,True,-0.001,True,308.32,nic_2025
+Activity_fuzzy_bm25_v1,ACT-091,Software development and custom application programming,needs_review,needs_review,,,621100,subclass,0.546,needs_review,medium,False,,,,0.093,,266.01,nic_2025
+Activity_fuzzy_bm25_v1,ACT-092,Development of mobile applications,needs_review,needs_review,,,722003,subclass,0.519,needs_review,medium,False,,,,0.008,,209.8,nic_2025
+Activity_fuzzy_bm25_v1,ACT-093,Information technology consulting and systems integration,code,needs_review,622001,subclass,629099,subclass,0.53,needs_review,medium,False,False,False,False,-0.033,False,286.72,nic_2025
+Activity_fuzzy_bm25_v1,ACT-094,Data processing and hosting services,code,needs_review,631003,subclass,631099,subclass,0.639,needs_review,medium,False,False,True,True,-0.115,False,285.46,nic_2025
+Activity_fuzzy_bm25_v1,ACT-095,Operation of an online marketplace platform,needs_review,needs_review,,,479001,subclass,0.536,needs_review,medium,False,,,,0.022,,250.93,nic_2025
+Activity_fuzzy_bm25_v1,ACT-096,Telecommunication services through wireless networks,needs_review,needs_review,,,612001,subclass,0.581,needs_review,medium,False,,,,0.011,,269.42,nic_2025
+Activity_fuzzy_bm25_v1,ACT-097,Commercial banking services,code,needs_review,641901,subclass,801101,subclass,0.579,needs_review,medium,False,False,False,True,0.042,False,270.08,nic_2025
+Activity_fuzzy_bm25_v1,ACT-098,Insurance services for motor vehicles,code,needs_review,651203,subclass,651203,subclass,0.715,needs_review,medium,False,True,True,True,0.068,True,244.88,nic_2025
+Activity_fuzzy_bm25_v1,ACT-099,Real estate agency and brokerage activities,needs_review,needs_review,,,682901,subclass,0.611,needs_review,medium,False,,,,-0.122,,316.38,nic_2025
+Activity_fuzzy_bm25_v1,ACT-100,Architectural design and consultancy services,code,needs_review,7110,class,711099,subclass,0.551,needs_review,medium,False,False,True,True,-0.051,False,256.17,nic_2025
+Activity_fuzzy_bm25_v1,ACT-101,Engineering consultancy for infrastructure projects,code,needs_review,711003,subclass,429099,subclass,0.534,needs_review,medium,False,False,False,False,-0.038,False,257.5,nic_2025
+Activity_fuzzy_bm25_v1,ACT-102,"Accounting, bookkeeping and auditing services",code,needs_review,6920,class,692001,subclass,0.784,needs_review,medium,False,False,True,True,0.07,False,265.79,nic_2025
+Activity_fuzzy_bm25_v1,ACT-103,Advertising agency services and campaign management,needs_review,needs_review,,,731003,subclass,0.53,needs_review,medium,False,,,,0.023,,272.45,nic_2025
+Activity_fuzzy_bm25_v1,ACT-104,Market research and public opinion polling,code,needs_review,7320,class,7320,class,0.926,needs_review,medium,False,True,True,True,0.105,True,355.62,nic_2025
+Activity_fuzzy_bm25_v1,ACT-105,Private general medical clinic,code,needs_review,862001,subclass,862001,subclass,0.643,needs_review,medium,False,True,True,True,0.13,True,287.18,nic_2025
+Activity_fuzzy_bm25_v1,ACT-106,Dental practice providing outpatient treatment,code,needs_review,862003,subclass,862099,subclass,0.54,needs_review,medium,False,False,True,True,-0.028,False,269.01,nic_2025
+Activity_fuzzy_bm25_v1,ACT-107,Diagnostic imaging and medical laboratory services,code,needs_review,869901,subclass,202908,subclass,0.54,needs_review,medium,False,False,True,True,0.042,False,339.46,nic_2025
+Activity_fuzzy_bm25_v1,ACT-108,Hospital activities with inpatient facilities,code,needs_review,861001,subclass,861005,subclass,0.629,needs_review,medium,False,False,True,True,-0.009,False,242.36,nic_2025
+Activity_fuzzy_bm25_v1,ACT-109,Veterinary services for domestic animals,needs_review,needs_review,,,210004,subclass,0.484,needs_review,medium,False,,,,-0.025,,263.16,nic_2025
+Activity_fuzzy_bm25_v1,ACT-110,Primary education provided by a private school,code,needs_review,8520,class,851001,subclass,0.53,needs_review,medium,False,False,True,True,-0.078,False,215.76,nic_2025
+Activity_fuzzy_bm25_v1,ACT-111,Coaching classes for competitive examinations,needs_review,needs_review,,,855903,subclass,0.512,needs_review,medium,False,,,,0.046,,366.36,nic_2025
+Activity_fuzzy_bm25_v1,ACT-112,Technical and vocational training in computer skills,needs_review,needs_review,,,855905,subclass,0.513,needs_review,medium,False,,,,0.001,,330.84,nic_2025
+Activity_fuzzy_bm25_v1,ACT-113,University-level higher education,needs_review,needs_review,,,853300,subclass,0.558,needs_review,medium,False,,,,0.07,,186.57,nic_2025
+Activity_fuzzy_bm25_v1,ACT-114,Building construction of residential houses,code,needs_review,4100,class,410002,subclass,0.611,needs_review,medium,False,False,True,True,-0.161,False,233.8,nic_2025
+Activity_fuzzy_bm25_v1,ACT-115,Construction of commercial office buildings,code,needs_review,4100,class,681002,subclass,0.558,needs_review,medium,False,False,True,True,-0.057,False,279.64,nic_2025
+Activity_fuzzy_bm25_v1,ACT-116,Road and highway construction,code,needs_review,4210,class,42,division,0.815,needs_review,medium,False,False,True,True,0.098,False,204.49,nic_2025
+Activity_fuzzy_bm25_v1,ACT-117,Electrical installation in buildings,code,needs_review,432101,subclass,432199,subclass,0.558,needs_review,medium,False,False,True,True,-0.13,False,265.55,nic_2025
+Activity_fuzzy_bm25_v1,ACT-118,Plumbing and sanitary installation,code,needs_review,432201,subclass,432299,subclass,0.565,needs_review,medium,False,False,True,True,-0.101,False,230.62,nic_2025
+Activity_fuzzy_bm25_v1,ACT-119,Painting of buildings and other construction finishing work,code,needs_review,433003,subclass,433099,subclass,0.582,needs_review,medium,False,False,True,True,0.02,False,344.89,nic_2025
+Activity_fuzzy_bm25_v1,ACT-120,Repair of computers and peripheral equipment,needs_review,needs_review,,,465901,subclass,0.647,needs_review,medium,False,,,,-0.107,,329.87,nic_2025
+Activity_fuzzy_bm25_v1,ACT-121,Repair of household electrical appliances,needs_review,needs_review,,,772901,subclass,0.575,needs_review,medium,False,,,,-0.123,,293.89,nic_2025
+Activity_fuzzy_bm25_v1,ACT-122,Repair of mobile phones and communication devices,needs_review,needs_review,,,465204,subclass,0.577,needs_review,medium,False,,,,0.008,,333.07,nic_2025
+Activity_fuzzy_bm25_v1,ACT-123,Washing and dry-cleaning of clothes,code,needs_review,9610,class,282699,subclass,0.556,needs_review,medium,False,False,True,True,-0.051,False,409.87,nic_2025
+Activity_fuzzy_bm25_v1,ACT-124,Hairdressing and beauty salon services,code,needs_review,962100,subclass,9623,class,0.768,needs_review,medium,False,False,True,True,0.247,False,545.14,nic_2025
+Activity_fuzzy_bm25_v1,ACT-125,Security services provided by private agencies,code,needs_review,801102,subclass,552002,subclass,0.569,needs_review,medium,False,False,True,True,0.012,False,398.1,nic_2025
+Activity_fuzzy_bm25_v1,ACT-126,Cleaning of offices and commercial buildings,code,needs_review,812100,subclass,812100,subclass,0.567,needs_review,medium,False,True,True,True,-0.061,True,333.43,nic_2025
+Activity_fuzzy_bm25_v1,ACT-127,Call centre and customer support operations,code,needs_review,822000,subclass,822000,subclass,0.561,needs_review,medium,False,True,True,True,0.27,True,323.11,nic_2025
+Activity_fuzzy_bm25_v1,ACT-128,Activities of non-governmental social service organisations,needs_review,needs_review,,,841200,subclass,0.542,needs_review,medium,False,,,,0.037,,315.03,nic_2025
+Activity_fuzzy_bm25_v1,ACT-129,Operation of sports facilities and fitness centres,needs_review,needs_review,,,931199,subclass,0.6,needs_review,medium,False,,,,-0.15,,239.22,nic_2025
+Activity_fuzzy_bm25_v1,ACT-130,Motion picture production for cinema and streaming platforms,code,needs_review,5911,class,591199,subclass,0.541,needs_review,medium,False,False,True,True,-0.035,False,352.49,nic_2025
+Activity_fuzzy_bm25_v1,ACT-131,Photography services for commercial clients,code,needs_review,742001,subclass,742001,subclass,0.556,needs_review,medium,False,True,True,True,0.05,True,267.55,nic_2025
+Activity_fuzzy_bm25_v1,ACT-132,Repair and maintenance of industrial machinery,code,code,3312,class,3312,class,0.842,auto_matched,high,True,True,True,True,0.16,True,170.66,nic_2025
+Activity_fuzzy_bm25_v1,ACT-133,Manufacture of jewellery from gold and precious metals,code,needs_review,321101,subclass,321101,subclass,0.652,needs_review,medium,False,True,True,True,0.042,True,343.25,nic_2025
+Activity_fuzzy_bm25_v1,ACT-134,Manufacture of toys and games,code,code,3240,class,3240,class,0.943,auto_matched,high,True,True,True,True,0.129,True,145.03,nic_2025
+Activity_fuzzy_bm25_v1,ACT-135,Manufacture of medical and dental instruments,code,needs_review,3250,class,3250,class,0.934,needs_review,medium,False,True,True,True,0.101,True,318.62,nic_2025
+Activity_fuzzy_bm25_v1,ACT-136,Manufacture of ceramic tiles,needs_review,needs_review,,,239102,subclass,0.689,needs_review,medium,False,,,,0.025,,310.51,nic_2025
+Activity_fuzzy_bm25_v1,ACT-137,Manufacture of animal feed,code,needs_review,1080,class,108,group,0.917,needs_review,medium,False,False,True,True,0.002,False,244.14,nic_2025
+Activity_fuzzy_bm25_v1,ACT-138,Manufacture of tea through blending and packaging,needs_review,needs_review,,,107601,subclass,0.591,needs_review,medium,False,,,,0.136,,498.86,nic_2025
+Activity_fuzzy_bm25_v1,ACT-139,Manufacture of coffee products and instant coffee,code,needs_review,107602,subclass,107602,subclass,0.57,needs_review,medium,False,True,True,True,0.031,True,286.43,nic_2025
+Activity_fuzzy_bm25_v1,ACT-140,Growing of mushrooms under controlled conditions,code,needs_review,011307,subclass,016303,subclass,0.534,needs_review,medium,False,False,False,True,0.03,False,290.54,nic_2025
+Activity_fuzzy_bm25_v1,ACT-141,Planting and maintenance of gardens and landscape areas,code,needs_review,813000,subclass,813000,subclass,0.54,needs_review,medium,False,True,True,True,-0.013,True,256.7,nic_2025

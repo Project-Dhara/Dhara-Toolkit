@@ -189,11 +189,24 @@ def test_smoke_match_wheat_under_nic_2025_index():
 
 
 def test_nic_suggest_returns_canonical_levels_for_parent_and_leaf_titles():
-    """Section/division/class/subclass titles → correct NIC level + standard_id."""
+    """Division/class/subclass titles → correct NIC level + standard_id.
+
+    Section letter codes are not valid Suggest matches (NIC deepest/section
+    policy); a Section title must not return a letter Section primary.
+    """
     rows, nodes = _load_nic(NIC_2008)
     _activate(NIC_2008, rows, nodes)
+    section_title = rows[0]["division_title"]
+    section_result = matching.match_occupation(
+        conn=object(), occupation_text=section_title, extractor=None
+    )
+    assert section_result is not None, section_title
+    assert section_result.get("standard_id") == "nic_2008", section_title
+    assert section_result.get("level") != "section", section_title
+    section_code = str(section_result.get("code") or "")
+    assert not (section_code.isalpha() and len(section_code) == 1), section_title
+
     cases = [
-        (rows[0]["division_title"], "section", 1),  # letter section code
         (rows[0]["subdivision_title"], "division", 2),
         (rows[0]["family_title"], "class", 4),
         (rows[0]["occupation_title"], "subclass", 5),
@@ -206,10 +219,7 @@ def test_nic_suggest_returns_canonical_levels_for_parent_and_leaf_titles():
         assert result.get("standard_id") == "nic_2008", title
         assert result.get("level") == expect_level, (title, result.get("level"))
         code = str(result.get("code") or "")
-        if expect_level == "section":
-            assert code.isalpha() and len(code) == 1
-        else:
-            assert code.isdigit() and len(code) == code_len
+        assert code.isdigit() and len(code) == code_len
 
 
 def test_nco_slot_remap_unchanged_for_division_and_occupation():
