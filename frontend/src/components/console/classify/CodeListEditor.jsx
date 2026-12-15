@@ -202,7 +202,7 @@ export default function CodeListEditor({
                     )}
                     {pickerStandards.map((s) => (
                       <option key={s.id} value={s.id}>
-                        {s.weak_match ? `${s.name} (weak match)` : s.name}
+                        {s.name}
                       </option>
                     ))}
                   </select>

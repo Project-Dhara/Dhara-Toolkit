@@ -498,7 +498,7 @@ def push_to_catalogue(
 
     prior_metadata_ids: list[str] = []
     reconcile_log: list[dict] = []
-    group_current: list[dict] = []
+    normalized_tables: list[dict] = []
     for i, table in enumerate(tables):
         enriched = enriched_data[i] if i < len(enriched_data) else {}
         ds_id = resolve_catalogue_dataset_id(
@@ -546,10 +546,10 @@ def push_to_catalogue(
                 )
         rows = normalized_rows
 
+        normalized_tables.append({"columns": col_names, "rows": rows})
         table_cls = _classifications_from_table_data(
             [{"columns": col_names, "rows": rows}]
         )
-        group_current.append(table_cls)
         prior_mid, prior_ds_cls = _prior_dataset_classifications(session, ds_id)
         if prior_mid and prior_mid not in prior_metadata_ids:
             prior_metadata_ids.append(prior_mid)
@@ -674,10 +674,9 @@ def push_to_catalogue(
         )
         prior_group = _prior_group_classifications(session, prior_metadata_ids)
         group_classifications, reconcile_log = _build_classifications(
-            # Reconcile needs every table's current values (rows normalised to
-            # dicts, as per dataset); a first push keeps today's derivation.
-            _union_value_lists(group_current) if prior_group
-            else _classifications_from_table_data(tables),
+            # Pool same-named columns across every normalised table first
+            # (Description on sheet 1 + sheet 2), then reconcile against prior.
+            _classifications_from_table_data(normalized_tables),
             _merge_classifications(enriched_data),
             meta_real_classifications,
             prior_group,

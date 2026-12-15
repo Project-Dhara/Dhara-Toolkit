@@ -56,7 +56,7 @@ services:
       MALLOC_ARENA_MAX: "2"
       # NCO local embeddings (also readable from backend/.env).
       NCO_EMBEDDING_MODEL: ${NCO_EMBEDDING_MODEL:-google/embeddinggemma-300m}
-      HF_TOKEN: ${HF_TOKEN:-}
+      # Do not set HF_TOKEN here — empty ${HF_TOKEN:-} would blank backend/.env.
     env_file:
       - path: backend/.env
         required: false
@@ -114,7 +114,7 @@ services:
       MALLOC_ARENA_MAX: "2"
       DHARA_WORKER_POLL_SECONDS: "1.5"
       NCO_EMBEDDING_MODEL: ${NCO_EMBEDDING_MODEL:-google/embeddinggemma-300m}
-      HF_TOKEN: ${HF_TOKEN:-}
+      # Do not set HF_TOKEN here — empty ${HF_TOKEN:-} would blank backend/.env.
     env_file:
       - path: backend/.env
         required: false

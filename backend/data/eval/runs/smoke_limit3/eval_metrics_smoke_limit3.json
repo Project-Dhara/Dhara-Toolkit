@@ -1,0 +1,44 @@
+{
+  "run_id": "smoke_limit3",
+  "standard": "nic_2025",
+  "n_rows": 3,
+  "elapsed_sec": 33.77,
+  "confusion_matrix": {
+    "code": {
+      "code": 3,
+      "needs_review": 0,
+      "unmatched": 0,
+      "not_an_industry": 0
+    },
+    "needs_review": {
+      "code": 0,
+      "needs_review": 0,
+      "unmatched": 0,
+      "not_an_industry": 0
+    },
+    "unmatched": {
+      "code": 0,
+      "needs_review": 0,
+      "unmatched": 0,
+      "not_an_industry": 0
+    },
+    "not_an_industry": {
+      "code": 0,
+      "needs_review": 0,
+      "unmatched": 0,
+      "not_an_industry": 0
+    }
+  },
+  "outcome_accuracy": 1.0,
+  "pos_code_rows": 3,
+  "primary_accuracy_on_pos_code": 1.0,
+  "gold_at_1_on_pos_code": 1.0,
+  "gold_at_5_on_pos_code": 1.0,
+  "gold_at_10_on_pos_code": 1.0,
+  "paths": {
+    "summary": "/backend/data/eval/runs/smoke_limit3/eval_summary_smoke_limit3.csv",
+    "candidates": "/backend/data/eval/runs/smoke_limit3/eval_candidates_smoke_limit3.csv",
+    "jsonl": "/backend/data/eval/runs/smoke_limit3/eval_smoke_limit3.jsonl",
+    "metrics": "/backend/data/eval/runs/smoke_limit3/eval_metrics_smoke_limit3.json"
+  }
+}

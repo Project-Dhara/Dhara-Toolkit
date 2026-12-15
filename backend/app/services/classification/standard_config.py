@@ -48,12 +48,10 @@ class LevelCodeFormat:
 
     def normalize(self, raw) -> Optional[str]:
         """Return a string code, applying width padding when safe. Never invents codes."""
-        if raw is None:
-            return None
-        if isinstance(raw, float) and raw == int(raw):
-            raw = int(raw)
-        s = str(raw).strip()
-        if not s or s.lower() in {"none", "nan"}:
+        from app.services.classification.code_text import raw_code_text
+
+        s = raw_code_text(raw)
+        if s is None:
             return None
         if self.letter_alphabet is not None:
             s = s.upper()
@@ -105,6 +103,8 @@ class StandardHierarchyConfig:
     # Bundled data filenames under backend/data/ (optional).
     concordance_filename: Optional[str] = None
     hierarchy_nodes_filename: Optional[str] = None
+    # NIC Suggest chip floors (canonical level → min score). Empty for NCO.
+    level_suggest: dict = field(default_factory=dict)
 
     def format_for(self, level: LevelKey) -> Optional[LevelCodeFormat]:
         for fmt in self.code_formats:
@@ -244,17 +244,19 @@ _NIC_2008_SECTIONS = "ABCDEFGHIJKLMNOPQRSTU"  # 21 sections in NIC-2008
 _NIC_2025_SECTIONS = "ABCDEFGHIJKLMNOPQRSTUV"  # 22 sections in NIC-2025
 
 # Generic depth-band weights for NIC (not NCO key-name inheritance).
+# Revert class/group (pre-2026-12-14 @k trial): semantic=0.15, lexical=0.35, rerank=0.35
+# Trial: less semantic / more lexical so manufacture titles beat gym/ship embedding hits.
 _NIC_WEIGHTS = {
     "subclass": {
         "semantic": 0.30, "rerank": 0.30, "lexical": 0.15,
         "alias": 0.00, "context": 0.10, "hierarchy": 0.05,
     },
     "class": {
-        "semantic": 0.15, "rerank": 0.35, "lexical": 0.35,
+        "semantic": 0.08, "rerank": 0.35, "lexical": 0.42,
         "alias": 0.00, "context": 0.10, "hierarchy": 0.05,
     },
     "group": {
-        "semantic": 0.15, "rerank": 0.35, "lexical": 0.35,
+        "semantic": 0.08, "rerank": 0.35, "lexical": 0.42,
         "alias": 0.00, "context": 0.10, "hierarchy": 0.05,
     },
     "division": {
@@ -272,6 +274,14 @@ _NIC_LEVEL_AUTO = {
     "group": 0.82,
     "division": 0.84,
     "section": 0.86,
+}
+
+# NIC Suggest chip floors (display only; below level_auto auto-fill bars).
+_NIC_LEVEL_SUGGEST = {
+    "division": 0.55,
+    "group": 0.70,
+    "class": 0.5,
+    "subclass": 0.440,
 }
 
 NIC_2008 = StandardHierarchyConfig(
@@ -302,6 +312,7 @@ NIC_2008 = StandardHierarchyConfig(
     hierarchy_nodes_filename="nic_2008_hierarchy_nodes.json",
     # Known discrepancy vs introductory published counts — warning only.
     expected_leaf_count=1304,
+    level_suggest=dict(_NIC_LEVEL_SUGGEST),
 )
 
 NIC_2025 = StandardHierarchyConfig(
@@ -331,6 +342,7 @@ NIC_2025 = StandardHierarchyConfig(
     hierarchy_nodes_filename="nic_2025_hierarchy_nodes.json",
     # Authoritative extract from repo-root NIC_2025.csv (unique subclass codes).
     expected_leaf_count=1886,
+    level_suggest=dict(_NIC_LEVEL_SUGGEST),
 )
 
 _REGISTRY: dict[str, StandardHierarchyConfig] = {

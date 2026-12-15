@@ -97,6 +97,85 @@ def test_csv_ingest_keeps_leading_body_rows():
     assert df.iloc[0, 0] == "North Zone Office"
 
 
+def test_csv_ingest_healthy_numeric_keeps_layout_shape():
+    """Numeric measure CSVs must keep the layout path (gate idle)."""
+    raw = (
+        "Year,Population,Birth Rate\n"
+        "2020,1000,15.2\n"
+        "2021,1020,14.8\n"
+        "2022,1040,14.5\n"
+    ).encode("utf-8")
+    pre = ingest_csv.ingest_bytes(raw, "vital.csv")
+    df = pre["pages_grouped"][1][0]["df"]
+    assert len(df) == 3
+    assert list(df.columns)[:3] == ["Year", "Population", "Birth Rate"]
+    assert not any(" | " in str(c) for c in df.columns)
+    assert not ingest_csv._layout_csv_looks_misparsed(pre, raw)
+
+
+def test_csv_ingest_flat_eval_gold_falls_back_to_legacy():
+    """Layout can swallow early body rows into piped headers; gate → legacy."""
+    # Early expected_code values keep leading zeros (text); later bare codes
+    # become numeric and trip layout's late data_start — same failure mode as
+    # nic_positives / NIC_Merged_All.
+    lines = [
+        "value,standard,expected_code,expected_level,outcome_required,subset",
+        "Growing of tea,nic_2025,012701,subclass,code,clean",
+        "Tea plantation and cultivation,nic_2025,012701,subclass,code,paraphrase",
+        "tea cultivation,nic_2025,012701,subclass,code,abbrev",
+        "Growing of gram,nic_2025,011104,subclass,code,clean",
+        "Chickpea farming,nic_2025,011104,subclass,code,paraphrase",
+        "gram cultivation,nic_2025,011104,subclass,code,abbrev",
+        "Rearing of poultry for egg production,nic_2025,014601,subclass,code,clean",
+        "Poultry farming for eggs,nic_2025,014601,subclass,code,paraphrase",
+        "poultry egg farming,nic_2025,014601,subclass,code,abbrev",
+        "Fishing on a commercial basis in estuaries,nic_2025,031102,subclass,code,clean",
+        "Commercial estuary fishing,nic_2025,031102,subclass,code,paraphrase",
+        "estuary fishing,nic_2025,031102,subclass,code,abbrev",
+        "Gathering of wild honey,nic_2025,023003,subclass,code,clean",
+        "Wild honey collection,nic_2025,023003,subclass,code,paraphrase",
+        "honey gathering,nic_2025,023003,subclass,code,abbrev",
+        "Opencast mining of hard coal,nic_2025,051001,subclass,code,clean",
+        "Open cast coal mining,nic_2025,051001,subclass,code,paraphrase",
+        "coal mining opencast,nic_2025,051001,subclass,code,abbrev",
+        "Mining of aluminium ore (bauxite),nic_2025,072902,subclass,code,clean",
+        "Bauxite mining,nic_2025,072902,subclass,code,paraphrase",
+        "bauxite extraction,nic_2025,072902,subclass,code,abbrev",
+        "Mining of dolomite,nic_2025,081004,subclass,code,clean",
+        "Dolomite quarrying,nic_2025,081004,subclass,code,paraphrase",
+        "dolomite mining,nic_2025,081004,subclass,code,abbrev",
+        "Rice milling,nic_2025,106101,subclass,code,clean",
+        "Rice mill and milling services,nic_2025,106101,subclass,code,paraphrase",
+        "rice mill,nic_2025,106101,subclass,code,abbrev",
+    ]
+    raw = ("\n".join(lines) + "\n").encode("utf-8")
+    expected_body = len(lines) - 1
+
+    # Layout alone would mangle; gate must detect that shape.
+    from app.services.ingestion.layout_ingest import ingest_with_layout_extractor
+
+    layout_pre = ingest_with_layout_extractor(
+        source_type="csv",
+        filename="nic_positives_sample.csv",
+        content=raw,
+    )
+    assert layout_pre.get("pages_grouped")
+    assert ingest_csv._layout_csv_looks_misparsed(layout_pre, raw)
+
+    pre = ingest_csv.ingest_bytes(raw, "nic_positives_sample.csv")
+    df = pre["pages_grouped"][1][0]["df"]
+    assert len(df) == expected_body
+    assert list(df.columns)[:4] == [
+        "value",
+        "standard",
+        "expected_code",
+        "expected_level",
+    ]
+    assert not any(" | " in str(c) for c in df.columns)
+    assert df.iloc[0, 0] == "Growing of tea"
+    assert str(df.iloc[0]["expected_code"]) == "012701"
+
+
 def test_excel_ingest_keeps_leading_body_rows():
     wb = openpyxl.Workbook()
     ws = wb.active

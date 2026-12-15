@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
-import NcoHierarchy from './NcoHierarchy'
+import NcoHierarchy, { classificationLevelLabel } from './NcoHierarchy'
 import { isStandardCode } from '../../../lib/classifyColumns'
 
 /** Merge primary + candidates + alternatives, deduped by code. */
@@ -136,9 +136,10 @@ export default function NcoSuggestPanel({
   onClearPick,
   onStopWaiting,
   showStopWaiting = false,
-  classificationStandardName = 'classification',
+  classificationStandardName = '',
 }) {
-  const standardName = String(classificationStandardName || '').trim() || 'classification'
+  // Prefer the catalogue name from the Classify dropdown; avoid bare "classification".
+  const standardName = String(classificationStandardName || '').trim() || 'Classification'
   const [pendingByValue, setPendingByValue] = useState({})
 
   const matchesKey = useMemo(() => {
@@ -315,9 +316,22 @@ export default function NcoSuggestPanel({
                     const confirmedCode = String(row.code || '').trim()
                     const pendingCode = String(pending?.code || '').trim()
                     const displayCode = pendingCode || (confirmedCode !== '-' ? confirmedCode : '')
-                    const displayLevel = pending?.level || m?.level
+                    // Do not preview primary level until the steward picks (chip or Select to apply).
+                    // Multi-pick unresolved, or single-candidate "Review before Confirm", both start blank.
+                    const awaitingSelection = Boolean(
+                      !pending
+                      && (
+                        (needsPick && !resolved)
+                        || needsReviewSingle
+                      ),
+                    )
+                    const displayLevel = pending?.level || (awaitingSelection ? '' : m?.level)
                     const displayTitle = pending?.title || m?.title || (needsPick ? 'Choose a candidate' : '—')
                     const expanded = pending || (resolved ? m : null)
+                    // Pending chips often omit standard_id — keep match/standard for labels.
+                    const labelContext = (pending?.standard_id || pending?.config_key)
+                      ? pending
+                      : (m || { standard_id: standardName })
                     const showConfirmedDetail = resolved && !needsPick
                     return (
                       <tr
@@ -347,8 +361,10 @@ export default function NcoSuggestPanel({
                             </div>
                           )}
                         </td>
-                        <td className="border-b border-[#f1ebdf] px-3 py-2.5 align-top text-[13px] font-medium capitalize text-ink">
-                          {notOccupation ? '—' : (displayLevel || '—')}
+                        <td className="border-b border-[#f1ebdf] px-3 py-2.5 align-top text-[13px] font-medium text-ink">
+                          {notOccupation
+                            ? '—'
+                            : (classificationLevelLabel(displayLevel, labelContext, displayCode) || '—')}
                         </td>
                         <td className="border-b border-[#f1ebdf] px-3 py-2.5 align-top text-[13px] font-semibold tabular-nums text-ink">
                           {notOccupation ? '—' : (displayCode || '—')}
@@ -362,7 +378,7 @@ export default function NcoSuggestPanel({
                             <>
                               {showConfirmedDetail && (
                                 <>
-                                  <div className="text-[13px] font-semibold leading-snug text-ink break-words">
+                                  <div className="min-w-0 whitespace-normal break-words text-[13px] font-semibold leading-snug text-ink">
                                     {displayTitle}
                                   </div>
                                   <NcoHierarchy match={expanded || m} />
@@ -376,7 +392,7 @@ export default function NcoSuggestPanel({
                               )}
                               {!multiCandidates && !showConfirmedDetail && (
                                 <>
-                                  <div className="text-[13px] font-semibold leading-snug text-ink break-words">
+                                  <div className="min-w-0 whitespace-normal break-words text-[13px] font-semibold leading-snug text-ink">
                                     {displayTitle}
                                   </div>
                                   <NcoHierarchy match={expanded || m} />
@@ -477,19 +493,23 @@ export default function NcoSuggestPanel({
                                         >
                                           {String(pending.code || '').trim()}
                                         </span>
-                                        <span className={`text-[11.5px] font-medium capitalize ${
+                                        <span className={`text-[11.5px] font-medium ${
                                           resolved && String(pending.code || '').trim() === confirmedCode
                                             ? 'text-white/80'
                                             : 'text-ink-soft'
                                         }`}
                                         >
-                                          {pending.level || ''}
+                                          {classificationLevelLabel(
+                                            pending.level,
+                                            labelContext,
+                                            pending.code,
+                                          )}
                                           {resolved && String(pending.code || '').trim() === confirmedCode
                                             ? ' · confirmed'
                                             : ' · selected'}
                                         </span>
                                       </div>
-                                      <div className={`mt-0.5 text-[12.5px] font-semibold leading-snug break-words ${
+                                      <div className={`mt-0.5 min-w-0 whitespace-normal break-words text-[12.5px] font-semibold leading-snug ${
                                         resolved && String(pending.code || '').trim() === confirmedCode
                                           ? 'text-white'
                                           : 'text-ink'

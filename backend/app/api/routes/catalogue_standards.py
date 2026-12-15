@@ -387,12 +387,41 @@ async def match_nco(
             owner=user_email,
             where="match-nco-sync",
         ) from e
-    return {
+    retrieval_mode = status.get("retrieval_mode") or "keyword-only"
+    retrieval_reason = status.get("retrieval_reason") or ""
+    # Optional JSONL archive of codes/scores (off unless DHARA_DUMP_NCO_MATCHES=1).
+    try:
+        from app.services.classification.match_suggest_dump import (
+            maybe_dump_match_suggestions,
+        )
+
+        maybe_dump_match_suggestions(
+            matches,
+            standard_id=standard_id,
+            context=context,
+            source="sync_api",
+            retrieval_mode=retrieval_mode,
+            retrieval_reason=retrieval_reason,
+        )
+    except Exception:
+        pass
+    out = {
         "matches": matches,
         "llm_used": bool(extractor is not None and not getattr(extractor, "skip_llm", True)),
-        "retrieval_mode": status.get("retrieval_mode") or "keyword-only",
-        "retrieval_reason": status.get("retrieval_reason") or "",
+        "retrieval_mode": retrieval_mode,
+        "retrieval_reason": retrieval_reason,
     }
+    try:
+        from app.services.classification.nic_retrieval_ablation import (
+            ablation_active_for_matching,
+            effective_retrieval_ablation,
+        )
+
+        if ablation_active_for_matching():
+            out["retrieval_ablation"] = effective_retrieval_ablation()
+    except Exception:
+        pass
+    return out
 
 
 @router.get("/api/catalogue/match-nco/{job_id}")

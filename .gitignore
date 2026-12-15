@@ -38,11 +38,8 @@ backend/.env
 backend/venv/
 frontend/.env
 
-# Desktop installer output (repo root installers/) — commit *.exe + *.blockmap only; use Git LFS for .exe
-installers/win-unpacked/
-installers/builder-debug.yml
-installers/builder-effective-config.yaml
-installers/.icon-ico/
+# Desktop installer output (repo root installers/)
+installers/
 
 # Cursor IDE (local plans — not project source)
 .cursor/plans/
@@ -57,6 +54,8 @@ backend/static/
 # Runtime state written by the running app (regenerated automatically)
 backend/data/classify_probe_cache/
 backend/data/worker_status.json
+backend/data/nco_suggest_dumps/
+backend/data/embedding_indexes/
 
 # OS
 .DS_Store

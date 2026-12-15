@@ -587,7 +587,92 @@ def test_linked_rebuild_unions_same_named_columns_across_tables():
     assert [e["value"] for e in out["Description"]] == ["Food Products", "Textiles", "Sanitary Services"]
     assert out["Description"][0]["code"] == "C1"
     assert [e["value"] for e in out["District"]] == ["North", "South"]
-    assert "ORDER BY dataset_id" in conn.cur.sql[0]
+    assert any("ORDER BY dataset_id" in s for s in conn.cur.sql)
+
+
+def test_multi_table_description_pools_before_free_text_keep(monkeypatch):
+    """Labour 6.2: sheet-1 Description alone looks free-text; sheet-2 keeps.
+
+    Keep must run on the pooled union so both sheets' labels appear (≈28), not
+    only the sheet that cleared the per-table free-text bar (≈11).
+    """
+    from app.services.classification import classifications as cls
+
+    sheet1 = [
+        "Food Products",
+        "Beverages, Tobacco & Tobacco products",
+        "Textiles products",
+        "Wood products, Furniture & Fixtures",
+        "Paper & Paper products",
+        "Printing publishing & allied",
+        "Leather & Leather Fur",
+        "prod. (except repair)",
+        "Rubber, Plastic, Petroleum Coal Products",
+        "Chemical  & Chemical products",
+        "(except Petrol lium & Coal)",
+        "Non-metallic Mineral  products",
+        "Basic Metal & Alloy Industry",
+        "Metal  products and  Parts",
+        "Machinery &  Transport",
+        "Equipment-Machine tools",
+        "including Eletrical appliances",
+    ]
+    sheet2 = [
+        "Electricity, Gas  and Stream Water",
+        "Works and Supply.",
+        "Wholesale  Trade in Fuel,",
+        "Chemicals, Perfumery, Ceramics Glass",
+        "Public Administration  and",
+        "Defence  Services",
+        "Sanitary Services",
+        "Repair of Capital Goods &",
+        "Repair Services",
+        "Miscellaneous unspecified Group",
+        "TOTAL",
+    ]
+
+    def _probe(values):
+        texts = [str((e or {}).get("value") or "") for e in (values or [])]
+        # Mimic sheet-2 alone: short avg_len is categorical; pooled set is
+        # free-text but gets a partial catalogue hit (as in production).
+        if any("Electricity" in t for t in texts) and any("Food Products" in t for t in texts):
+            return {
+                "matchable": False,
+                "suggest_candidates": [],
+                "best_hits": 1,
+                "partial_candidates": [{"standard_id": "nic_2008", "hits": 1}],
+            }
+        if any("Electricity" in t for t in texts):
+            return {
+                "matchable": False,
+                "suggest_candidates": [],
+                "best_hits": 0,
+                "partial_candidates": [],
+            }
+        return {
+            "matchable": False,
+            "suggest_candidates": [],
+            "best_hits": 0,
+            "partial_candidates": [],
+        }
+
+    monkeypatch.setattr(cls, "_probe_column_values", _probe)
+
+    t1 = {
+        "columns": ["Description"],
+        "rows": [{"Description": v} for v in sheet1],
+    }
+    t2 = {
+        "columns": ["Description"],
+        "rows": [{"Description": v} for v in sheet2],
+    }
+    alone1 = _classifications_from_table_data([t1])
+    alone2 = _classifications_from_table_data([t2])
+    assert "Description" not in alone1  # free-text, no probe hit
+    assert [e["value"] for e in alone2["Description"]] == sheet2
+
+    pooled = _classifications_from_table_data([t1, t2])
+    assert [e["value"] for e in pooled["Description"]] == sheet1 + sheet2
 
 
 def test_linked_rebuild_single_table_unchanged():

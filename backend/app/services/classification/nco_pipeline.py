@@ -57,14 +57,20 @@ _MARGIN = 0.05
 _UNMATCHED_LEXICAL = 0.42
 # Each method contributes its own top hits. The merged shortlist is capped
 # after deduplication; these sizes are benchmarks, not a recall guarantee.
-_FUZZY_K = 10
-_BM25_K = 10
-_PHRASE_K = 10
-_SEMANTIC_K = 10
+# Raised K / shortlist improve ranks 2–N recall (correct codes less often
+# missed) without changing the weighted score formula used for the primary hit.
+#
+# Revert (pre-2026-12-14 recall trial): all K = 10, _SHORTLIST = 25
+# Trial: larger per-retriever K + fused cap so lexical vehicle titles (e.g. NIC
+# 292001 coachwork) can still enter the pool when semantic hits gyms/ships first.
+_FUZZY_K = 25
+_BM25_K = 25
+_PHRASE_K = 25
+_SEMANTIC_K = 25
 # Title-only documents are short, so the usual length penalty is unchanged.
 # Hierarchy wording is not mixed into this index.
 _TITLE_BM25_B = 0.75
-_SHORTLIST = 25
+_SHORTLIST = 50
 # Standard reciprocal-rank smoothing. Ranks are 1-based.
 _RRF_K = 60
 # Deepest first. A broader level is used only when it has its own evidence.
@@ -87,12 +93,14 @@ _LEVEL_WEIGHTS = {
         "alias": 0.10, "context": 0.10, "hierarchy": 0.05,
     },
     # Broader titles are judged on their own wording, not on a short-title bonus.
+    # Revert family/group (pre-2026-12-14 @k trial): semantic=0.15, lexical=0.35, rerank=0.35
+    # Aligned with NIC class/group trial in standard_config._NIC_WEIGHTS.
     "family": {
-        "semantic": 0.15, "rerank": 0.35, "lexical": 0.35,
+        "semantic": 0.08, "rerank": 0.35, "lexical": 0.42,
         "alias": 0.00, "context": 0.10, "hierarchy": 0.05,
     },
     "group": {
-        "semantic": 0.15, "rerank": 0.35, "lexical": 0.35,
+        "semantic": 0.08, "rerank": 0.35, "lexical": 0.42,
         "alias": 0.00, "context": 0.10, "hierarchy": 0.05,
     },
     "subdivision": {
@@ -417,6 +425,7 @@ def build_index(rows, extra_aliases=None):
         tfidf.append(vec)
 
     embeddings = None
+    doc_codes = [str(d.get("nco_code") or "") for d in docs]
     if docs:
         try:
             from app.services.classification.nco_embedder import (
@@ -424,9 +433,7 @@ def build_index(rows, extra_aliases=None):
                 set_retrieval_status,
             )
 
-            prebuilt = load_prebuilt_occupation_embeddings(
-                [str(d.get("nco_code") or "") for d in docs]
-            )
+            prebuilt = load_prebuilt_occupation_embeddings(doc_codes)
             if prebuilt is not None:
                 embeddings = prebuilt
                 set_retrieval_status("semantic", "prebuilt occupation index")
@@ -437,6 +444,7 @@ def build_index(rows, extra_aliases=None):
         if embedder is not None and docs:
             try:
                 from app.services.classification.nco_embedder import (
+                    persist_prebuilt_occupation_embeddings,
                     set_retrieval_status,
                     touch_embedder_used,
                 )
@@ -447,6 +455,12 @@ def build_index(rows, extra_aliases=None):
                 )
                 touch_embedder_used()
                 set_retrieval_status("semantic", "")
+                # Cache identical vectors for the next cold start (opt-in via env).
+                persist_prebuilt_occupation_embeddings(
+                    doc_codes,
+                    embeddings,
+                    titles=[str(d.get("title") or "") for d in docs],
+                )
             except Exception:
                 embeddings = None
 
@@ -565,13 +579,13 @@ def _pack_level_index(docs):
         (doc["level"], doc["code"]): idx for idx, doc in enumerate(docs)
     }
     embeddings = None
+    keys = [f"{d.get('level')}:{d.get('code')}" for d in docs]
     if docs:
         try:
             from app.services.classification.nco_embedder import (
                 load_prebuilt_hierarchy_embeddings,
             )
 
-            keys = [f"{d.get('level')}:{d.get('code')}" for d in docs]
             embeddings = load_prebuilt_hierarchy_embeddings(keys)
         except Exception:
             embeddings = None
@@ -579,10 +593,17 @@ def _pack_level_index(docs):
         embedder = _load_embedder()
         if embedder is not None and docs:
             try:
+                from app.services.classification.nco_embedder import (
+                    persist_prebuilt_hierarchy_embeddings,
+                    touch_embedder_used,
+                )
+
                 texts = [d["search_text"] or d["title"] for d in docs]
                 embeddings = embedder.encode(
                     texts, normalize_embeddings=True, show_progress_bar=False,
                 )
+                touch_embedder_used()
+                persist_prebuilt_hierarchy_embeddings(keys, embeddings)
             except Exception:
                 embeddings = None
     return {
@@ -844,6 +865,13 @@ def _rrf_score(hits) -> float:
 
 def _fill_semantic_scores(index, normalized, query_tokens, ordered, semantic_scores, semantic_name):
     """Cosine only for merged candidates that were outside the semantic top-k."""
+    from app.services.classification.nic_retrieval_ablation import (
+        effective_retrieval_ablation,
+        skip_semantic_score_fill,
+    )
+
+    if skip_semantic_score_fill(effective_retrieval_ablation()):
+        return
     missing = [idx for idx, _hits in ordered if idx not in semantic_scores]
     if not missing:
         return
@@ -866,27 +894,38 @@ def _fill_semantic_scores(index, normalized, query_tokens, ordered, semantic_sco
 
 def _retrieve(index, normalized, query_tokens):
     """Run each retriever on its own, then fuse ranks and dedupe by NCO code."""
+    from app.services.classification.nic_retrieval_ablation import (
+        effective_retrieval_ablation,
+        use_bm25_retrieval,
+        use_fuzzy_retrieval,
+        use_phrase_bm25_retrieval,
+        use_semantic_retrieval,
+    )
+
+    ablation = effective_retrieval_ablation()
     found = {}
     for rank, idx in enumerate(dict.fromkeys(index["by_title"].get(normalized, ())), start=1):
         _add_hit(found, idx, "exact", rank, 1.0)
     for rank, idx in enumerate(dict.fromkeys(index["alias_to_idx"].get(normalized, ())), start=1):
         _add_hit(found, idx, "alias", rank, 0.98)
-    for rank, (idx, score) in enumerate(_fuzzy_top(index, normalized, _FUZZY_K), start=1):
-        _add_hit(found, idx, "fuzzy", rank, score)
+    if use_fuzzy_retrieval(ablation):
+        for rank, (idx, score) in enumerate(_fuzzy_top(index, normalized, _FUZZY_K), start=1):
+            _add_hit(found, idx, "fuzzy", rank, score)
 
-    bm25_raw = index["bm25"].scores(query_tokens)
+    bm25_raw = index["bm25"].scores(query_tokens) if use_bm25_retrieval(ablation) else {}
     bm25_top = sorted(bm25_raw.items(), key=lambda item: item[1], reverse=True)[:_BM25_K]
     max_bm25 = bm25_top[0][1] if bm25_top else 0.0
-    for rank, (idx, score) in enumerate(bm25_top, start=1):
-        if score <= 0:
-            continue
-        _add_hit(found, idx, "bm25", rank, (score / max_bm25) if max_bm25 else 0.0)
+    if use_bm25_retrieval(ablation):
+        for rank, (idx, score) in enumerate(bm25_top, start=1):
+            if score <= 0:
+                continue
+            _add_hit(found, idx, "bm25", rank, (score / max_bm25) if max_bm25 else 0.0)
 
     phrase_raw = {}
     max_phrase = 0.0
     phrase_index = index.get("phrase_bm25")
     phrase_query = _phrase_features(query_tokens)
-    if phrase_index is not None and phrase_query:
+    if use_phrase_bm25_retrieval(ablation) and phrase_index is not None and phrase_query:
         phrase_raw = phrase_index.scores(phrase_query)
         phrase_top = sorted(phrase_raw.items(), key=lambda item: item[1], reverse=True)[:_PHRASE_K]
         max_phrase = phrase_top[0][1] if phrase_top else 0.0
@@ -895,7 +934,10 @@ def _retrieve(index, normalized, query_tokens):
                 continue
             _add_hit(found, idx, "phrase_bm25", rank, (score / max_phrase) if max_phrase else 0.0)
 
-    semantic_hits, semantic_name = _semantic_hits(index, normalized, query_tokens, _SEMANTIC_K)
+    semantic_hits: list = []
+    semantic_name = "tfidf"
+    if use_semantic_retrieval(ablation):
+        semantic_hits, semantic_name = _semantic_hits(index, normalized, query_tokens, _SEMANTIC_K)
     semantic_scores = {}
     for rank, (idx, score) in enumerate(semantic_hits, start=1):
         semantic_scores[idx] = score
@@ -951,17 +993,23 @@ def _batch_rerank(query_text, query_tokens, idxs, index):
     return scores, "lexical_rerank"
 
 
-def _combine(signals: dict[str, float], use_context: bool, use_hierarchy: bool, level: str = "occupation") -> float:
-    weights = _LEVEL_WEIGHTS.get(level) or _WEIGHTS
+def _combine(
+    signals: dict[str, float],
+    use_context: bool,
+    use_hierarchy: bool,
+    level: str = "occupation",
+    weights: dict | None = None,
+) -> float:
+    table = weights if weights is not None else (_LEVEL_WEIGHTS.get(level) or _WEIGHTS)
     names = ["semantic", "rerank", "lexical"]
     if level == "occupation" or signals.get("alias"):
         names.append("alias")
-    if use_context and weights.get("context"):
+    if use_context and table.get("context"):
         names.append("context")
-    if use_hierarchy and weights.get("hierarchy"):
+    if use_hierarchy and table.get("hierarchy"):
         names.append("hierarchy")
-    total_w = sum(weights[name] for name in names) or 1.0
-    return sum(weights[name] * signals.get(name, 0.0) for name in names) / total_w
+    total_w = sum(table[name] for name in names) or 1.0
+    return sum(table[name] * signals.get(name, 0.0) for name in names) / total_w
 
 
 def _result_from_doc(doc, *, status, score, methods, reason, normalized, source_value, alternatives):
@@ -1061,15 +1109,40 @@ _LEVEL_REASON = {
 
 # Steward pick list size for medium/low review (primary + runners-up).
 _REVIEW_ALT_LIMIT = 5
+# Private dump-only shortlist (Suggest UI / API still use ``_REVIEW_ALT_LIMIT``).
+_DUMP_SUGGEST_LIMIT = 10
+_DUMP_SUGGEST_KEY = "_dump_suggestions"
+
+
+def _dump_matches_enabled() -> bool:
+    return (os.environ.get("DHARA_DUMP_NCO_MATCHES") or "").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+        "on",
+    )
 
 
 def _mixed_alternatives(items, chosen, limit=4):
+    from app.services.classification.nic_scoring import (
+        filter_nic_match_candidates,
+        nic_matching_active,
+        resolve_nic_standard_id,
+    )
+
+    pool = list(items or [])
+    # NIC: section filter + same-title lineage collapse before score order.
+    if nic_matching_active():
+        pool = filter_nic_match_candidates(
+            pool, standard_id=resolve_nic_standard_id(),
+        )
+
     alts = []
     seen = set()
     if chosen is not None:
         seen.add((chosen.get("level"), str(chosen.get("code") or "")))
-    for item in sorted(items, key=lambda it: it["score"], reverse=True):
-        key = (item["level"], str(item.get("code") or ""))
+    for item in sorted(pool, key=lambda it: it.get("score") or 0.0, reverse=True):
+        key = (item.get("level"), str(item.get("code") or ""))
         if key in seen:
             continue
         seen.add(key)
@@ -1077,8 +1150,8 @@ def _mixed_alternatives(items, chosen, limit=4):
         alts.append({
             "level": item["level"],
             "code": item["code"],
-            "title": item["title"],
-            "score": round(float(item["score"]), 3),
+            "title": item.get("title"),
+            "score": round(float(item["score"]), 3) if item.get("score") is not None else 0.0,
             "family_code": row.get("family_code"),
             "family_title": row.get("family_title"),
             "group_code": row.get("group_code"),
@@ -1113,6 +1186,114 @@ def _primary_pick_from_result(result: dict) -> dict | None:
     }
 
 
+def _build_dump_suggestions(
+    result: dict,
+    scored_pool: list | None,
+    *,
+    limit: int = _DUMP_SUGGEST_LIMIT,
+) -> list[dict]:
+    """Top-N codes+scores for optional file dump only (not shown in the UI)."""
+    from app.services.classification.match_signal_export import (
+        signal_fields_from_scored_item,
+    )
+    from app.services.classification.nic_scoring import (
+        filter_nic_match_candidates,
+        nic_is_section_node,
+        nic_matching_active,
+        resolve_nic_standard_id,
+    )
+
+    picks: list[dict] = []
+    seen: set[str] = set()
+    nic = nic_matching_active()
+
+    # Read-only lookup of full _score_pool rows (signals) by code; prefer higher score.
+    best_by_code: dict[str, dict] = {}
+    for raw in scored_pool or []:
+        if not isinstance(raw, dict):
+            continue
+        code = str(raw.get("code") or raw.get("nco_code") or "").strip()
+        if not code:
+            continue
+        prev = best_by_code.get(code)
+        if prev is None:
+            best_by_code[code] = raw
+            continue
+        try:
+            if float(raw.get("score") or 0.0) > float(prev.get("score") or 0.0):
+                best_by_code[code] = raw
+        except (TypeError, ValueError):
+            pass
+
+    def _push(item: dict | None) -> None:
+        if not item or len(picks) >= limit:
+            return
+        if nic and nic_is_section_node(item):
+            return
+        code = str(item.get("code") or "").strip()
+        if not code or code in seen:
+            return
+        seen.add(code)
+        # Prefer scored_pool row for signals; never recompute score.
+        signal_src = best_by_code.get(code) or item
+        row = {
+            "rank": len(picks) + 1,
+            "level": item.get("level"),
+            "code": code,
+            "title": item.get("title"),
+            "score": item.get("score"),
+        }
+        row.update(signal_fields_from_scored_item(signal_src))
+        picks.append(row)
+
+    primary = _primary_pick_from_result(result)
+    if not (nic and primary and nic_is_section_node(primary)):
+        _push(primary)
+    for item in result.get("candidates") or []:
+        _push(item)
+    for item in result.get("alternatives") or []:
+        _push(item)
+    if scored_pool and len(picks) < limit:
+        pool = list(scored_pool)
+        if nic:
+            pool = filter_nic_match_candidates(
+                pool, standard_id=resolve_nic_standard_id(),
+            )
+        chosen = {
+            "level": result.get("level"),
+            "code": result.get("code") or result.get("nco_code"),
+        }
+        for item in _mixed_alternatives(pool, chosen, limit=limit):
+            _push(item)
+            if len(picks) >= limit:
+                break
+    return picks
+
+
+def _attach_dump_suggestions(
+    result: dict | None,
+    scored_pool: list | None = None,
+) -> dict | None:
+    """Attach or preserve private ``_dump_suggestions`` when dump env is on."""
+    if not result or not isinstance(result, dict):
+        return result
+    prior = result.get(_DUMP_SUGGEST_KEY)
+    if not _dump_matches_enabled():
+        if _DUMP_SUGGEST_KEY in result:
+            out = dict(result)
+            out.pop(_DUMP_SUGGEST_KEY, None)
+            return out
+        return result
+    out = dict(result)
+    if scored_pool:
+        out[_DUMP_SUGGEST_KEY] = _build_dump_suggestions(out, scored_pool)
+    elif isinstance(prior, list) and prior:
+        out[_DUMP_SUGGEST_KEY] = prior
+    else:
+        out[_DUMP_SUGGEST_KEY] = _build_dump_suggestions(out, None)
+    return out
+
+
 def finalize_review_pick_list(
     result: dict | None,
     scored_pool: list | None = None,
@@ -1125,35 +1306,71 @@ def finalize_review_pick_list(
     steward must review (medium/low, needs_review), runners-up from retrieval
     are exposed as ``candidates`` + ``ambiguous`` so the Suggest UI shows chips
     (same pattern as curated span crosswalk picks). Works for NCO and NIC.
+
+    When ``DHARA_DUMP_NCO_MATCHES`` is on, also attaches a private
+    ``_dump_suggestions`` list (top 10) for file dump; callers strip it before
+    API/job responses so UI shortlist size is unchanged.
     """
     if not result or not isinstance(result, dict):
         return result
     if result.get("status") == "not_an_occupation":
-        return result
+        return _attach_dump_suggestions(result, scored_pool)
     # Curated span / already multi — leave alone.
     existing = [c for c in (result.get("candidates") or []) if str(c.get("code") or "").strip()]
     if result.get("ambiguous") and len(existing) > 1:
-        return result
+        return _attach_dump_suggestions(result, scored_pool)
     # Do not alter high-confidence auto paths.
     if result.get("auto_fill") and result.get("confidence") == "high":
-        return result
+        return _attach_dump_suggestions(result, scored_pool)
     if result.get("status") in ("exact_match", "alias_match"):
-        return result
+        return _attach_dump_suggestions(result, scored_pool)
     if result.get("status") == "auto_matched" and result.get("confidence") == "high":
-        return result
+        return _attach_dump_suggestions(result, scored_pool)
     reviewable = (
         result.get("needs_manual_review")
         or result.get("status") in ("needs_review", "unmatched")
         or result.get("confidence") in ("medium", "low")
     )
     if not reviewable:
-        return result
+        return _attach_dump_suggestions(result, scored_pool)
 
     out = dict(result)
     chosen = {
         "level": out.get("level"),
         "code": out.get("code") or out.get("nco_code"),
+        "title": out.get("title") or out.get("occupation_title"),
+        "score": out.get("score"),
     }
+
+    from app.services.classification.nic_scoring import nic_matching_active
+
+    # NIC: full scored_pool → per-level floors → max cap (never pre-truncate to 5).
+    if nic_matching_active() and scored_pool:
+        from app.services.classification.suggest_display import filter_scored_for_suggest
+
+        primary = _primary_pick_from_result(out) or chosen
+        picks = filter_scored_for_suggest(
+            scored_pool,
+            chosen=chosen,
+            primary=primary,
+        )
+        if len(picks) <= 1:
+            if picks:
+                out["candidates"] = picks
+                out["alternatives"] = []
+            return _attach_dump_suggestions(out, scored_pool)
+        out["candidates"] = picks
+        out["alternatives"] = picks[1:]
+        out["ambiguous"] = True
+        out["needs_manual_review"] = True
+        out["auto_fill"] = False
+        if out.get("status") not in ("needs_review", "unmatched"):
+            out["status"] = "needs_review"
+        if out.get("confidence") == "high":
+            out["confidence"] = "medium"
+        return _attach_dump_suggestions(out, scored_pool)
+
+    # NCO (and NIC without scored_pool): count-capped _mixed_alternatives path.
     alts = list(out.get("alternatives") or [])
     if scored_pool:
         filled = _mixed_alternatives(scored_pool, chosen, limit=limit)
@@ -1205,7 +1422,7 @@ def finalize_review_pick_list(
     if len(picks) <= 1:
         if picks:
             out["candidates"] = picks
-        return out
+        return _attach_dump_suggestions(out, scored_pool)
 
     out["candidates"] = picks
     out["alternatives"] = picks[1:]
@@ -1216,17 +1433,24 @@ def finalize_review_pick_list(
         out["status"] = "needs_review"
     if out.get("confidence") == "high":
         out["confidence"] = "medium"
-    return out
+    return _attach_dump_suggestions(out, scored_pool)
 
 
 def _score_pool(
     level_index, normalized, qset, shortlist, bm25_raw, max_bm25, semantic_scores,
     context_tokens, use_context, phrase_raw=None, max_phrase=0.0,
 ):
+    from app.services.classification.nic_scoring import (
+        nic_leaf_combine_weights,
+        nic_matching_active,
+    )
+
     pool = [idx for idx, _hits in shortlist]
     if not pool:
         return []
     phrase_raw = phrase_raw or {}
+    nic_active = nic_matching_active()
+    nic_class_weights = nic_leaf_combine_weights() if nic_active else None
     hit_map = {idx: hits for idx, hits in shortlist}
     rerank_scores, rerank_name = _batch_rerank(normalized, qset, pool, level_index)
     scored = []
@@ -1270,9 +1494,21 @@ def _score_pool(
             "context": context_score,
             "hierarchy": hierarchy,
         }
-        score = _combine(signals, use_context=use_context, use_hierarchy=True, level=level)
+        nic_leaf = level == "occupation" and nic_active
+        if nic_leaf and nic_class_weights is not None:
+            # Class-level table; combine_level family so alias is omitted unless present.
+            score = _combine(
+                signals,
+                use_context=use_context,
+                use_hierarchy=True,
+                level="family",
+                weights=nic_class_weights,
+            )
+        else:
+            score = _combine(signals, use_context=use_context, use_hierarchy=True, level=level)
         title_tokens = doc["title_tokens"]
-        if level == "occupation" and qset and qset <= title_tokens:
+        # Query-in-title +0.04 is occupation-only and NCO-only. Title-in-query elif stays.
+        if level == "occupation" and not nic_active and qset and qset <= title_tokens:
             score = min(1.0, score + 0.04)
         elif qset and title_tokens and title_tokens <= qset:
             score = min(1.0, score + 0.04)
@@ -1286,7 +1522,7 @@ def _score_pool(
             methods.append(rerank_name)
         if alignment >= 0.85 and "phrase_alignment" not in methods:
             methods.append("phrase_alignment")
-        scored.append({
+        row = {
             "level": level,
             "code": doc.get("code") or doc.get("nco_code"),
             "title": doc.get("title"),
@@ -1294,12 +1530,29 @@ def _score_pool(
             "lexical": lexical,
             "semantic": semantic,
             "fuzzy": fuzzy,
+            "signals": dict(signals),
             "methods": methods,
             "doc": doc,
             "evidence": _title_evidence(qset, title_tokens),
-        })
+        }
+        # NIC diagnostic only — never added to ``signals`` / ``_combine``.
+        if nic_active:
+            from app.services.classification.nic_activity import activity_fields_for_pair
+
+            row.update(
+                activity_fields_for_pair(
+                    normalized,
+                    doc.get("title") or doc.get("norm_title") or "",
+                )
+            )
+        scored.append(row)
     scored.sort(key=lambda item: item["score"], reverse=True)
     return scored
+
+
+def _nic_activity_conflicts(item, nic_active: bool) -> bool:
+    """True when a NIC candidate is ineligible for primary due to activity conflict."""
+    return bool(nic_active and isinstance(item, dict) and item.get("activity_status") == "conflict")
 
 
 def _embedding_supported(level, evidence, score, semantic) -> bool:
@@ -1366,12 +1619,22 @@ def _supported_groups(occupation_scored, hierarchy_scored, *, source_value=None)
     If any supported node is a genuine token-exact match (and not a residual
     Other/NEC title unless the label itself is residual), prefer the
     **shallowest** among those exact matches. Otherwise keep deepest-first.
+
+    NIC: activity_status=conflict candidates are excluded from both the
+    token-exact and deepest-supported branches (exact-title fast path is separate).
     """
+    from app.services.classification.nic_scoring import nic_matching_active
+
+    nic_active = nic_matching_active()
     grouped = {level: [] for level in _LEVELS}
     for item in occupation_scored:
+        if _nic_activity_conflicts(item, nic_active):
+            continue
         if _lexically_supported("occupation", item["evidence"], item["score"]):
             grouped["occupation"].append(item)
     for item in hierarchy_scored:
+        if _nic_activity_conflicts(item, nic_active):
+            continue
         level = item["level"]
         if level not in grouped:
             continue
@@ -1439,22 +1702,52 @@ def _weak_occupation(item) -> bool:
 
 
 def _exact_hierarchy_node(index, normalized, source_value=None):
-    """Return the unique exact hierarchy title hit, preferring the shallowest level.
+    """Return a unique exact hierarchy (or NIC leaf) title hit.
 
-    Residual Other/NEC titles are skipped unless the input itself is residual.
+    NCO: prefer the shallowest unique level (unchanged).
+    NIC: gather all eligible same-title hits, drop Section, collapse dominated
+    ancestors, merge occupation-index leaves; return only when a single
+    survivor remains. Multiple incomparable survivors → None (fall through).
     """
+    from app.services.classification.nic_scoring import (
+        filter_nic_match_candidates,
+        nic_matching_active,
+        resolve_nic_standard_id,
+    )
+
     hierarchy = index.get("hierarchy") or {}
     ids = list(dict.fromkeys((hierarchy.get("by_title") or {}).get(normalized, ())))
-    if not ids:
-        return None
-    nodes = [hierarchy["docs"][idx] for idx in ids]
+    nodes = [hierarchy["docs"][idx] for idx in ids] if ids else []
     input_residual = label_has_residual_marker(source_value or normalized)
+
+    def _title_ok(node) -> bool:
+        return input_residual or not title_is_residual(node.get("title") or "")
+
+    if nic_matching_active():
+        eligible = [node for node in nodes if _title_ok(node)]
+        # Merge occupation-index leaves with the same normalized title.
+        occ_ids = list(dict.fromkeys((index.get("by_title") or {}).get(normalized, ())))
+        for idx in occ_ids:
+            doc = index["docs"][idx]
+            if _title_ok(doc):
+                eligible.append(doc)
+        if not eligible:
+            return None
+        survivors = filter_nic_match_candidates(
+            eligible, standard_id=resolve_nic_standard_id(),
+        )
+        if len(survivors) == 1:
+            return survivors[0]
+        # 0 or many incomparable → fall through to pools / ambiguity.
+        return None
+
+    if not nodes:
+        return None
     # Shallowest first among identical titles (e.g. 54 before 541, 631 before 6310).
     for level in ("division", "subdivision", "group", "family"):
         found = [
             node for node in nodes
-            if node["level"] == level
-            and (input_residual or not title_is_residual(node.get("title") or ""))
+            if node["level"] == level and _title_ok(node)
         ]
         if len(found) == 1:
             return found[0]
@@ -1486,10 +1779,18 @@ def _ensure_hierarchy_embeddings(hierarchy):
     if embedder is None:
         return
     try:
+        from app.services.classification.nco_embedder import (
+            persist_prebuilt_hierarchy_embeddings,
+            touch_embedder_used,
+        )
+
+        keys = [f"{d.get('level')}:{d.get('code')}" for d in docs]
         texts = [d.get("search_text") or d.get("title") or "" for d in docs]
         hierarchy["embeddings"] = embedder.encode(
             texts, normalize_embeddings=True, show_progress_bar=False,
         )
+        touch_embedder_used()
+        persist_prebuilt_hierarchy_embeddings(keys, hierarchy["embeddings"])
     except Exception:
         hierarchy["embeddings"] = None
 
@@ -1672,9 +1973,26 @@ def _decide_from_pools(
     source_value,
 ):
     """Pick a result from scored occupation and hierarchy pools."""
-    combined = occupation_scored + hierarchy_scored
+    from app.services.classification.nic_scoring import (
+        filter_nic_match_candidates,
+        nic_matching_active,
+        resolve_nic_standard_id,
+    )
+
+    nic_active = nic_matching_active()
+    occ = list(occupation_scored or [])
+    hier = list(hierarchy_scored or [])
+    # NIC: keep full scored items (doc/row); filter Section + collapse lineages.
+    if nic_active:
+        combined_filtered = filter_nic_match_candidates(
+            occ + hier, standard_id=resolve_nic_standard_id(),
+        )
+        occ = [it for it in combined_filtered if it.get("level") == "occupation"]
+        hier = [it for it in combined_filtered if it.get("level") != "occupation"]
+
+    combined = occ + hier
     level, group = _supported_groups(
-        occupation_scored, hierarchy_scored, source_value=source_value,
+        occ, hier, source_value=source_value,
     )
     if level is not None:
         best = group[0]
@@ -1694,17 +2012,24 @@ def _decide_from_pools(
             result["needs_llm"] = True
         return result
 
-    if not occupation_scored and not hierarchy_scored:
+    if not occ and not hier:
         return _unmatched(
             normalized,
             source_value,
             "No classification in the registry shares terms with this value.",
         )
 
-    best_occ = next((item for item in occupation_scored if not _weak_occupation(item)), None)
+    best_occ = next(
+        (
+            item for item in occ
+            if not _weak_occupation(item) and not _nic_activity_conflicts(item, nic_active)
+        ),
+        None,
+    )
     phrase_hierarchy = [
-        item for item in hierarchy_scored
-        if _phrase_alignment_score(normalized, item["doc"].get("norm_title") or "") >= 0.85
+        item for item in hier
+        if not _nic_activity_conflicts(item, nic_active)
+        and _phrase_alignment_score(normalized, item["doc"].get("norm_title") or "") >= 0.85
     ]
     alternatives = _mixed_alternatives(combined, None)
     if phrase_hierarchy and (best_occ is None or phrase_hierarchy[0]["score"] >= best_occ["score"]):
@@ -1723,8 +2048,9 @@ def _decide_from_pools(
         return result
 
     strong_hierarchy = [
-        item for item in hierarchy_scored
-        if item.get("semantic", 0.0) >= _REVIEW_EMBED_FLOOR
+        item for item in hier
+        if not _nic_activity_conflicts(item, nic_active)
+        and item.get("semantic", 0.0) >= _REVIEW_EMBED_FLOOR
     ]
     # Prefer the deepest level when embedding scores are tied.
     _depth = {level: i for i, level in enumerate(_LEVELS)}
@@ -1906,7 +2232,17 @@ def classify_occupation(text, index, context=None):
         normalized=normalized,
         source_value=source_value,
     )
+    from app.services.classification.nic_scoring import (
+        filter_nic_match_candidates,
+        nic_matching_active,
+        resolve_nic_standard_id,
+    )
+
     scored_pool = list(occupation_scored) + list(hierarchy_scored)
+    if nic_matching_active():
+        scored_pool = filter_nic_match_candidates(
+            scored_pool, standard_id=resolve_nic_standard_id(),
+        )
     # Medium/low confidence: refresh hierarchy from parents of the top
     # occupations and embedding neighbours, then decide again.
     if (
@@ -1952,21 +2288,51 @@ def classify_occupation(text, index, context=None):
             ):
                 result = reviewed
                 scored_pool = list(occupation_scored) + list(refreshed)
+                if nic_matching_active():
+                    scored_pool = filter_nic_match_candidates(
+                        scored_pool, standard_id=resolve_nic_standard_id(),
+                    )
             elif reviewed and result.get("status") in ("needs_review", "unmatched"):
                 # Keep the first choice, but surface refreshed hierarchy alternatives.
-                merged = _mixed_alternatives(
-                    occupation_scored + refreshed,
-                    {
-                        "level": result.get("level"),
-                        "code": result.get("code"),
-                    },
-                    limit=_REVIEW_ALT_LIMIT,
-                )
                 result = dict(result)
-                result["alternatives"] = merged
+                refresh_pool = list(occupation_scored) + list(refreshed)
+                if nic_matching_active():
+                    from app.services.classification.suggest_display import (
+                        filter_scored_for_suggest,
+                    )
+
+                    refresh_pool = filter_nic_match_candidates(
+                        refresh_pool, standard_id=resolve_nic_standard_id(),
+                    )
+                    # Full pool → floors → cap (do not pre-truncate to top-5).
+                    merged = filter_scored_for_suggest(
+                        refresh_pool,
+                        chosen={
+                            "level": result.get("level"),
+                            "code": result.get("code"),
+                            "title": result.get("title") or result.get("occupation_title"),
+                            "score": result.get("score"),
+                        },
+                        primary=_primary_pick_from_result(result),
+                    )
+                    result["alternatives"] = merged[1:] if len(merged) > 1 else []
+                else:
+                    merged = _mixed_alternatives(
+                        refresh_pool,
+                        {
+                            "level": result.get("level"),
+                            "code": result.get("code"),
+                        },
+                        limit=_REVIEW_ALT_LIMIT,
+                    )
+                    result["alternatives"] = merged
                 if result.get("status") == "needs_review":
                     result["needs_llm"] = True
                 scored_pool = list(occupation_scored) + list(refreshed)
+                if nic_matching_active():
+                    scored_pool = filter_nic_match_candidates(
+                        scored_pool, standard_id=resolve_nic_standard_id(),
+                    )
     # Medium/low review: expose primary + runners-up as multi-pick chips
     # (retrieval path; does not depend on deleted legacy crosswalk).
     return finalize_review_pick_list(result, scored_pool=scored_pool)

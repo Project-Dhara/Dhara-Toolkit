@@ -1,0 +1,142 @@
+run_id,row_id,input_text,expected_outcome,predicted_outcome,expected_code,expected_level,best_candidate_code,best_candidate_level,best_candidate_score,status,confidence,auto_fill,gold_at_1,gold_at_5,gold_at_10,score_margin,match_ok,latency_ms,standard
+Activity_hybrid_activity_v1,ACT-001,Growing of wheat,code,code,011101,subclass,011101,subclass,1.0,exact_match,high,True,True,True,True,,True,5.87,nic_2025
+Activity_hybrid_activity_v1,ACT-002,Cultivation of paddy and harvesting of rice,code,needs_review,0112,class,015001,subclass,0.517,needs_review,medium,False,False,True,True,-0.024,False,246897.77,nic_2025
+Activity_hybrid_activity_v1,ACT-003,Growing of maize and other cereals,code,needs_review,0111,class,011103,subclass,0.688,needs_review,medium,False,False,True,True,0.107,False,760.98,nic_2025
+Activity_hybrid_activity_v1,ACT-004,Cultivation of sugarcane,code,needs_review,0114,class,011400,subclass,0.364,needs_review,medium,False,False,False,False,-0.237,False,647.74,nic_2025
+Activity_hybrid_activity_v1,ACT-005,Growing of cotton,code,code,011601,subclass,011601,subclass,1.0,exact_match,high,True,True,True,True,,True,4.97,nic_2025
+Activity_hybrid_activity_v1,ACT-006,"Growing of tomatoes, onions and other vegetables",code,needs_review,0113,class,011302,subclass,0.761,needs_review,medium,False,False,True,True,0.193,False,510.92,nic_2025
+Activity_hybrid_activity_v1,ACT-007,Cultivation of grapes for the fresh fruit market,code,needs_review,012100,subclass,012100,subclass,0.494,needs_review,medium,False,True,True,True,-0.03,True,604.97,nic_2025
+Activity_hybrid_activity_v1,ACT-008,Dairy farming and production of raw milk,code,needs_review,0141,class,014101,subclass,0.616,needs_review,medium,False,False,False,False,-0.038,False,568.39,nic_2025
+Activity_hybrid_activity_v1,ACT-009,Rearing of poultry for egg production,code,needs_review,014601,subclass,016200,subclass,0.553,needs_review,medium,False,False,False,True,0.033,False,744.13,nic_2025
+Activity_hybrid_activity_v1,ACT-010,Raising goats for meat and milk,code,needs_review,0144,class,014400,subclass,0.845,needs_review,medium,False,False,True,True,0.262,False,772.1,nic_2025
+Activity_hybrid_activity_v1,ACT-011,Fish farming in freshwater ponds,code,needs_review,0322,class,032201,subclass,0.764,needs_review,medium,False,False,True,True,-0.008,False,1049.03,nic_2025
+Activity_hybrid_activity_v1,ACT-012,Growing of flowers for commercial sale,code,needs_review,011901,subclass,011901,subclass,0.623,needs_review,medium,False,True,True,True,0.066,True,1331.13,nic_2025
+Activity_hybrid_activity_v1,ACT-013,Manufacture of wheat flour in a small flour mill,code,needs_review,1061,class,106102,subclass,0.505,needs_review,medium,False,False,True,True,-0.044,False,786.96,nic_2025
+Activity_hybrid_activity_v1,ACT-014,Rice milling and polishing,code,needs_review,106101,subclass,106101,subclass,0.769,needs_review,medium,False,True,True,True,0.223,True,484.83,nic_2025
+Activity_hybrid_activity_v1,ACT-015,Processing and preservation of frozen vegetables,code,needs_review,1030,class,103099,subclass,0.612,needs_review,medium,False,False,True,True,-0.004,False,544.04,nic_2025
+Activity_hybrid_activity_v1,ACT-016,Manufacture of packaged fruit juices,code,needs_review,1030,class,103003,subclass,0.625,needs_review,medium,False,False,False,True,0.029,False,620.27,nic_2025
+Activity_hybrid_activity_v1,ACT-017,"Manufacture of bread, buns and bakery products",code,needs_review,107101,subclass,107199,subclass,0.66,needs_review,medium,False,False,True,True,-0.103,False,638.36,nic_2025
+Activity_hybrid_activity_v1,ACT-018,Production of biscuits and cookies,code,needs_review,107103,subclass,107103,subclass,0.619,needs_review,medium,False,True,True,True,-0.163,True,595.16,nic_2025
+Activity_hybrid_activity_v1,ACT-019,Manufacture of dairy products including paneer and yoghurt,code,needs_review,105004,subclass,105004,subclass,0.656,needs_review,medium,False,True,True,True,-0.114,True,615.97,nic_2025
+Activity_hybrid_activity_v1,ACT-020,Processing and preservation of meat,code,needs_review,101005,subclass,101005,subclass,0.894,needs_review,medium,False,True,True,True,0.178,True,485.37,nic_2025
+Activity_hybrid_activity_v1,ACT-021,Manufacture of edible vegetable oils,code,needs_review,1040,class,104004,subclass,0.737,needs_review,medium,False,False,True,True,-0.007,False,502.8,nic_2025
+Activity_hybrid_activity_v1,ACT-022,"Manufacture of spices, masalas and blended seasonings",code,needs_review,107906,subclass,107906,subclass,0.509,needs_review,medium,False,True,True,True,0.011,True,584.19,nic_2025
+Activity_hybrid_activity_v1,ACT-023,Manufacture of ready-to-eat snacks and namkeen,code,needs_review,1079,class,141007,subclass,0.492,needs_review,medium,False,False,False,False,0.007,False,728.96,nic_2025
+Activity_hybrid_activity_v1,ACT-024,Manufacture of bottled drinking water,code,needs_review,1105,class,110503,subclass,0.594,needs_review,medium,False,False,True,True,-0.101,False,645.05,nic_2025
+Activity_hybrid_activity_v1,ACT-025,Manufacture of cotton yarn,code,needs_review,131101,subclass,131101,subclass,0.598,needs_review,medium,False,True,True,True,-0.211,True,547.96,nic_2025
+Activity_hybrid_activity_v1,ACT-026,Weaving of cotton fabric,code,needs_review,1312,class,139101,subclass,0.598,needs_review,medium,False,False,True,True,-0.183,False,555.6,nic_2025
+Activity_hybrid_activity_v1,ACT-027,Dyeing and printing of textile fabrics,code,needs_review,1313,class,131305,subclass,0.673,needs_review,medium,False,False,False,False,0.071,False,459.74,nic_2025
+Activity_hybrid_activity_v1,ACT-028,Manufacture of knitted garments,code,needs_review,1430,class,131,group,0.811,needs_review,medium,False,False,True,True,0.021,False,468.58,nic_2025
+Activity_hybrid_activity_v1,ACT-029,Manufacture of readymade shirts and trousers,code,needs_review,1410,class,107503,subclass,0.565,needs_review,medium,False,False,False,False,0.025,False,522.88,nic_2025
+Activity_hybrid_activity_v1,ACT-030,Manufacture of leather footwear,code,needs_review,1520,class,152003,subclass,0.598,needs_review,medium,False,False,True,True,-0.159,False,487.43,nic_2025
+Activity_hybrid_activity_v1,ACT-031,Manufacture of handbags and travel goods from leather,code,needs_review,151201,subclass,151104,subclass,0.401,needs_review,medium,False,False,False,False,-0.141,False,567.2,nic_2025
+Activity_hybrid_activity_v1,ACT-032,Sawing and planing of wood,code,needs_review,161001,subclass,161001,subclass,0.888,needs_review,medium,False,True,True,True,0.177,True,564.23,nic_2025
+Activity_hybrid_activity_v1,ACT-033,Manufacture of wooden doors and window frames,code,needs_review,162202,subclass,162202,subclass,0.835,needs_review,medium,False,True,True,True,0.247,True,616.56,nic_2025
+Activity_hybrid_activity_v1,ACT-034,Manufacture of household wooden furniture,code,code,3101,class,3101,class,0.85,auto_matched,high,True,True,True,True,0.221,True,394.87,nic_2025
+Activity_hybrid_activity_v1,ACT-035,Manufacture of paper bags and corrugated cardboard boxes,code,needs_review,1702,class,170201,subclass,0.631,needs_review,medium,False,False,True,True,0.001,False,496.0,nic_2025
+Activity_hybrid_activity_v1,ACT-036,Printing of newspapers,code,code,181101,subclass,181101,subclass,1.0,exact_match,high,True,True,True,True,,True,0.08,nic_2025
+Activity_hybrid_activity_v1,ACT-037,"Commercial printing of books, brochures and business cards",code,needs_review,1811,class,181102,subclass,0.559,needs_review,medium,False,False,True,True,0.018,False,582.11,nic_2025
+Activity_hybrid_activity_v1,ACT-038,Manufacture of plastic packaging materials,code,needs_review,2220,class,201301,subclass,0.566,needs_review,medium,False,False,True,True,-0.069,False,620.59,nic_2025
+Activity_hybrid_activity_v1,ACT-039,Manufacture of plastic pipes and fittings,code,needs_review,2220,class,239202,subclass,0.702,needs_review,medium,False,False,True,True,0.068,False,533.84,nic_2025
+Activity_hybrid_activity_v1,ACT-040,Manufacture of rubber tyres and tubes,code,needs_review,221101,subclass,221101,subclass,0.923,needs_review,medium,False,True,True,True,0.007,True,519.51,nic_2025
+Activity_hybrid_activity_v1,ACT-041,"Manufacture of paints, varnishes and similar coatings",code,needs_review,202201,subclass,2022,class,0.908,needs_review,medium,False,False,True,True,0.185,False,745.67,nic_2025
+Activity_hybrid_activity_v1,ACT-042,"Manufacture of soaps, detergents and cleaning preparations",code,needs_review,2023,class,202302,subclass,0.736,needs_review,medium,False,False,True,True,-0.146,False,926.99,nic_2025
+Activity_hybrid_activity_v1,ACT-043,Manufacture of pharmaceutical formulations and medicines,code,needs_review,210002,subclass,210008,subclass,0.597,needs_review,medium,False,False,False,True,-0.004,False,924.48,nic_2025
+Activity_hybrid_activity_v1,ACT-044,Manufacture of cement,code,needs_review,239401,subclass,2394,class,0.901,needs_review,medium,False,False,True,True,0.051,False,2120.51,nic_2025
+Activity_hybrid_activity_v1,ACT-045,Manufacture of bricks and clay building materials,code,code,2392,class,2392,class,0.871,auto_matched,high,True,True,True,True,0.106,True,565.48,nic_2025
+Activity_hybrid_activity_v1,ACT-046,"Cutting, shaping and finishing of granite",code,needs_review,2396,class,239699,subclass,0.704,needs_review,medium,False,False,True,True,-0.06,False,528.34,nic_2025
+Activity_hybrid_activity_v1,ACT-047,Manufacture of basic iron and steel,code,code,2410,class,2410,class,1.0,exact_match,high,True,True,True,True,,True,0.17,nic_2025
+Activity_hybrid_activity_v1,ACT-048,Casting of iron and steel,code,code,2431,class,2431,class,1.0,exact_match,high,True,True,True,True,,True,0.09,nic_2025
+Activity_hybrid_activity_v1,ACT-049,Manufacture of aluminium utensils,code,needs_review,2420,class,242004,subclass,0.669,needs_review,medium,False,False,False,False,0.0,False,472.22,nic_2025
+Activity_hybrid_activity_v1,ACT-050,Manufacture of structural metal products,code,code,2511,class,2511,class,1.0,exact_match,high,True,True,True,True,,True,0.15,nic_2025
+Activity_hybrid_activity_v1,ACT-051,"Manufacture of metal doors, gates and grills",code,needs_review,251101,subclass,251101,subclass,0.673,needs_review,medium,False,True,True,True,-0.098,True,641.97,nic_2025
+Activity_hybrid_activity_v1,ACT-052,Manufacture of agricultural tractors and farm machinery,code,needs_review,2821,class,202102,subclass,0.543,needs_review,medium,False,False,True,True,-0.143,False,600.06,nic_2025
+Activity_hybrid_activity_v1,ACT-053,Manufacture of industrial pumps and compressors,code,needs_review,2813,class,281399,subclass,0.724,needs_review,medium,False,False,True,True,0.003,False,554.31,nic_2025
+Activity_hybrid_activity_v1,ACT-054,Manufacture of machine tools for metalworking,code,needs_review,2822,class,282203,subclass,0.644,needs_review,medium,False,False,False,True,-0.137,False,587.04,nic_2025
+Activity_hybrid_activity_v1,ACT-055,Manufacture of electric motors and generators,code,needs_review,2710,class,2710,class,0.917,needs_review,medium,False,True,True,True,0.22,True,571.14,nic_2025
+Activity_hybrid_activity_v1,ACT-056,Manufacture of transformers and electrical distribution equipment,code,needs_review,2710,class,271002,subclass,0.626,needs_review,medium,False,False,False,True,-0.101,False,510.99,nic_2025
+Activity_hybrid_activity_v1,ACT-057,Manufacture of insulated electrical wires and cables,code,needs_review,2732,class,273201,subclass,0.742,needs_review,medium,False,False,True,True,0.078,False,561.3,nic_2025
+Activity_hybrid_activity_v1,ACT-058,Manufacture of batteries and accumulators,code,code,2720,class,2720,class,1.0,exact_match,high,True,True,True,True,,True,0.19,nic_2025
+Activity_hybrid_activity_v1,ACT-059,Manufacture of computers and peripheral equipment,code,code,2620,class,2620,class,1.0,exact_match,high,True,True,True,True,,True,0.64,nic_2025
+Activity_hybrid_activity_v1,ACT-060,Manufacture of electronic components and circuit boards,code,code,2619,class,261,group,0.881,auto_matched,high,True,False,True,True,0.113,False,362.5,nic_2025
+Activity_hybrid_activity_v1,ACT-061,Manufacture of mobile phones and communication equipment,code,needs_review,2630,class,263001,subclass,0.547,needs_review,medium,False,False,True,True,-0.202,False,465.9,nic_2025
+Activity_hybrid_activity_v1,ACT-062,Manufacture of motor vehicle parts and accessories,code,needs_review,2930,class,293099,subclass,0.875,needs_review,medium,False,False,True,True,-0.066,False,441.87,nic_2025
+Activity_hybrid_activity_v1,ACT-063,Manufacture of motorcycles and scooters,code,needs_review,3091,class,309101,subclass,0.892,needs_review,medium,False,False,True,True,0.105,False,531.23,nic_2025
+Activity_hybrid_activity_v1,ACT-064,Body building of commercial vehicles,code,needs_review,2920,class,931103,subclass,0.564,needs_review,medium,False,False,False,False,0.048,False,489.48,nic_2025
+Activity_hybrid_activity_v1,ACT-065,Repair and maintenance of motor vehicles,code,code,9531,class,9531,class,1.0,exact_match,high,True,True,True,True,,True,0.16,nic_2025
+Activity_hybrid_activity_v1,ACT-066,Repair and servicing of motorcycles,needs_review,needs_review,,,954002,subclass,0.622,needs_review,medium,False,,,,-0.086,,530.26,nic_2025
+Activity_hybrid_activity_v1,ACT-067,Generation of electricity using solar power,code,needs_review,351202,subclass,351202,subclass,0.762,needs_review,medium,False,True,True,True,0.222,True,495.14,nic_2025
+Activity_hybrid_activity_v1,ACT-068,Transmission and distribution of electric power,code,needs_review,3513,class,351399,subclass,0.837,needs_review,medium,False,False,True,True,-0.084,False,406.89,nic_2025
+Activity_hybrid_activity_v1,ACT-069,Production and distribution of gas through mains,code,needs_review,352004,subclass,352004,subclass,0.655,needs_review,medium,False,True,True,True,-0.111,True,512.4,nic_2025
+Activity_hybrid_activity_v1,ACT-070,"Water collection, treatment and supply",code,code,3600,class,3600,class,1.0,exact_match,high,True,True,True,True,,True,0.17,nic_2025
+Activity_hybrid_activity_v1,ACT-071,Collection of non-hazardous municipal waste,code,code,381101,subclass,3811,class,0.865,auto_matched,high,True,False,True,True,0.083,False,316.82,nic_2025
+Activity_hybrid_activity_v1,ACT-072,Treatment and disposal of hazardous waste,code,code,3822,class,3822,class,1.0,exact_match,high,True,True,True,True,,True,0.09,nic_2025
+Activity_hybrid_activity_v1,ACT-073,"Wholesale of cereals, pulses and agricultural raw materials",code,needs_review,4620,class,462099,subclass,0.698,needs_review,medium,False,False,True,True,-0.063,False,498.63,nic_2025
+Activity_hybrid_activity_v1,ACT-074,Wholesale of pharmaceutical and medical goods,code,code,464907,subclass,464907,subclass,1.0,exact_match,high,True,True,True,True,,True,0.12,nic_2025
+Activity_hybrid_activity_v1,ACT-075,Wholesale of computers and computer peripherals,code,needs_review,4651,class,4651,class,0.906,needs_review,medium,False,True,True,True,0.027,True,476.01,nic_2025
+Activity_hybrid_activity_v1,ACT-076,Retail sale of groceries in neighbourhood stores,code,needs_review,4711,class,479002,subclass,0.59,needs_review,medium,False,False,False,False,0.025,False,441.59,nic_2025
+Activity_hybrid_activity_v1,ACT-077,Retail sale of mobile phones and accessories,code,needs_review,474004,subclass,474004,subclass,0.714,needs_review,medium,False,True,True,True,0.048,True,469.47,nic_2025
+Activity_hybrid_activity_v1,ACT-078,Retail sale of clothing in specialised shops,code,needs_review,4771,class,477102,subclass,0.606,needs_review,medium,False,False,True,True,-0.171,False,520.53,nic_2025
+Activity_hybrid_activity_v1,ACT-079,Retail sale of medicines through a pharmacy,code,needs_review,4772,class,475101,subclass,0.573,needs_review,medium,False,False,False,False,-0.008,False,447.75,nic_2025
+Activity_hybrid_activity_v1,ACT-080,Operation of a supermarket,code,needs_review,4711,class,561002,subclass,0.527,needs_review,medium,False,False,False,False,-0.06,False,565.38,nic_2025
+Activity_hybrid_activity_v1,ACT-081,Passenger transport by taxis and app-based cabs,code,needs_review,492203,subclass,492199,subclass,0.557,needs_review,medium,False,False,False,False,0.027,False,445.94,nic_2025
+Activity_hybrid_activity_v1,ACT-082,Urban and suburban bus passenger transport,code,needs_review,4922,class,492199,subclass,0.697,needs_review,medium,False,False,False,False,-0.099,False,417.35,nic_2025
+Activity_hybrid_activity_v1,ACT-083,Freight transport by road using trucks,code,needs_review,492301,subclass,492301,subclass,0.653,needs_review,medium,False,True,True,True,-0.128,True,438.44,nic_2025
+Activity_hybrid_activity_v1,ACT-084,Warehousing and storage of frozen goods,code,needs_review,521001,subclass,521099,subclass,0.618,needs_review,medium,False,False,True,True,-0.068,False,499.31,nic_2025
+Activity_hybrid_activity_v1,ACT-085,Cold storage services for agricultural produce,code,needs_review,521001,subclass,521001,subclass,0.534,needs_review,medium,False,True,True,True,0.033,True,588.16,nic_2025
+Activity_hybrid_activity_v1,ACT-086,Courier and local parcel delivery services,needs_review,needs_review,,,532002,subclass,0.607,needs_review,medium,False,,,,0.098,,516.95,nic_2025
+Activity_hybrid_activity_v1,ACT-087,Hotel accommodation with daily housekeeping,code,needs_review,551001,subclass,551001,subclass,0.625,needs_review,medium,False,True,True,True,0.05,True,556.48,nic_2025
+Activity_hybrid_activity_v1,ACT-088,Operation of a restaurant serving meals,code,needs_review,561001,subclass,563099,subclass,0.542,needs_review,medium,False,False,True,True,0.026,False,468.89,nic_2025
+Activity_hybrid_activity_v1,ACT-089,Preparation and serving of food at a takeaway outlet,needs_review,needs_review,,,563099,subclass,0.531,needs_review,medium,False,,,,0.029,,556.78,nic_2025
+Activity_hybrid_activity_v1,ACT-090,Catering services for weddings and corporate events,code,needs_review,562100,subclass,562100,subclass,0.58,needs_review,medium,False,True,True,True,0.023,True,526.16,nic_2025
+Activity_hybrid_activity_v1,ACT-091,Software development and custom application programming,needs_review,needs_review,,,621100,subclass,0.564,needs_review,medium,False,,,,0.094,,541.75,nic_2025
+Activity_hybrid_activity_v1,ACT-092,Development of mobile applications,needs_review,needs_review,,,722003,subclass,0.528,needs_review,medium,False,,,,0.017,,464.77,nic_2025
+Activity_hybrid_activity_v1,ACT-093,Information technology consulting and systems integration,code,needs_review,622001,subclass,629099,subclass,0.549,needs_review,medium,False,False,False,False,-0.014,False,573.97,nic_2025
+Activity_hybrid_activity_v1,ACT-094,Data processing and hosting services,code,needs_review,631003,subclass,631099,subclass,0.675,needs_review,medium,False,False,True,True,-0.079,False,514.48,nic_2025
+Activity_hybrid_activity_v1,ACT-095,Operation of an online marketplace platform,needs_review,needs_review,,,479001,subclass,0.557,needs_review,medium,False,,,,0.043,,595.08,nic_2025
+Activity_hybrid_activity_v1,ACT-096,Telecommunication services through wireless networks,needs_review,needs_review,,,612001,subclass,0.619,needs_review,medium,False,,,,0.049,,596.92,nic_2025
+Activity_hybrid_activity_v1,ACT-097,Commercial banking services,code,needs_review,641901,subclass,801101,subclass,0.601,needs_review,medium,False,False,False,True,0.053,False,554.66,nic_2025
+Activity_hybrid_activity_v1,ACT-098,Insurance services for motor vehicles,code,needs_review,651203,subclass,651203,subclass,0.755,needs_review,medium,False,True,True,True,0.108,True,495.69,nic_2025
+Activity_hybrid_activity_v1,ACT-099,Real estate agency and brokerage activities,needs_review,needs_review,,,682901,subclass,0.645,needs_review,medium,False,,,,-0.088,,567.94,nic_2025
+Activity_hybrid_activity_v1,ACT-100,Architectural design and consultancy services,code,needs_review,7110,class,692003,subclass,0.58,needs_review,medium,False,False,True,True,-0.022,False,509.36,nic_2025
+Activity_hybrid_activity_v1,ACT-101,Engineering consultancy for infrastructure projects,code,needs_review,711003,subclass,429099,subclass,0.552,needs_review,medium,False,False,False,False,-0.231,False,597.13,nic_2025
+Activity_hybrid_activity_v1,ACT-102,"Accounting, bookkeeping and auditing services",code,needs_review,6920,class,692001,subclass,0.827,needs_review,medium,False,False,True,True,0.113,False,475.44,nic_2025
+Activity_hybrid_activity_v1,ACT-103,Advertising agency services and campaign management,needs_review,needs_review,,,731003,subclass,0.548,needs_review,medium,False,,,,0.027,,518.49,nic_2025
+Activity_hybrid_activity_v1,ACT-104,Market research and public opinion polling,code,needs_review,7320,class,7320,class,0.926,needs_review,medium,False,True,True,True,0.051,True,527.06,nic_2025
+Activity_hybrid_activity_v1,ACT-105,Private general medical clinic,code,needs_review,862001,subclass,862001,subclass,0.687,needs_review,medium,False,True,True,True,0.142,True,484.46,nic_2025
+Activity_hybrid_activity_v1,ACT-106,Dental practice providing outpatient treatment,code,needs_review,862003,subclass,862099,subclass,0.553,needs_review,medium,False,False,True,True,-0.015,False,505.11,nic_2025
+Activity_hybrid_activity_v1,ACT-107,Diagnostic imaging and medical laboratory services,code,needs_review,869901,subclass,712006,subclass,0.557,needs_review,medium,False,False,True,True,0.005,False,768.76,nic_2025
+Activity_hybrid_activity_v1,ACT-108,Hospital activities with inpatient facilities,code,needs_review,861001,subclass,861001,subclass,0.669,needs_review,medium,False,True,True,True,0.003,True,900.09,nic_2025
+Activity_hybrid_activity_v1,ACT-109,Veterinary services for domestic animals,needs_review,needs_review,,,749103,subclass,0.541,needs_review,medium,False,,,,0.0,,641.06,nic_2025
+Activity_hybrid_activity_v1,ACT-110,Primary education provided by a private school,code,needs_review,8520,class,552002,subclass,0.547,needs_review,medium,False,False,True,True,-0.061,False,424.52,nic_2025
+Activity_hybrid_activity_v1,ACT-111,Coaching classes for competitive examinations,needs_review,needs_review,,,855903,subclass,0.53,needs_review,medium,False,,,,0.047,,530.58,nic_2025
+Activity_hybrid_activity_v1,ACT-112,Technical and vocational training in computer skills,needs_review,needs_review,,,855905,subclass,0.532,needs_review,medium,False,,,,0.004,,514.38,nic_2025
+Activity_hybrid_activity_v1,ACT-113,University-level higher education,needs_review,needs_review,,,853300,subclass,0.58,needs_review,medium,False,,,,0.067,,342.82,nic_2025
+Activity_hybrid_activity_v1,ACT-114,Building construction of residential houses,code,needs_review,4100,class,410002,subclass,0.638,needs_review,medium,False,False,True,True,-0.174,False,479.72,nic_2025
+Activity_hybrid_activity_v1,ACT-115,Construction of commercial office buildings,code,needs_review,4100,class,681002,subclass,0.579,needs_review,medium,False,False,True,True,-0.036,False,568.17,nic_2025
+Activity_hybrid_activity_v1,ACT-116,Road and highway construction,code,needs_review,4210,class,421099,subclass,0.629,needs_review,medium,False,False,True,True,-0.186,False,453.99,nic_2025
+Activity_hybrid_activity_v1,ACT-117,Electrical installation in buildings,code,needs_review,432101,subclass,432101,subclass,0.585,needs_review,medium,False,True,True,True,-0.103,True,520.84,nic_2025
+Activity_hybrid_activity_v1,ACT-118,Plumbing and sanitary installation,code,needs_review,432201,subclass,432299,subclass,0.6,needs_review,medium,False,False,True,True,-0.066,False,416.7,nic_2025
+Activity_hybrid_activity_v1,ACT-119,Painting of buildings and other construction finishing work,code,needs_review,433003,subclass,433099,subclass,0.611,needs_review,medium,False,False,True,True,0.049,False,473.23,nic_2025
+Activity_hybrid_activity_v1,ACT-120,Repair of computers and peripheral equipment,needs_review,needs_review,,,461005,subclass,0.576,needs_review,medium,False,,,,-0.178,,552.39,nic_2025
+Activity_hybrid_activity_v1,ACT-121,Repair of household electrical appliances,needs_review,needs_review,,,772901,subclass,0.604,needs_review,medium,False,,,,-0.094,,843.15,nic_2025
+Activity_hybrid_activity_v1,ACT-122,Repair of mobile phones and communication devices,needs_review,needs_review,,,951001,subclass,0.423,needs_review,medium,False,,,,-0.184,,745.83,nic_2025
+Activity_hybrid_activity_v1,ACT-123,Washing and dry-cleaning of clothes,code,needs_review,9610,class,282699,subclass,0.59,needs_review,medium,False,False,True,True,-0.017,False,1146.71,nic_2025
+Activity_hybrid_activity_v1,ACT-124,Hairdressing and beauty salon services,code,needs_review,962100,subclass,962201,subclass,0.542,needs_review,medium,False,False,True,True,-0.226,False,1181.53,nic_2025
+Activity_hybrid_activity_v1,ACT-125,Security services provided by private agencies,code,needs_review,801102,subclass,552002,subclass,0.593,needs_review,medium,False,False,True,True,0.011,False,1009.95,nic_2025
+Activity_hybrid_activity_v1,ACT-126,Cleaning of offices and commercial buildings,code,needs_review,812100,subclass,812100,subclass,0.595,needs_review,medium,False,True,True,True,-0.033,True,876.67,nic_2025
+Activity_hybrid_activity_v1,ACT-127,Call centre and customer support operations,code,needs_review,822000,subclass,822000,subclass,0.581,needs_review,medium,False,True,True,True,0.255,True,907.11,nic_2025
+Activity_hybrid_activity_v1,ACT-128,Activities of non-governmental social service organisations,needs_review,needs_review,,,841200,subclass,0.564,needs_review,medium,False,,,,0.02,,846.69,nic_2025
+Activity_hybrid_activity_v1,ACT-129,Operation of sports facilities and fitness centres,needs_review,needs_review,,,931199,subclass,0.634,needs_review,medium,False,,,,-0.116,,642.23,nic_2025
+Activity_hybrid_activity_v1,ACT-130,Motion picture production for cinema and streaming platforms,code,needs_review,5911,class,591199,subclass,0.558,needs_review,medium,False,False,True,True,-0.018,False,668.85,nic_2025
+Activity_hybrid_activity_v1,ACT-131,Photography services for commercial clients,code,needs_review,742001,subclass,742001,subclass,0.574,needs_review,medium,False,True,True,True,0.032,True,518.9,nic_2025
+Activity_hybrid_activity_v1,ACT-132,Repair and maintenance of industrial machinery,code,code,3312,class,3312,class,0.842,auto_matched,high,True,True,True,True,0.113,True,312.89,nic_2025
+Activity_hybrid_activity_v1,ACT-133,Manufacture of jewellery from gold and precious metals,code,needs_review,321101,subclass,321101,subclass,0.709,needs_review,medium,False,True,True,True,0.099,True,579.78,nic_2025
+Activity_hybrid_activity_v1,ACT-134,Manufacture of toys and games,code,code,3240,class,3240,class,1.0,auto_matched,high,True,True,True,True,0.121,True,332.52,nic_2025
+Activity_hybrid_activity_v1,ACT-135,Manufacture of medical and dental instruments,code,needs_review,3250,class,3250,class,0.934,needs_review,medium,False,True,True,True,0.035,True,752.33,nic_2025
+Activity_hybrid_activity_v1,ACT-136,Manufacture of ceramic tiles,needs_review,needs_review,,,239102,subclass,0.737,needs_review,medium,False,,,,0.067,,821.58,nic_2025
+Activity_hybrid_activity_v1,ACT-137,Manufacture of animal feed,code,needs_review,1080,class,108099,subclass,0.878,needs_review,medium,False,False,True,True,-0.039,False,603.27,nic_2025
+Activity_hybrid_activity_v1,ACT-138,Manufacture of tea through blending and packaging,needs_review,needs_review,,,107601,subclass,0.629,needs_review,medium,False,,,,0.174,,712.96,nic_2025
+Activity_hybrid_activity_v1,ACT-139,Manufacture of coffee products and instant coffee,code,needs_review,107602,subclass,107602,subclass,0.603,needs_review,medium,False,True,True,True,0.064,True,606.8,nic_2025
+Activity_hybrid_activity_v1,ACT-140,Growing of mushrooms under controlled conditions,code,needs_review,011307,subclass,016303,subclass,0.546,needs_review,medium,False,False,True,True,0.001,False,723.96,nic_2025
+Activity_hybrid_activity_v1,ACT-141,Planting and maintenance of gardens and landscape areas,code,needs_review,813000,subclass,813000,subclass,0.562,needs_review,medium,False,True,True,True,0.009,True,1733.95,nic_2025

@@ -496,16 +496,23 @@ def get_metadata_group_classifications(conn, metadata_id):
     if not isinstance(classifications, dict):
         classifications = {}
 
-    if not classifications:
+    try:
+        linked = _classifications_from_linked_datasets(conn, metadata_id) or {}
+    except Exception as exc:
         try:
-            classifications = _classifications_from_linked_datasets(conn, metadata_id) or {}
-        except Exception as exc:
-            try:
-                conn.rollback()
-            except Exception:
-                pass
-            print(f"[catalogue] rebuild classifications failed for {metadata_id}: {exc}")
-            classifications = {}
+            conn.rollback()
+        except Exception:
+            pass
+        print(f"[catalogue] rebuild classifications failed for {metadata_id}: {exc}")
+        linked = {}
+
+    # Group JSON alone can miss labels that only one sibling table kept
+    # (same-named Description across sheets). Union linked row/dataset lists
+    # while preserving steward-filled codes already on the group.
+    if classifications and linked:
+        classifications = _union_classification_maps(linked, classifications)
+    elif not classifications:
+        classifications = linked
 
     classifications = _filter_classification_dict(classifications)
 
@@ -750,8 +757,13 @@ def get_recent_classification_columns(conn, user_email, limit=12):
 
 
 def _classifications_from_linked_datasets(conn, metadata_id):
-    """If the metadata group was saved with empty classifications (LLM skipped),
-    rebuild them from per-dataset JSON and, failing that, from stored rows."""
+    """Rebuild group dimensions from per-dataset JSON plus stored rows.
+
+    Dataset JSON may omit a same-named column on one table (e.g. Description
+    dropped as free-text on sheet 1 while sheet 2 kept it). Row scan pools
+    every table first so both sheets contribute labels; filled codes from
+    dataset JSON still win when the same value appears in both.
+    """
     merged = {}
     with conn.cursor() as cur:
         cur.execute(
@@ -772,21 +784,32 @@ def _classifications_from_linked_datasets(conn, metadata_id):
                     if key and key not in keys:
                         keys.add(key)
                         bucket.append(e)
-        if merged:
-            # Strip identifiers (RecordID etc.) persisted before the categorical filter.
-            return _filter_classification_dict(merged)
         cur.execute("""
-            SELECT dr.row_data
+            SELECT d.dataset_id, dr.row_data
             FROM datasets d
             JOIN dataset_rows dr ON dr.dataset_id = d.dataset_id
             WHERE d.metadata_id = %s
             ORDER BY d.dataset_id, dr.row_index
         """, (metadata_id,))
-        rows = [r[0] or {} for r in cur.fetchall()]
-    if not rows:
+        by_ds: dict[str, list] = {}
+        for dataset_id, row_data in cur.fetchall():
+            by_ds.setdefault(str(dataset_id), []).append(row_data or {})
+    from_rows = {}
+    if by_ds:
+        tables = []
+        for rows in by_ds.values():
+            if not rows:
+                continue
+            cols = list(rows[0].keys()) if isinstance(rows[0], dict) else []
+            if cols:
+                tables.append({"columns": cols, "rows": rows})
+        if tables:
+            from_rows = _classifications_from_table_data(tables) or {}
+    combined = _union_classification_maps(from_rows, merged)
+    if not combined:
         return {}
-    cols = list(rows[0].keys())
-    return _classifications_from_table_data([{"columns": cols, "rows": rows}])
+    # Strip identifiers (RecordID etc.) persisted before the categorical filter.
+    return _filter_classification_dict(combined)
 
 
 def _normalize_classification_values(vals) -> list:
@@ -828,6 +851,44 @@ def _normalize_classification_values(vals) -> list:
     return out
 
 
+def _union_classification_maps(*maps: dict) -> dict:
+    """Union classification maps by column name; prefer filled code/definition."""
+    out: dict[str, list] = {}
+    seen: dict[str, set] = {}
+    for cls in maps:
+        for name, entries in (cls or {}).items():
+            key_name = str(name)
+            bucket = out.setdefault(key_name, [])
+            keys = seen.setdefault(key_name, set())
+            for e in _normalize_classification_values(entries):
+                val_key = str(e.get("value") or e.get("code") or "").strip().lower()
+                if not val_key:
+                    continue
+                if val_key not in keys:
+                    keys.add(val_key)
+                    bucket.append(e)
+                    continue
+                # Upgrade a seed row when a later map has a filled code/definition.
+                for i, prior in enumerate(bucket):
+                    prior_key = str(
+                        prior.get("value") or prior.get("code") or ""
+                    ).strip().lower()
+                    if prior_key != val_key:
+                        continue
+                    prior_filled = bool(
+                        str(prior.get("code") or "").strip()
+                        or str(prior.get("definition") or "").strip()
+                    )
+                    new_filled = bool(
+                        str(e.get("code") or "").strip()
+                        or str(e.get("definition") or "").strip()
+                    )
+                    if new_filled and not prior_filled:
+                        bucket[i] = e
+                    break
+    return out
+
+
 def _classifications_from_table_data(tables):
     """Treat categorical (non-numeric label) columns as classification dimensions.
 
@@ -836,8 +897,13 @@ def _classifications_from_table_data(tables):
 
     Skips TOC/index tables and serial/contents/page/identifier/free-text
     columns so the Classify UI only shows true categorical chips.
+
+    Same-named columns across tables (e.g. two ``Description`` stubs) are
+    pooled first, then keep/drop runs once on the union — so one sheet's
+    free-text false-negative cannot drop the other sheet's labels.
     """
-    merged = {}
+    # name → {values, seen, n_non_empty, n_label, display_name}
+    buckets: dict[str, dict] = {}
     for table in tables or []:
         if _looks_like_index_or_toc_table(table):
             continue
@@ -846,9 +912,17 @@ def _classifications_from_table_data(tables):
         for col in columns:
             if _looks_like_non_classification_column_name(col):
                 continue
-            values, seen = [], set()
-            n_non_empty = 0
-            n_label = 0
+            name = re.sub(r"\s+", "_", str(col).strip()) or str(col)
+            bucket = buckets.get(name)
+            if bucket is None:
+                bucket = {
+                    "display": name,
+                    "values": [],
+                    "seen": set(),
+                    "n_non_empty": 0,
+                    "n_label": 0,
+                }
+                buckets[name] = bucket
             for row in rows:
                 if isinstance(row, dict):
                     raw = row.get(col)
@@ -865,29 +939,28 @@ def _classifications_from_table_data(tables):
                     s = str(raw).strip()
                 if not s:
                     continue
-                n_non_empty += 1
+                bucket["n_non_empty"] += 1
                 # Pure numerics are measures, not category labels.
                 if _is_numeric_cell(s):
                     continue
-                n_label += 1
+                bucket["n_label"] += 1
                 key = s.lower()
-                if key in seen:
+                if key in bucket["seen"]:
                     continue
-                seen.add(key)
-                values.append({"code": "", "value": s, "definition": None})
-            if not _should_keep_classification_column(
-                col, values, n_non_empty, n_label=n_label
-            ):
-                continue
-            name = re.sub(r"\s+", "_", str(col).strip()) or str(col)
-            if name not in merged:
-                merged[name] = values
-            else:
-                existing = {(e.get("value") or "").lower() for e in merged[name]}
-                for e in values:
-                    if (e["value"] or "").lower() not in existing:
-                        merged[name].append(e)
-                        existing.add((e["value"] or "").lower())
+                bucket["seen"].add(key)
+                bucket["values"].append({"code": "", "value": s, "definition": None})
+
+    merged = {}
+    for name, bucket in buckets.items():
+        values = bucket["values"]
+        if not _should_keep_classification_column(
+            name,
+            values,
+            bucket["n_non_empty"],
+            n_label=bucket["n_label"],
+        ):
+            continue
+        merged[bucket["display"]] = values
     return _collapse_near_duplicate_dimensions(merged)
 
 
