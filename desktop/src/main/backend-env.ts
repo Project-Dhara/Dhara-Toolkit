@@ -162,7 +162,10 @@ export function buildBackendEnv(
     // Client poll budget after claim; worker max must stay higher for late done-cache.
     DHARA_NCO_MATCH_TIMEOUT_SEC: '600',
     DHARA_NCO_WORKER_MAX_SEC: '720',
-    DHARA_NCO_CHILD_IDLE_SEC: '240',
+    DHARA_NCO_CHILD_IDLE_SEC: '7200',
+    // Prefer Console extract over Suggest: do not start NCO while extract is
+    // queued; cancel in-flight Suggest after this many seconds (0 = never).
+    DHARA_EXTRACT_PREEMPT_NCO_SEC: '90',
 
     PDF_CPU_WORKERS: String(t.pdfCpuWorkers),
     PDF_CPU_WORKERS_MAX: String(t.pdfCpuWorkersMax),
