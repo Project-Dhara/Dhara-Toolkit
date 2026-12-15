@@ -3931,7 +3931,7 @@
     "standard": "nic_2008",
     "code": "15114",
     "level": "subclass",
-    "title": "Scraping, currying, tanning, bleaching, shearing and plucking and dyeing of",
+    "title": "Scraping, currying, tanning, bleaching, shearing and plucking and dyeing of fur skins and hides with the hair on",
     "parent_code": "1511",
     "parent_level": "class"
   },
@@ -9859,7 +9859,7 @@
     "standard": "nic_2008",
     "code": "45403",
     "level": "subclass",
-    "title": "Maintenance and repair of motor cycles, mopeds, scooters and three",
+    "title": "Maintenance and repair of motor cycles, mopeds, scooters and three wheelers",
     "parent_code": "4540",
     "parent_level": "class"
   },
@@ -9891,7 +9891,7 @@
     "standard": "nic_2008",
     "code": "46101",
     "level": "subclass",
-    "title": "Activities of commission agents, brokers dealing in wholesale trade of",
+    "title": "Activities of commission agents, brokers dealing in wholesale trade of agricultural raw material, live animals, food, beverages, intoxicants and textiles",
     "parent_code": "4610",
     "parent_level": "class"
   },
@@ -9899,7 +9899,7 @@
     "standard": "nic_2008",
     "code": "46102",
     "level": "subclass",
-    "title": "Activities of commission agents dealing in wholesale trade inwood, paper,",
+    "title": "Activities of commission agents dealing in wholesale trade inwood, paper, skin, leather and fur, fuel, petroleum products, chemicals, perfumery and cosmetics, glass, minerals, ores and metals",
     "parent_code": "4610",
     "parent_level": "class"
   },
@@ -9907,7 +9907,7 @@
     "standard": "nic_2008",
     "code": "46103",
     "level": "subclass",
-    "title": "Activities of commission agents dealing in wholesale trade in machinery &",
+    "title": "Activities of commission agents dealing in wholesale trade in machinery & equipment, other than transport machinery",
     "parent_code": "4610",
     "parent_level": "class"
   },
@@ -9915,7 +9915,7 @@
     "standard": "nic_2008",
     "code": "46109",
     "level": "subclass",
-    "title": "Activities of other commission agents n.e.c. (including commission agents",
+    "title": "Activities of other commission agents n.e.c. (including commission agents working in emerging areas for wholesale trade)",
     "parent_code": "4610",
     "parent_level": "class"
   },
@@ -9947,7 +9947,7 @@
     "standard": "nic_2008",
     "code": "46202",
     "level": "subclass",
-    "title": "Wholesale of un-manufactured tobacco, paan (betel leaf), opium, ganja,",
+    "title": "Wholesale of un-manufactured tobacco, paan (betel leaf), opium, ganja, cinchona etc",
     "parent_code": "4620",
     "parent_level": "class"
   },
@@ -10507,7 +10507,7 @@
     "standard": "nic_2008",
     "code": "46691",
     "level": "subclass",
-    "title": "Wholesale of industrial chemicals,",
+    "title": "Wholesale of industrial chemicals",
     "parent_code": "4669",
     "parent_level": "class"
   },
@@ -12661,30 +12661,6 @@
     "level": "subclass",
     "title": "Radio broadcasting",
     "parent_code": "6010",
-    "parent_level": "class"
-  },
-  {
-    "standard": "nic_2008",
-    "code": "602",
-    "level": "group",
-    "title": "Television programming and broadcasting activities",
-    "parent_code": "60",
-    "parent_level": "division"
-  },
-  {
-    "standard": "nic_2008",
-    "code": "6020",
-    "level": "class",
-    "title": "Television programming and broadcasting activities",
-    "parent_code": "602",
-    "parent_level": "group"
-  },
-  {
-    "standard": "nic_2008",
-    "code": "60200",
-    "level": "subclass",
-    "title": "Television programming and broadcasting activities",
-    "parent_code": "6020",
     "parent_level": "class"
   },
   {

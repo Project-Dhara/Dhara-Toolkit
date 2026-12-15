@@ -286,8 +286,11 @@ def _classification_headers_from_codes(
 ) -> Optional[tuple[str, str]]:
     """Headers of the standard the column's filled codes belong to.
 
-    A code + matching definition scores 2, a known code alone scores 1. Ties
-    prefer the active standard, then bundled order. None when nothing matches.
+    A code + matching definition scores 2. A known code alone scores 1 only
+    when the code is longer than one character — single-digit / single-letter
+    codes (Sex ``1``, NIC section ``H``) are too ambiguous to brand a column
+    unless the definition also matches a bundled title. Ties prefer the
+    active standard, then bundled order. None when nothing matches.
     """
     if not mapping:
         return None
@@ -303,8 +306,14 @@ def _classification_headers_from_codes(
         score = 0
         for code, definition in pairs:
             titles = codes.get(code)
-            if titles is not None:
-                score += 2 if _norm_key(definition) in titles else 1
+            if titles is None:
+                continue
+            if _norm_key(definition) in titles:
+                score += 2
+            elif len(code) > 1:
+                # Ambiguous short codes (NCO division "1", NIC section "A")
+                # must not brand Sex / Marriage Act as NCO/NIC.
+                score += 1
         if score:
             scores[cfg_id] = score
     if not scores:
@@ -406,10 +415,18 @@ def _preferred_pair_bases(
     Integrated standards keep branded LGD/NCO/NIC headers. Manual / Fill-with-AI
     columns always use ``Code ({leaf})`` / ``Definition ({leaf})``.
     ``bracket_generics`` is kept for call-site compatibility (always treated as True).
+
+    Column leaf names that are not Industry/Occupation (e.g. ``Description``) still
+    get NIC/NCO branded headers when the filled codes match a bundled standard.
     """
+    _ = bracket_generics
     std = _standard_headers_for(col, mapping)
     if std:
         return std
+    # Codes may belong to NIC/NCO even when the leaf is not named Industry/Occupation.
+    from_codes = _classification_headers_from_codes(mapping)
+    if from_codes:
+        return from_codes
     return _generic_bracket_headers(col)
 
 
@@ -470,8 +487,8 @@ def append_code_definition_columns(
     Original column order is preserved. Values are filled by matching each
     row's source cell against the classification code list (case-insensitive).
     Classification keys match leaf names after normalizing spaces/underscores.
-    Headers: branded LGD/NCO for integrated standards; otherwise
-    ``Code ({col})`` / ``Definition ({col})`` for manual / Fill-with-AI columns.
+    Headers: branded LGD / NCO / NIC when the column name or filled codes match
+    an integrated standard; otherwise ``Code ({col})`` / ``Definition ({col})``.
     """
     lookups_by_norm = _lookups_by_norm(classifications)
     if not lookups_by_norm or not columns:

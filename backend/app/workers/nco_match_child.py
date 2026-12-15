@@ -6,6 +6,8 @@ Sentinel ``None`` asks the child to exit cleanly.
 from __future__ import annotations
 
 import logging
+import os
+import time
 import traceback
 from typing import Any
 
@@ -22,6 +24,20 @@ def run_child_loop(in_q: Any, out_q: Any) -> None:
 
     ensure_runtime_config()
     logger.info("NCO child started")
+
+    # Warm EmbeddingGemma (or configured model) so the first Suggest is not the loader.
+    if (os.environ.get("NCO_EMBEDDING_MODEL") or "").strip():
+        try:
+            from app.services.classification.nco_embedder import load_embedder
+
+            t0 = time.perf_counter()
+            load_embedder()
+            logger.info(
+                "NCO child embedder warmup done in %.1fs",
+                time.perf_counter() - t0,
+            )
+        except Exception:
+            logger.exception("NCO child embedder warmup failed (will retry on first job)")
 
     while True:
         try:

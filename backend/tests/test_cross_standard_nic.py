@@ -41,33 +41,50 @@ def _load_nic(config):
         )
         for n in raw_nodes
     ]
-    # Map to storage rows for pipeline (leaf code column is standard-specific).
-    leaf_code_col = {
-        "nic_2008": "NIC_2008_Code",
-        "nic_2025": "NIC_2025_Code",
-    }.get(config.id, "NCO_2015_Code")
+    # NIC-native headers map into NCO-shaped storage slots.
     rows = []
     for r in leaves:
-        code = (
-            r.get(leaf_code_col)
-            or r.get("NIC_2008_Code")
-            or r.get("NIC_2025_Code")
-            or r.get("NCO_2015_Code")
-            or ""
-        )
-        title = r.get("Occupation_Title") or r.get("Industry_Title") or ""
-        rows.append({
-            "nco_code": code,
-            "occupation_title": title,
-            "division_code": r["Division_Code"],
-            "division_title": r["Division_Title"],
-            "subdivision_code": r["SubDivision_Code"],
-            "subdivision_title": r["SubDivision_Title"],
-            "group_code": r["Group_Code"],
-            "group_title": r["Group_Title"],
-            "family_code": r["Family_Code"],
-            "family_title": r["Family_Title"],
-        })
+        nic_native = bool(r.get("Section_Code") and r.get("Sub_Class_Code"))
+        if nic_native:
+            code = r.get("Sub_Class_Code") or ""
+            title = r.get("Sub_Class_Title") or r.get("Industry_Title") or ""
+            rows.append({
+                "nco_code": code,
+                "occupation_title": title,
+                "division_code": r.get("Section_Code") or "",
+                "division_title": r.get("Section_Title") or "",
+                "subdivision_code": r.get("Division_Code") or "",
+                "subdivision_title": r.get("Division_Title") or "",
+                "group_code": r.get("Group_Code") or "",
+                "group_title": r.get("Group_Title") or "",
+                "family_code": r.get("Class_Code") or "",
+                "family_title": r.get("Class_Title") or "",
+            })
+        else:
+            leaf_code_col = {
+                "nic_2008": "NIC_2008_Code",
+                "nic_2025": "NIC_2025_Code",
+            }.get(config.id, "NCO_2015_Code")
+            code = (
+                r.get(leaf_code_col)
+                or r.get("NIC_2008_Code")
+                or r.get("NIC_2025_Code")
+                or r.get("NCO_2015_Code")
+                or ""
+            )
+            title = r.get("Occupation_Title") or r.get("Industry_Title") or ""
+            rows.append({
+                "nco_code": code,
+                "occupation_title": title,
+                "division_code": r["Division_Code"],
+                "division_title": r["Division_Title"],
+                "subdivision_code": r["SubDivision_Code"],
+                "subdivision_title": r["SubDivision_Title"],
+                "group_code": r["Group_Code"],
+                "group_title": r["Group_Title"],
+                "family_code": r["Family_Code"],
+                "family_title": r["Family_Title"],
+            })
     return rows, nodes
 
 
@@ -172,11 +189,24 @@ def test_smoke_match_wheat_under_nic_2025_index():
 
 
 def test_nic_suggest_returns_canonical_levels_for_parent_and_leaf_titles():
-    """Section/division/class/subclass titles → correct NIC level + standard_id."""
+    """Division/class/subclass titles → correct NIC level + standard_id.
+
+    Section letter codes are not valid Suggest matches (NIC deepest/section
+    policy); a Section title must not return a letter Section primary.
+    """
     rows, nodes = _load_nic(NIC_2008)
     _activate(NIC_2008, rows, nodes)
+    section_title = rows[0]["division_title"]
+    section_result = matching.match_occupation(
+        conn=object(), occupation_text=section_title, extractor=None
+    )
+    assert section_result is not None, section_title
+    assert section_result.get("standard_id") == "nic_2008", section_title
+    assert section_result.get("level") != "section", section_title
+    section_code = str(section_result.get("code") or "")
+    assert not (section_code.isalpha() and len(section_code) == 1), section_title
+
     cases = [
-        (rows[0]["division_title"], "section", 1),  # letter section code
         (rows[0]["subdivision_title"], "division", 2),
         (rows[0]["family_title"], "class", 4),
         (rows[0]["occupation_title"], "subclass", 5),
@@ -189,10 +219,7 @@ def test_nic_suggest_returns_canonical_levels_for_parent_and_leaf_titles():
         assert result.get("standard_id") == "nic_2008", title
         assert result.get("level") == expect_level, (title, result.get("level"))
         code = str(result.get("code") or "")
-        if expect_level == "section":
-            assert code.isalpha() and len(code) == 1
-        else:
-            assert code.isdigit() and len(code) == code_len
+        assert code.isdigit() and len(code) == code_len
 
 
 def test_nco_slot_remap_unchanged_for_division_and_occupation():

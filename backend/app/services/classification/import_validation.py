@@ -84,17 +84,22 @@ def validate_import(
     standard_id: str | None = None,
 ) -> ValidationReport:
     """Validate leaves + hierarchy nodes before activation."""
+    from app.services.classification.code_text import raw_code_text, raw_title_text
+
     report = ValidationReport()
     sid = standard_id or config.id
     leaf_level = config.leaf_level
+    levels = list(config.levels)
+    level_index = {lv: i for i, lv in enumerate(levels)}
+    root_level = levels[0] if levels else None
 
     # --- Leaves ---
     report.source_leaf_count = len(leaf_rows)
     codes: List[str] = []
     leaf_by_code: Dict[str, dict] = {}
     for row in leaf_rows:
-        code = str(row.get("code") or row.get("nco_code") or "").strip()
-        title = str(row.get("title") or row.get("occupation_title") or "").strip()
+        code = raw_code_text(row.get("code") or row.get("nco_code"))
+        title = raw_title_text(row.get("title") or row.get("occupation_title"))
         if not code:
             report.missing_titles.append("(empty code)")
             continue
@@ -110,33 +115,49 @@ def validate_import(
     report.unique_leaf_codes = len(set(codes))
     report.duplicate_leaf_codes = sorted(set(report.duplicate_leaf_codes))
 
-    # --- Nodes ---
-    seen_keys: Set[Tuple[str, str]] = set()
+    # --- Nodes (detect duplicate keys, conflicting titles / parents) ---
+    first_by_key: Dict[Tuple[str, str], HierarchyNode] = {}
     node_objs: List[HierarchyNode] = []
     for raw in nodes:
         if isinstance(raw, HierarchyNode):
             node = raw
         else:
+            code = raw_code_text(raw.get("code")) or str(raw.get("code") or "").strip()
+            title = raw_title_text(raw.get("title")) or ""
+            parent_code_raw = raw.get("parent_code")
+            parent_level_raw = raw.get("parent_level")
             node = HierarchyNode(
                 standard_id=str(raw.get("standard_id") or raw.get("standard") or sid),
-                code=str(raw["code"]),
+                code=code,
                 level=str(raw["level"]),
-                title=str(raw.get("title") or ""),
-                parent_code=(
-                    str(raw["parent_code"])
-                    if raw.get("parent_code") not in (None, "")
-                    else None
-                ),
+                title=title,
+                parent_code=raw_code_text(parent_code_raw),
                 parent_level=(
-                    str(raw["parent_level"])
-                    if raw.get("parent_level") not in (None, "")
+                    str(parent_level_raw).strip()
+                    if parent_level_raw not in (None, "")
                     else None
                 ),
             )
         key = (node.level, node.code)
-        if key in seen_keys:
+        prior = first_by_key.get(key)
+        if prior is not None:
             report.duplicate_nodes.append(f"{node.level}:{node.code}")
-        seen_keys.add(key)
+            if (prior.title or "") != (node.title or ""):
+                report.structural_errors.append(
+                    f"Conflicting titles for {node.level}:{node.code}: "
+                    f"{prior.title!r} vs {node.title!r}"
+                )
+            if (prior.parent_level, prior.parent_code) != (
+                node.parent_level,
+                node.parent_code,
+            ):
+                report.structural_errors.append(
+                    f"Conflicting parents for {node.level}:{node.code}: "
+                    f"({prior.parent_level}:{prior.parent_code}) vs "
+                    f"({node.parent_level}:{node.parent_code})"
+                )
+            continue
+        first_by_key[key] = node
         if not node.title:
             report.missing_titles.append(f"{node.level}:{node.code}")
         if not config.validate_code(node.level, node.code):
@@ -144,29 +165,50 @@ def validate_import(
         node_objs.append(node)
 
     registry = build_registry(node_objs, config, standard_id=sid)
-    # Parent existence / cycles are structural. Prefix mismatches are warnings
-    # only — parent_code remains authoritative (known NIC catalogue quirks).
+    # Parent existence / preceding-level / cycles are structural. Prefix
+    # mismatches are warnings only — parent_code remains authoritative.
     for node in registry.nodes.values():
-        if node.parent_code or node.parent_level:
+        is_root = root_level is not None and node.level == root_level
+        if is_root:
+            if node.parent_code or node.parent_level:
+                report.structural_errors.append(
+                    f"Root {node.level}:{node.code} must not have a parent"
+                )
+        elif not node.parent_code and not node.parent_level:
+            report.missing_parent_nodes.append(
+                f"Orphan {node.level}:{node.code} (no parent)"
+            )
+        else:
             if not node.parent_code or not node.parent_level:
                 report.missing_parent_nodes.append(
                     f"Incomplete parent on {node.level}:{node.code}"
                 )
-                continue
-            parent = registry.resolve_parent(node)
-            if parent is None:
-                report.missing_parent_nodes.append(
-                    f"Missing parent ({node.parent_level}:{node.parent_code}) "
-                    f"for {node.level}:{node.code}"
+            else:
+                idx = level_index.get(node.level)
+                expected_parent_level = (
+                    levels[idx - 1] if idx is not None and idx > 0 else None
                 )
-                continue
-            if not optional_prefix_ok(
-                parent.level, parent.code, node.level, node.code, config
-            ):
-                report.warnings.append(
-                    f"Prefix mismatch {parent.level}:{parent.code} → "
-                    f"{node.level}:{node.code} (parent_code still authoritative)"
-                )
+                if (
+                    expected_parent_level is not None
+                    and node.parent_level != expected_parent_level
+                ):
+                    report.structural_errors.append(
+                        f"Parent level for {node.level}:{node.code} must be "
+                        f"{expected_parent_level}, got {node.parent_level}"
+                    )
+                parent = registry.resolve_parent(node)
+                if parent is None:
+                    report.missing_parent_nodes.append(
+                        f"Missing parent ({node.parent_level}:{node.parent_code}) "
+                        f"for {node.level}:{node.code}"
+                    )
+                elif not optional_prefix_ok(
+                    parent.level, parent.code, node.level, node.code, config
+                ):
+                    report.warnings.append(
+                        f"Prefix mismatch {parent.level}:{parent.code} → "
+                        f"{node.level}:{node.code} (parent_code still authoritative)"
+                    )
         # Cycle detection
         seen_cycle: Set[Tuple[str, str]] = set()
         current = node
@@ -183,6 +225,23 @@ def validate_import(
                 break
             current = parent
 
+    # Every leaf must resolve upward through the full preceding-level chain.
+    if levels:
+        for code in leaf_by_code:
+            node = registry.get(leaf_level, code)
+            if node is None:
+                continue
+            current = node
+            for expected_level in reversed(levels):
+                if current is None or current.level != expected_level:
+                    report.structural_errors.append(
+                        f"Leaf {code} does not resolve upward through {expected_level}"
+                    )
+                    break
+                if current.level == root_level:
+                    break
+                current = registry.resolve_parent(current)
+
     reachable = _reachable(registry)
     for key, node in registry.nodes.items():
         if key not in reachable:
@@ -191,7 +250,7 @@ def validate_import(
     # --- Leaf ↔ node sync ---
     for code, row in leaf_by_code.items():
         node = registry.get(leaf_level, code)
-        title = str(row.get("title") or row.get("occupation_title") or "").strip()
+        title = raw_title_text(row.get("title") or row.get("occupation_title")) or ""
         if node is None:
             report.leaf_node_mismatches.append(f"leaf {code} has no {leaf_level} node")
         elif node.title != title:
@@ -224,4 +283,6 @@ def validate_import(
     report.missing_titles = sorted(set(report.missing_titles))
     report.unreachable_nodes = sorted(set(report.unreachable_nodes))
     report.leaf_node_mismatches = sorted(set(report.leaf_node_mismatches))
+    report.structural_errors = sorted(set(report.structural_errors))
+    report.missing_parent_nodes = sorted(set(report.missing_parent_nodes))
     return report

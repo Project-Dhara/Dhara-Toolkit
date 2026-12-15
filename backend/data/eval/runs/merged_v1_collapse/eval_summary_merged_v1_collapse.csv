@@ -1,0 +1,489 @@
+run_id,row_id,input_text,expected_outcome,predicted_outcome,expected_code,expected_level,best_candidate_code,best_candidate_level,best_candidate_score,status,confidence,auto_fill,gold_at_1,gold_at_5,gold_at_10,score_margin,match_ok,latency_ms,standard
+merged_v1_collapse,POS-001,Growing of tea,code,code,012701,subclass,012701,subclass,1.0,exact_match,high,True,True,True,True,,True,5.55,nic_2025
+merged_v1_collapse,POS-002,Tea plantation and cultivation,code,needs_review,012701,subclass,012701,subclass,0.545,needs_review,medium,False,True,True,True,0.005,True,22969.63,nic_2025
+merged_v1_collapse,POS-003,tea cultivation,code,needs_review,012701,subclass,012701,subclass,0.603,needs_review,medium,False,True,True,True,0.015,True,682.21,nic_2025
+merged_v1_collapse,POS-004,Growing of gram,code,code,011104,subclass,011104,subclass,1.0,exact_match,high,True,True,True,True,,True,0.29,nic_2025
+merged_v1_collapse,POS-005,Chickpea farming,code,needs_review,011104,subclass,032201,subclass,0.549,needs_review,medium,False,False,False,False,-0.058,False,416.85,nic_2025
+merged_v1_collapse,POS-006,gram cultivation,code,needs_review,011104,subclass,011104,subclass,0.599,needs_review,medium,False,True,True,True,0.32,True,478.47,nic_2025
+merged_v1_collapse,POS-007,Rearing of poultry for egg production,code,needs_review,014601,subclass,016200,subclass,0.553,needs_review,medium,False,False,False,True,0.033,False,563.29,nic_2025
+merged_v1_collapse,POS-008,Poultry farming for eggs,code,needs_review,014601,subclass,014601,subclass,0.624,needs_review,medium,False,True,True,True,0.027,True,571.55,nic_2025
+merged_v1_collapse,POS-009,poultry egg farming,code,needs_review,014601,subclass,032201,subclass,0.52,needs_review,medium,False,False,False,False,-0.033,False,521.0,nic_2025
+merged_v1_collapse,POS-010,Fishing on a commercial basis in estuaries,code,code,031102,subclass,031102,subclass,1.0,exact_match,high,True,True,True,True,,True,0.19,nic_2025
+merged_v1_collapse,POS-011,Commercial estuary fishing,code,needs_review,031102,subclass,031102,subclass,0.642,needs_review,medium,False,True,True,True,0.038,True,545.69,nic_2025
+merged_v1_collapse,POS-012,estuary fishing,code,needs_review,031102,subclass,139405,subclass,0.575,needs_review,medium,False,False,False,True,-0.112,False,522.03,nic_2025
+merged_v1_collapse,POS-013,Gathering of wild honey,code,code,023003,subclass,023003,subclass,1.0,exact_match,high,True,True,True,True,,True,0.13,nic_2025
+merged_v1_collapse,POS-014,Wild honey collection,code,needs_review,023003,subclass,023003,subclass,0.686,needs_review,medium,False,True,True,True,0.153,True,528.77,nic_2025
+merged_v1_collapse,POS-015,honey gathering,code,needs_review,023003,subclass,023003,subclass,0.851,needs_review,medium,False,True,True,True,0.29,True,382.01,nic_2025
+merged_v1_collapse,POS-016,Opencast mining of hard coal,code,code,051001,subclass,0510,class,0.838,auto_matched,high,True,False,True,True,-0.066,False,325.27,nic_2025
+merged_v1_collapse,POS-017,Open cast coal mining,code,needs_review,051001,subclass,051001,subclass,0.596,needs_review,medium,False,True,True,True,-0.032,True,414.8,nic_2025
+merged_v1_collapse,POS-018,coal mining opencast,code,needs_review,051001,subclass,051001,subclass,0.844,needs_review,medium,False,True,True,True,0.058,True,408.37,nic_2025
+merged_v1_collapse,POS-019,Mining of aluminium ore (bauxite),code,code,072902,subclass,072902,subclass,1.0,exact_match,high,True,True,True,True,,True,0.11,nic_2025
+merged_v1_collapse,POS-020,Bauxite mining,code,needs_review,072902,subclass,072902,subclass,0.806,needs_review,medium,False,True,True,True,0.191,True,350.87,nic_2025
+merged_v1_collapse,POS-021,bauxite extraction,code,needs_review,072902,subclass,072902,subclass,0.568,needs_review,medium,False,True,True,True,-0.194,True,437.88,nic_2025
+merged_v1_collapse,POS-022,Mining of dolomite,code,code,081004,subclass,081004,subclass,1.0,exact_match,high,True,True,True,True,,True,0.08,nic_2025
+merged_v1_collapse,POS-023,Dolomite quarrying,code,needs_review,081004,subclass,081007,subclass,0.635,needs_review,medium,False,False,False,True,-0.155,False,364.88,nic_2025
+merged_v1_collapse,POS-024,dolomite mining,code,code,081004,subclass,081004,subclass,0.981,auto_matched,high,True,True,True,True,0.367,True,279.84,nic_2025
+merged_v1_collapse,POS-025,Rice milling,code,code,106101,subclass,106101,subclass,1.0,exact_match,high,True,True,True,True,,True,0.13,nic_2025
+merged_v1_collapse,POS-026,Rice mill and milling services,code,needs_review,106101,subclass,106101,subclass,0.683,needs_review,medium,False,True,True,True,0.162,True,477.31,nic_2025
+merged_v1_collapse,POS-027,rice mill,code,needs_review,106101,subclass,106101,subclass,0.611,needs_review,medium,False,True,True,True,0.014,True,290.23,nic_2025
+merged_v1_collapse,POS-028,"Manufacture of bread including burger bun Kulcha, Pao, roti and similar products",code,code,107101,subclass,107101,subclass,1.0,exact_match,high,True,True,True,True,,True,0.1,nic_2025
+merged_v1_collapse,POS-029,Bakery making bread buns and roti,code,needs_review,107101,subclass,107101,subclass,0.544,needs_review,medium,False,True,True,True,0.04,True,612.27,nic_2025
+merged_v1_collapse,POS-030,bread manufacturing,code,needs_review,107101,subclass,131207,subclass,0.568,needs_review,medium,False,False,False,True,-0.243,False,518.16,nic_2025
+merged_v1_collapse,POS-031,Grinding and processing of spices,code,code,107906,subclass,107906,subclass,1.0,exact_match,high,True,True,True,True,,True,0.08,nic_2025
+merged_v1_collapse,POS-032,Spice grinding and processing,code,code,107906,subclass,107906,subclass,0.979,auto_matched,high,True,True,True,True,0.458,True,347.38,nic_2025
+merged_v1_collapse,POS-033,masala manufacturing,code,needs_review,107906,subclass,131207,subclass,0.569,needs_review,medium,False,False,False,False,-0.217,False,499.92,nic_2025
+merged_v1_collapse,POS-034,Manufacture of mosquito net,code,code,139202,subclass,139202,subclass,1.0,exact_match,high,True,True,True,True,,True,0.13,nic_2025
+merged_v1_collapse,POS-035,Mosquito net manufacturing,code,needs_review,139202,subclass,139202,subclass,0.707,needs_review,medium,False,True,True,True,-0.091,True,632.6,nic_2025
+merged_v1_collapse,POS-036,mosquito net making,code,needs_review,139202,subclass,139202,subclass,0.69,needs_review,medium,False,True,True,True,0.423,True,511.45,nic_2025
+merged_v1_collapse,POS-037,Custom tailoring services catering to individuals/households,code,code,141006,subclass,141006,subclass,1.0,exact_match,high,True,True,True,True,,True,0.17,nic_2025
+merged_v1_collapse,POS-038,Tailoring services for individuals,code,needs_review,141006,subclass,141006,subclass,0.686,needs_review,medium,False,True,True,True,0.004,True,612.85,nic_2025
+merged_v1_collapse,POS-039,custom tailoring,code,needs_review,141006,subclass,141006,subclass,0.874,needs_review,medium,False,True,True,True,0.56,True,422.06,nic_2025
+merged_v1_collapse,POS-040,Tanning activities and finishing of leather,code,code,151102,subclass,151102,subclass,1.0,exact_match,high,True,True,True,True,,True,0.14,nic_2025
+merged_v1_collapse,POS-041,Leather tanning and finishing,code,needs_review,151102,subclass,151102,subclass,0.89,needs_review,medium,False,True,True,True,0.222,True,1168.07,nic_2025
+merged_v1_collapse,POS-042,leather tanning,code,needs_review,151102,subclass,151102,subclass,0.832,needs_review,medium,False,True,True,True,0.047,True,604.51,nic_2025
+merged_v1_collapse,POS-043,"Sawing, planing and machining of wood",code,code,161001,subclass,161001,subclass,1.0,exact_match,high,True,True,True,True,,True,0.14,nic_2025
+merged_v1_collapse,POS-044,Sawing and planing of wood,code,needs_review,161001,subclass,161001,subclass,0.888,needs_review,medium,False,True,True,True,0.177,True,524.95,nic_2025
+merged_v1_collapse,POS-045,wood sawing,code,needs_review,161001,subclass,161001,subclass,0.799,needs_review,medium,False,True,True,True,0.221,True,473.12,nic_2025
+merged_v1_collapse,POS-046,Manufacture of newsprint,code,code,170102,subclass,170102,subclass,1.0,exact_match,high,True,True,True,True,,True,0.13,nic_2025
+merged_v1_collapse,POS-047,Newsprint manufacturing,code,needs_review,170102,subclass,170102,subclass,0.622,needs_review,medium,False,True,True,True,-0.205,True,507.6,nic_2025
+merged_v1_collapse,POS-048,newsprint production,code,needs_review,170102,subclass,170102,subclass,0.603,needs_review,medium,False,True,True,True,-0.164,True,531.97,nic_2025
+merged_v1_collapse,POS-049,Printing of newspapers,code,code,181101,subclass,181101,subclass,1.0,exact_match,high,True,True,True,True,,True,0.09,nic_2025
+merged_v1_collapse,POS-050,Newspaper printing,code,code,181101,subclass,181101,subclass,0.976,auto_matched,high,True,True,True,True,0.293,True,275.0,nic_2025
+merged_v1_collapse,POS-051,newspaper printing services,code,needs_review,181101,subclass,181101,subclass,0.775,needs_review,medium,False,True,True,True,0.097,True,475.76,nic_2025
+merged_v1_collapse,POS-052,Manufacture of urea,code,code,201201,subclass,201201,subclass,1.0,exact_match,high,True,True,True,True,,True,0.08,nic_2025
+merged_v1_collapse,POS-053,Urea manufacturing,code,needs_review,201201,subclass,201201,subclass,0.618,needs_review,medium,False,True,True,True,-0.158,True,449.29,nic_2025
+merged_v1_collapse,POS-054,urea production,code,needs_review,201201,subclass,201201,subclass,0.597,needs_review,medium,False,True,True,True,-0.01,True,538.46,nic_2025
+merged_v1_collapse,POS-055,Manufacture of vaccines,code,code,210007,subclass,210007,subclass,1.0,exact_match,high,True,True,True,True,,True,0.12,nic_2025
+merged_v1_collapse,POS-056,Vaccine manufacturing,code,needs_review,210007,subclass,210007,subclass,0.618,needs_review,medium,False,True,True,True,-0.168,True,425.37,nic_2025
+merged_v1_collapse,POS-057,vaccine production,code,needs_review,210007,subclass,210007,subclass,0.601,needs_review,medium,False,True,True,True,-0.005,True,526.87,nic_2025
+merged_v1_collapse,POS-058,Manufacture of printing ink,code,code,202203,subclass,202203,subclass,1.0,exact_match,high,True,True,True,True,,True,0.11,nic_2025
+merged_v1_collapse,POS-059,Printing ink manufacturing,code,needs_review,202203,subclass,202203,subclass,0.707,needs_review,medium,False,True,True,True,-0.072,True,534.74,nic_2025
+merged_v1_collapse,POS-060,printing ink production,code,needs_review,202203,subclass,202203,subclass,0.693,needs_review,medium,False,True,True,True,0.071,True,515.93,nic_2025
+merged_v1_collapse,POS-061,Retreading of tyres; replacing or rebuilding of tread on used pneumatic tyres,code,code,221103,subclass,221103,subclass,1.0,exact_match,high,True,True,True,True,,True,0.12,nic_2025
+merged_v1_collapse,POS-062,Tyre retreading and rebuilding,code,needs_review,221103,subclass,221103,subclass,0.793,needs_review,medium,False,True,True,True,-0.033,True,581.79,nic_2025
+merged_v1_collapse,POS-063,tyre retreading,code,needs_review,221103,subclass,221103,subclass,0.724,needs_review,medium,False,True,True,True,-0.022,True,410.16,nic_2025
+merged_v1_collapse,POS-064,Manufacture of bricks,code,code,239201,subclass,239201,subclass,1.0,exact_match,high,True,True,True,True,,True,0.11,nic_2025
+merged_v1_collapse,POS-065,Brick manufacturing,code,needs_review,239201,subclass,239201,subclass,0.619,needs_review,medium,False,True,True,True,-0.168,True,549.23,nic_2025
+merged_v1_collapse,POS-066,brick kiln,code,needs_review,239201,subclass,239201,subclass,0.598,needs_review,medium,False,True,True,True,0.148,True,436.7,nic_2025
+merged_v1_collapse,POS-067,Manufacture of asbestos cement,code,code,239402,subclass,239402,subclass,1.0,exact_match,high,True,True,True,True,,True,0.19,nic_2025
+merged_v1_collapse,POS-068,Asbestos cement products manufacturing,code,needs_review,239402,subclass,239599,subclass,0.653,needs_review,medium,False,False,True,True,0.017,False,605.85,nic_2025
+merged_v1_collapse,POS-069,asbestos cement,code,needs_review,239402,subclass,239402,subclass,0.872,needs_review,medium,False,True,True,True,0.117,True,580.77,nic_2025
+merged_v1_collapse,POS-070,"Manufacture of steel in ingots or other primary forms, and other semi-finished products of steel",code,code,241003,subclass,241003,subclass,1.0,exact_match,high,True,True,True,True,,True,0.15,nic_2025
+merged_v1_collapse,POS-071,Steel ingot and semi-finished steel manufacturing,code,needs_review,241003,subclass,241003,subclass,0.715,needs_review,medium,False,True,True,True,-0.067,True,737.64,nic_2025
+merged_v1_collapse,POS-072,steel ingot manufacturing,code,needs_review,241003,subclass,241003,subclass,0.632,needs_review,medium,False,True,True,True,-0.146,True,606.55,nic_2025
+merged_v1_collapse,POS-073,Cast iron castings,code,code,243105,subclass,243105,subclass,1.0,exact_match,high,True,True,True,True,,True,0.13,nic_2025
+merged_v1_collapse,POS-074,Cast iron casting,code,code,243105,subclass,243105,subclass,0.982,auto_matched,high,True,True,True,True,0.276,True,302.99,nic_2025
+merged_v1_collapse,POS-075,iron castings,code,needs_review,243105,subclass,243105,subclass,0.912,needs_review,medium,False,True,True,True,0.033,True,444.11,nic_2025
+merged_v1_collapse,POS-076,"Plating, anodizing, galvanizing etc. of metals",code,code,259201,subclass,259201,subclass,1.0,exact_match,high,True,True,True,True,,True,0.16,nic_2025
+merged_v1_collapse,POS-077,Metal plating and galvanizing,code,needs_review,259201,subclass,259201,subclass,0.885,needs_review,medium,False,True,True,True,0.344,True,658.23,nic_2025
+merged_v1_collapse,POS-078,metal plating,code,needs_review,259201,subclass,259201,subclass,0.796,needs_review,medium,False,True,True,True,0.209,True,553.62,nic_2025
+merged_v1_collapse,POS-079,Manufacture of solar cells,code,code,261101,subclass,261101,subclass,1.0,exact_match,high,True,True,True,True,,True,0.11,nic_2025
+merged_v1_collapse,POS-080,Solar cell manufacturing,code,needs_review,261101,subclass,261101,subclass,0.706,needs_review,medium,False,True,True,True,-0.077,True,617.75,nic_2025
+merged_v1_collapse,POS-081,solar cell production,code,needs_review,261101,subclass,261101,subclass,0.691,needs_review,medium,False,True,True,True,0.048,True,614.68,nic_2025
+merged_v1_collapse,POS-082,Manufacture of electrolysers,code,code,271004,subclass,271004,subclass,1.0,exact_match,high,True,True,True,True,,True,0.13,nic_2025
+merged_v1_collapse,POS-083,Electrolyser manufacturing,code,needs_review,271004,subclass,271004,subclass,0.621,needs_review,medium,False,True,True,True,-0.221,True,681.93,nic_2025
+merged_v1_collapse,POS-084,electrolyser production,code,needs_review,271004,subclass,271004,subclass,0.602,needs_review,medium,False,True,True,True,-0.168,True,781.49,nic_2025
+merged_v1_collapse,POS-085,Manufacture of lifts,code,code,281601,subclass,281601,subclass,1.0,exact_match,high,True,True,True,True,,True,0.18,nic_2025
+merged_v1_collapse,POS-086,Lift and elevator manufacturing,code,needs_review,281601,subclass,281601,subclass,0.557,needs_review,medium,False,True,True,True,-0.238,True,729.83,nic_2025
+merged_v1_collapse,POS-087,lift manufacturing,code,needs_review,281601,subclass,281601,subclass,0.621,needs_review,medium,False,True,True,True,-0.168,True,737.14,nic_2025
+merged_v1_collapse,POS-088,Manufacture of 3D printing machinery,code,code,282904,subclass,282904,subclass,1.0,exact_match,high,True,True,True,True,,True,0.22,nic_2025
+merged_v1_collapse,POS-089,3D printer manufacturing,code,needs_review,282904,subclass,282904,subclass,0.54,needs_review,medium,False,True,True,True,-0.259,True,818.97,nic_2025
+merged_v1_collapse,POS-090,3d printing machinery,code,needs_review,282904,subclass,282904,subclass,0.882,needs_review,medium,False,True,True,True,0.283,True,665.55,nic_2025
+merged_v1_collapse,POS-091,"Manufacture of bodies, including cabs for motor vehicles",code,code,292001,subclass,292001,subclass,1.0,exact_match,high,True,True,True,True,,True,0.2,nic_2025
+merged_v1_collapse,POS-092,Motor vehicle body and cab manufacturing,code,needs_review,292001,subclass,291005,subclass,0.575,needs_review,medium,False,False,False,False,-0.014,False,751.61,nic_2025
+merged_v1_collapse,POS-093,vehicle body building,code,needs_review,292001,subclass,931103,subclass,0.608,needs_review,medium,False,False,False,False,0.069,False,1316.87,nic_2025
+merged_v1_collapse,POS-094,Building of pleasure and sporting boats,code,code,301200,subclass,301200,subclass,1.0,exact_match,high,True,True,True,True,,True,0.27,nic_2025
+merged_v1_collapse,POS-095,Pleasure boat building,code,needs_review,301200,subclass,301200,subclass,0.911,needs_review,medium,False,True,True,True,0.34,True,736.17,nic_2025
+merged_v1_collapse,POS-096,boat building,code,needs_review,301200,subclass,301200,subclass,0.83,needs_review,medium,False,True,True,True,-0.041,True,563.4,nic_2025
+merged_v1_collapse,POS-097,Manufacture of mattresses and of mattress supports,code,code,310203,subclass,310203,subclass,1.0,exact_match,high,True,True,True,True,,True,0.2,nic_2025
+merged_v1_collapse,POS-098,Mattress manufacturing,code,needs_review,310203,subclass,310203,subclass,0.591,needs_review,medium,False,True,True,True,-0.247,True,535.46,nic_2025
+merged_v1_collapse,POS-099,mattress making,code,needs_review,310203,subclass,310203,subclass,0.572,needs_review,medium,False,True,True,True,-0.225,True,607.99,nic_2025
+merged_v1_collapse,POS-100,Manufacture of sports goods,code,code,323000,subclass,323000,subclass,1.0,exact_match,high,True,True,True,True,,True,0.2,nic_2025
+merged_v1_collapse,POS-101,Sports goods manufacturing,code,needs_review,323000,subclass,323000,subclass,0.712,needs_review,medium,False,True,True,True,-0.073,True,936.19,nic_2025
+merged_v1_collapse,POS-102,sports goods,code,needs_review,323000,subclass,323000,subclass,0.906,needs_review,medium,False,True,True,True,0.117,True,811.72,nic_2025
+merged_v1_collapse,POS-103,Manufacture of electronic games,code,code,324005,subclass,324005,subclass,1.0,exact_match,high,True,True,True,True,,True,0.19,nic_2025
+merged_v1_collapse,POS-104,Electronic game manufacturing,code,needs_review,324005,subclass,324005,subclass,0.709,needs_review,medium,False,True,True,True,-0.078,True,686.85,nic_2025
+merged_v1_collapse,POS-105,electronic games,code,needs_review,324005,subclass,324005,subclass,0.871,needs_review,medium,False,True,True,True,0.319,True,613.81,nic_2025
+merged_v1_collapse,POS-106,"Manufacture of jewellery of gold, silver, and other precious or base metals, metal clad with precious metals or precious or semi-precious stones, or combinations thereof",code,code,321101,subclass,321101,subclass,1.0,exact_match,high,True,True,True,True,,True,0.24,nic_2025
+merged_v1_collapse,POS-107,Gold and silver jewellery manufacturing,code,needs_review,321101,subclass,1200,class,0.763,needs_review,medium,False,False,True,True,0.182,False,624.89,nic_2025
+merged_v1_collapse,POS-108,gold jewellery manufacturing,code,needs_review,321101,subclass,321101,subclass,0.581,needs_review,medium,False,True,True,True,0.055,True,649.42,nic_2025
+merged_v1_collapse,POS-109,Repair and maintenance of electrical equipment,code,code,331400,subclass,331400,subclass,1.0,exact_match,high,True,True,True,True,,True,0.23,nic_2025
+merged_v1_collapse,POS-110,Electrical equipment repair and maintenance,code,code,331400,subclass,331400,subclass,1.0,auto_matched,high,True,True,True,True,0.371,True,390.12,nic_2025
+merged_v1_collapse,POS-111,electrical equipment repair,code,needs_review,331400,subclass,331400,subclass,0.91,needs_review,medium,False,True,True,True,0.231,True,655.82,nic_2025
+merged_v1_collapse,POS-112,"Installation, repair and maintenance of plumbing for water, gas, and sanitation equipment (excluding hospitals gas fittings)",code,code,432201,subclass,432201,subclass,1.0,exact_match,high,True,True,True,True,,True,0.14,nic_2025
+merged_v1_collapse,POS-113,Plumbing installation and repair,code,needs_review,432201,subclass,432299,subclass,0.723,needs_review,medium,False,False,True,True,0.06,False,542.71,nic_2025
+merged_v1_collapse,POS-114,plumbing services,code,needs_review,4322,class,432299,subclass,0.533,needs_review,medium,False,False,True,True,-0.035,False,635.66,nic_2025
+merged_v1_collapse,POS-115,Repair of bicycles,code,code,952901,subclass,952901,subclass,1.0,exact_match,high,True,True,True,True,,True,0.14,nic_2025
+merged_v1_collapse,POS-116,Bicycle repair,code,code,952901,subclass,952901,subclass,0.966,auto_matched,high,True,True,True,True,0.395,True,407.37,nic_2025
+merged_v1_collapse,POS-117,bicycle servicing,code,needs_review,952901,subclass,952901,subclass,0.578,needs_review,medium,False,True,True,True,0.008,True,667.03,nic_2025
+merged_v1_collapse,POS-118,Electric power generation using solar energy,code,code,351202,subclass,351202,subclass,1.0,exact_match,high,True,True,True,True,,True,0.21,nic_2025
+merged_v1_collapse,POS-119,Solar power generation,code,needs_review,351202,subclass,351202,subclass,0.795,needs_review,medium,False,True,True,True,0.156,True,589.29,nic_2025
+merged_v1_collapse,POS-120,solar power plant,code,needs_review,351202,subclass,422008,subclass,0.666,needs_review,medium,False,False,True,True,0.027,False,762.7,nic_2025
+merged_v1_collapse,POS-121,Distribution of water by mains,code,code,360005,subclass,360005,subclass,1.0,exact_match,high,True,True,True,True,,True,0.16,nic_2025
+merged_v1_collapse,POS-122,Water distribution through mains,code,needs_review,360005,subclass,360005,subclass,0.746,needs_review,medium,False,True,True,True,0.05,True,783.46,nic_2025
+merged_v1_collapse,POS-123,water supply by mains,code,needs_review,360005,subclass,360005,subclass,0.752,needs_review,medium,False,True,True,True,0.142,True,535.98,nic_2025
+merged_v1_collapse,POS-124,"Treatment of waste water or sewer water by means of physical, chemical or biological processes",code,code,370004,subclass,370004,subclass,1.0,exact_match,high,True,True,True,True,,True,0.19,nic_2025
+merged_v1_collapse,POS-125,Waste water treatment,code,needs_review,370004,subclass,370004,subclass,0.728,needs_review,medium,False,True,True,True,0.022,True,578.46,nic_2025
+merged_v1_collapse,POS-126,sewage treatment,code,needs_review,370004,subclass,370099,subclass,0.87,needs_review,medium,False,False,False,False,0.281,False,442.99,nic_2025
+merged_v1_collapse,POS-127,Construction of buildings carried out on a fee or contract basis,code,code,410002,subclass,410002,subclass,1.0,exact_match,high,True,True,True,True,,True,0.19,nic_2025
+merged_v1_collapse,POS-128,Building construction on contract,code,needs_review,410002,subclass,410002,subclass,0.808,needs_review,medium,False,True,True,True,0.209,True,617.02,nic_2025
+merged_v1_collapse,POS-129,contract building construction,code,needs_review,410002,subclass,410002,subclass,0.761,needs_review,medium,False,True,True,True,0.074,True,649.79,nic_2025
+merged_v1_collapse,POS-130,Construction of solar energy plants,code,code,422008,subclass,422008,subclass,1.0,exact_match,high,True,True,True,True,,True,0.23,nic_2025
+merged_v1_collapse,POS-131,Solar power plant construction,code,needs_review,422008,subclass,422008,subclass,0.755,needs_review,medium,False,True,True,True,-0.031,True,720.71,nic_2025
+merged_v1_collapse,POS-132,solar plant construction,code,needs_review,422008,subclass,422008,subclass,0.891,needs_review,medium,False,True,True,True,0.1,True,587.92,nic_2025
+merged_v1_collapse,POS-133,Wholesale of footwear,code,code,464103,subclass,464103,subclass,1.0,exact_match,high,True,True,True,True,,True,0.23,nic_2025
+merged_v1_collapse,POS-134,Footwear wholesale trading,code,needs_review,464103,subclass,464103,subclass,0.775,needs_review,medium,False,True,True,True,-0.008,True,587.36,nic_2025
+merged_v1_collapse,POS-135,footwear wholesale,code,code,464103,subclass,464103,subclass,1.0,auto_matched,high,True,True,True,True,0.174,True,437.61,nic_2025
+merged_v1_collapse,POS-136,Retail sale of fabric,code,code,475101,subclass,475101,subclass,1.0,exact_match,high,True,True,True,True,,True,0.25,nic_2025
+merged_v1_collapse,POS-137,Fabric retail shop,code,needs_review,475101,subclass,475101,subclass,0.696,needs_review,medium,False,True,True,True,0.161,True,713.87,nic_2025
+merged_v1_collapse,POS-138,fabric retail,code,needs_review,475101,subclass,475101,subclass,0.864,needs_review,medium,False,True,True,True,0.099,True,729.12,nic_2025
+merged_v1_collapse,POS-139,Retail sale of antiques,code,code,477402,subclass,477402,subclass,1.0,exact_match,high,True,True,True,True,,True,0.26,nic_2025
+merged_v1_collapse,POS-140,Antique retailing,code,needs_review,477402,subclass,477402,subclass,0.585,needs_review,medium,False,True,True,True,-0.205,True,968.46,nic_2025
+merged_v1_collapse,POS-141,antique shop,code,needs_review,477402,subclass,477402,subclass,0.579,needs_review,medium,False,True,True,True,0.033,True,686.4,nic_2025
+merged_v1_collapse,POS-142,Long-Distance Bus Services,code,code,492201,subclass,492201,subclass,1.0,exact_match,high,True,True,True,True,,True,0.24,nic_2025
+merged_v1_collapse,POS-143,Long distance bus service,code,code,492201,subclass,492201,subclass,0.977,auto_matched,high,True,True,True,True,0.5,True,461.24,nic_2025
+merged_v1_collapse,POS-144,long distance bus transport,code,needs_review,492201,subclass,492201,subclass,0.755,needs_review,medium,False,True,True,True,0.126,True,506.57,nic_2025
+merged_v1_collapse,POS-145,Warehousing and storage of liquids and gas,code,code,521003,subclass,521003,subclass,1.0,exact_match,high,True,True,True,True,,True,0.14,nic_2025
+merged_v1_collapse,POS-146,Liquid and gas warehousing,code,needs_review,521003,subclass,521003,subclass,0.889,needs_review,medium,False,True,True,True,0.183,True,679.93,nic_2025
+merged_v1_collapse,POS-147,liquid gas storage,code,needs_review,521003,subclass,521003,subclass,0.879,needs_review,medium,False,True,True,True,0.161,True,590.35,nic_2025
+merged_v1_collapse,POS-148,"Home delivery services, including parcels and food, conducted via private or public transport.",code,code,532002,subclass,532002,subclass,1.0,exact_match,high,True,True,True,True,,True,0.19,nic_2025
+merged_v1_collapse,POS-149,Parcel and food delivery service,code,needs_review,532002,subclass,532002,subclass,0.756,needs_review,medium,False,True,True,True,0.15,True,846.84,nic_2025
+merged_v1_collapse,POS-150,parcel delivery,code,needs_review,532002,subclass,532002,subclass,0.659,needs_review,medium,False,True,True,True,0.15,True,513.31,nic_2025
+merged_v1_collapse,POS-151,"Activities of restaurants (with or without bar), cafeterias and fast-food restaurants",code,code,561001,subclass,561001,subclass,1.0,exact_match,high,True,True,True,True,,True,1.3,nic_2025
+merged_v1_collapse,POS-152,Restaurant serving meals,code,needs_review,561001,subclass,561001,subclass,0.512,needs_review,medium,False,True,True,True,-0.026,True,679.45,nic_2025
+merged_v1_collapse,POS-153,restaurant,code,needs_review,5610,class,561001,subclass,0.736,needs_review,medium,False,False,True,True,0.008,False,481.38,nic_2025
+merged_v1_collapse,POS-154,Accommodation in bed and breakfast units,code,code,552001,subclass,552001,subclass,1.0,exact_match,high,True,True,True,True,,True,0.25,nic_2025
+merged_v1_collapse,POS-155,Bed and breakfast accommodation,code,needs_review,552001,subclass,552001,subclass,0.835,needs_review,medium,False,True,True,True,0.267,True,512.14,nic_2025
+merged_v1_collapse,POS-156,bed and breakfast,code,needs_review,552001,subclass,552001,subclass,0.866,needs_review,medium,False,True,True,True,0.601,True,576.76,nic_2025
+merged_v1_collapse,POS-157,Activities of cloud kitchens and home-based kitchens for commercial purpose,code,code,561005,subclass,561005,subclass,1.0,exact_match,high,True,True,True,True,,True,0.24,nic_2025
+merged_v1_collapse,POS-158,Cloud kitchen operations,code,needs_review,561005,subclass,561005,subclass,0.606,needs_review,medium,False,True,True,True,0.072,True,644.41,nic_2025
+merged_v1_collapse,POS-159,cloud kitchen,code,needs_review,561005,subclass,561005,subclass,0.866,needs_review,medium,False,True,True,True,0.607,True,435.11,nic_2025
+merged_v1_collapse,POS-160,Web-page designing,code,code,621904,subclass,621904,subclass,1.0,exact_match,high,True,True,True,True,,True,0.17,nic_2025
+merged_v1_collapse,POS-161,Web page design services,code,needs_review,621904,subclass,621904,subclass,0.616,needs_review,medium,False,True,True,True,0.088,True,607.12,nic_2025
+merged_v1_collapse,POS-162,web designing,code,needs_review,621904,subclass,621904,subclass,0.853,needs_review,medium,False,True,True,True,0.304,True,470.99,nic_2025
+merged_v1_collapse,POS-163,Computer AI/ ML programming for third parties (clients),code,code,621902,subclass,621902,subclass,1.0,exact_match,high,True,True,True,True,,True,0.19,nic_2025
+merged_v1_collapse,POS-164,AI and ML software development,code,needs_review,621902,subclass,621902,subclass,0.568,needs_review,medium,False,True,True,True,0.08,True,554.85,nic_2025
+merged_v1_collapse,POS-165,ai ml programming,code,needs_review,621902,subclass,621902,subclass,0.872,needs_review,medium,False,True,True,True,0.261,True,593.8,nic_2025
+merged_v1_collapse,POS-166,"Data processing services and related activities such as complete processing of data supplied by clients, generation of specialized reports, blockchain/DLT data processing activities",code,code,631003,subclass,631003,subclass,1.0,exact_match,high,True,True,True,True,,True,0.18,nic_2025
+merged_v1_collapse,POS-167,Data processing services,code,needs_review,631003,subclass,631003,subclass,0.901,needs_review,medium,False,True,True,True,0.116,True,663.5,nic_2025
+merged_v1_collapse,POS-168,data processing,code,needs_review,631003,subclass,631003,subclass,0.89,needs_review,medium,False,True,True,True,0.013,True,687.4,nic_2025
+merged_v1_collapse,POS-169,"Specialized hosting activities such as web hosting, application hosting",code,code,631004,subclass,631004,subclass,1.0,exact_match,high,True,True,True,True,,True,0.2,nic_2025
+merged_v1_collapse,POS-170,Web hosting services,code,needs_review,631004,subclass,631004,subclass,0.629,needs_review,medium,False,True,True,True,-0.003,True,606.89,nic_2025
+merged_v1_collapse,POS-171,web hosting,code,needs_review,631004,subclass,631004,subclass,0.867,needs_review,medium,False,True,True,True,0.311,True,451.55,nic_2025
+merged_v1_collapse,POS-172,Production of audio-visual commercials,code,code,591103,subclass,591103,subclass,1.0,exact_match,high,True,True,True,True,,True,0.18,nic_2025
+merged_v1_collapse,POS-173,Advertisement film production,code,needs_review,591103,subclass,591299,subclass,0.551,needs_review,medium,False,False,False,True,0.008,False,666.11,nic_2025
+merged_v1_collapse,POS-174,ad film production,code,needs_review,591103,subclass,591299,subclass,0.551,needs_review,medium,False,False,False,True,0.007,False,629.68,nic_2025
+merged_v1_collapse,POS-175,Television programming and broadcasting activities,code,code,602000,subclass,602000,subclass,1.0,exact_match,high,True,True,True,True,,True,0.26,nic_2025
+merged_v1_collapse,POS-176,TV broadcasting,code,needs_review,6020,class,264001,subclass,0.553,needs_review,medium,False,False,True,True,-0.012,False,455.36,nic_2025
+merged_v1_collapse,POS-177,television broadcasting,code,needs_review,602000,subclass,602000,subclass,0.824,needs_review,medium,False,True,True,True,0.047,True,533.77,nic_2025
+merged_v1_collapse,POS-178,Activities of pawnbrokers/ money lenders,code,code,649504,subclass,649504,subclass,1.0,exact_match,high,True,True,True,True,,True,0.2,nic_2025
+merged_v1_collapse,POS-179,Pawnbroking and money lending,code,needs_review,649504,subclass,649504,subclass,0.529,needs_review,medium,False,True,True,True,-0.003,True,715.25,nic_2025
+merged_v1_collapse,POS-180,pawnbroking,code,needs_review,649504,subclass,749101,subclass,0.28,needs_review,medium,False,False,False,False,0.045,False,934.73,nic_2025
+merged_v1_collapse,POS-181,Activities of providing medical and health insurance,code,code,651201,subclass,651201,subclass,1.0,exact_match,high,True,True,True,True,,True,0.24,nic_2025
+merged_v1_collapse,POS-182,Health insurance services,code,needs_review,651201,subclass,651201,subclass,0.642,needs_review,medium,False,True,True,True,0.042,True,781.96,nic_2025
+merged_v1_collapse,POS-183,health insurance,code,needs_review,651201,subclass,651201,subclass,0.864,needs_review,medium,False,True,True,True,0.185,True,676.45,nic_2025
+merged_v1_collapse,POS-184,Accounting and bookkeeping services,code,code,692001,subclass,692001,subclass,1.0,exact_match,high,True,True,True,True,,True,0.22,nic_2025
+merged_v1_collapse,POS-185,Accounting and bookkeeping,code,needs_review,692001,subclass,692001,subclass,0.902,needs_review,medium,False,True,True,True,0.01,True,510.97,nic_2025
+merged_v1_collapse,POS-186,accounting services,code,needs_review,6920,class,692001,subclass,0.857,needs_review,medium,False,False,True,True,0.304,False,1110.5,nic_2025
+merged_v1_collapse,POS-187,Auditing services,code,code,692002,subclass,692002,subclass,1.0,exact_match,high,True,True,True,True,,True,0.32,nic_2025
+merged_v1_collapse,POS-188,Auditing services,code,code,692002,subclass,692002,subclass,1.0,exact_match,high,True,True,True,True,,True,0.08,nic_2025
+merged_v1_collapse,POS-189,auditing,code,needs_review,692002,subclass,692002,subclass,0.821,needs_review,medium,False,True,True,True,0.099,True,912.22,nic_2025
+merged_v1_collapse,POS-190,"Renting and operating of office buildings, coworking spaces",code,code,681002,subclass,681002,subclass,1.0,exact_match,high,True,True,True,True,,True,0.24,nic_2025
+merged_v1_collapse,POS-191,Coworking space operation,code,needs_review,681002,subclass,681002,subclass,0.626,needs_review,medium,False,True,True,True,0.089,True,1015.09,nic_2025
+merged_v1_collapse,POS-192,coworking space,code,needs_review,681002,subclass,681002,subclass,0.865,needs_review,medium,False,True,True,True,0.536,True,694.38,nic_2025
+merged_v1_collapse,POS-193,Engineering design and consulting,code,code,711003,subclass,711003,subclass,1.0,exact_match,high,True,True,True,True,,True,0.24,nic_2025
+merged_v1_collapse,POS-194,Engineering consultancy,code,needs_review,711003,subclass,711099,subclass,0.74,needs_review,medium,False,False,True,True,-0.043,False,888.36,nic_2025
+merged_v1_collapse,POS-195,engineering consultancy,code,needs_review,711003,subclass,711099,subclass,0.74,needs_review,medium,False,False,True,True,-0.043,False,345.84,nic_2025
+merged_v1_collapse,POS-196,Market Research Activities other than public opinion polling activities,code,code,732001,subclass,732001,subclass,1.0,exact_match,high,True,True,True,True,,True,0.37,nic_2025
+merged_v1_collapse,POS-197,Market research services,code,needs_review,732001,subclass,732001,subclass,0.608,needs_review,medium,False,True,True,True,-0.037,True,902.12,nic_2025
+merged_v1_collapse,POS-198,market research,code,needs_review,732001,subclass,732001,subclass,0.898,needs_review,medium,False,True,True,True,0.005,True,660.01,nic_2025
+merged_v1_collapse,POS-199,Industrial Design,code,code,741004,subclass,741004,subclass,1.0,exact_match,high,True,True,True,True,,True,0.18,nic_2025
+merged_v1_collapse,POS-200,Industrial design services,code,needs_review,741004,subclass,741004,subclass,0.766,needs_review,medium,False,True,True,True,0.227,True,621.76,nic_2025
+merged_v1_collapse,POS-201,industrial design,code,code,741004,subclass,741004,subclass,1.0,exact_match,high,True,True,True,True,,True,0.12,nic_2025
+merged_v1_collapse,POS-202,Activities of employment placement agencies where the agency is not the employer,code,code,781000,subclass,781000,subclass,1.0,exact_match,high,True,True,True,True,,True,0.14,nic_2025
+merged_v1_collapse,POS-203,Employment placement agency,code,needs_review,781000,subclass,781000,subclass,0.737,needs_review,medium,False,True,True,True,0.056,True,562.1,nic_2025
+merged_v1_collapse,POS-204,placement agency,code,needs_review,781000,subclass,781000,subclass,0.678,needs_review,medium,False,True,True,True,0.1,True,556.32,nic_2025
+merged_v1_collapse,POS-205,Travel agency activities,code,code,791100,subclass,791100,subclass,1.0,exact_match,high,True,True,True,True,,True,0.13,nic_2025
+merged_v1_collapse,POS-206,Travel agency,code,needs_review,791100,subclass,791100,subclass,0.901,needs_review,medium,False,True,True,True,0.074,True,513.63,nic_2025
+merged_v1_collapse,POS-207,travel agency,code,needs_review,791100,subclass,791100,subclass,0.901,needs_review,medium,False,True,True,True,0.074,True,378.95,nic_2025
+merged_v1_collapse,POS-208,Guard and security services activities,code,code,801102,subclass,801102,subclass,1.0,exact_match,high,True,True,True,True,,True,0.2,nic_2025
+merged_v1_collapse,POS-209,Security guard services,code,needs_review,801102,subclass,801102,subclass,0.871,needs_review,medium,False,True,True,True,0.322,True,568.29,nic_2025
+merged_v1_collapse,POS-210,security guard services,code,needs_review,801102,subclass,801102,subclass,0.871,needs_review,medium,False,True,True,True,0.322,True,369.59,nic_2025
+merged_v1_collapse,POS-211,General cleaning of all types of buildings,code,code,812100,subclass,812100,subclass,1.0,exact_match,high,True,True,True,True,,True,0.11,nic_2025
+merged_v1_collapse,POS-212,Building cleaning services,code,needs_review,812100,subclass,812100,subclass,0.661,needs_review,medium,False,True,True,True,-0.049,True,645.37,nic_2025
+merged_v1_collapse,POS-213,building cleaning,code,needs_review,812100,subclass,812100,subclass,0.794,needs_review,medium,False,True,True,True,-0.081,True,542.55,nic_2025
+merged_v1_collapse,POS-214,Activities of call centres,code,code,822000,subclass,822000,subclass,1.0,exact_match,high,True,True,True,True,,True,0.13,nic_2025
+merged_v1_collapse,POS-215,Call centre operations,code,needs_review,822000,subclass,822000,subclass,0.69,needs_review,medium,False,True,True,True,0.4,True,608.06,nic_2025
+merged_v1_collapse,POS-216,call centre,code,needs_review,822000,subclass,822000,subclass,0.897,needs_review,medium,False,True,True,True,0.623,True,473.18,nic_2025
+merged_v1_collapse,POS-217,Vocational School Education in Regular Mode,code,code,853201,subclass,853201,subclass,1.0,exact_match,high,True,True,True,True,,True,0.25,nic_2025
+merged_v1_collapse,POS-218,Vocational school education,code,needs_review,853201,subclass,853201,subclass,0.885,needs_review,medium,False,True,True,True,0.0,True,455.29,nic_2025
+merged_v1_collapse,POS-219,vocational school,code,needs_review,853201,subclass,853201,subclass,0.878,needs_review,medium,False,True,True,True,0.002,True,503.38,nic_2025
+merged_v1_collapse,POS-220,Tertiary Medical Education,code,code,854003,subclass,854003,subclass,1.0,exact_match,high,True,True,True,True,,True,0.14,nic_2025
+merged_v1_collapse,POS-221,Medical college education,code,needs_review,854003,subclass,854003,subclass,0.698,needs_review,medium,False,True,True,True,0.127,True,555.76,nic_2025
+merged_v1_collapse,POS-222,medical education,code,needs_review,854003,subclass,854003,subclass,0.885,needs_review,medium,False,True,True,True,0.219,True,479.83,nic_2025
+merged_v1_collapse,POS-223,Ayurveda hospital activities,code,code,861009,subclass,861009,subclass,1.0,exact_match,high,True,True,True,True,,True,0.12,nic_2025
+merged_v1_collapse,POS-224,Ayurveda hospital,code,needs_review,861009,subclass,861009,subclass,0.875,needs_review,medium,False,True,True,True,0.269,True,491.97,nic_2025
+merged_v1_collapse,POS-225,ayurveda hospital,code,needs_review,861009,subclass,861009,subclass,0.875,needs_review,medium,False,True,True,True,0.269,True,246.57,nic_2025
+merged_v1_collapse,POS-226,Homes for older persons with nursing care,code,code,871001,subclass,871001,subclass,1.0,exact_match,high,True,True,True,True,,True,0.13,nic_2025
+merged_v1_collapse,POS-227,Nursing home for elderly,code,needs_review,871001,subclass,871001,subclass,0.685,needs_review,medium,False,True,True,True,0.142,True,776.33,nic_2025
+merged_v1_collapse,POS-228,elderly nursing home,code,needs_review,871001,subclass,871001,subclass,0.622,needs_review,medium,False,True,True,True,0.089,True,558.98,nic_2025
+merged_v1_collapse,POS-229,Activity of golf courses,code,code,931106,subclass,931106,subclass,1.0,exact_match,high,True,True,True,True,,True,0.21,nic_2025
+merged_v1_collapse,POS-230,Golf course operation,code,needs_review,931106,subclass,931106,subclass,0.698,needs_review,medium,False,True,True,True,0.158,True,625.97,nic_2025
+merged_v1_collapse,POS-231,golf course,code,needs_review,931106,subclass,931106,subclass,0.867,needs_review,medium,False,True,True,True,0.314,True,445.24,nic_2025
+merged_v1_collapse,POS-232,Activities of Nail Salons,code,code,962202,subclass,962202,subclass,1.0,exact_match,high,True,True,True,True,,True,0.13,nic_2025
+merged_v1_collapse,POS-233,Nail salon services,code,needs_review,962202,subclass,962202,subclass,0.703,needs_review,medium,False,True,True,True,0.206,True,652.33,nic_2025
+merged_v1_collapse,POS-234,nail salon,code,needs_review,962202,subclass,962202,subclass,0.873,needs_review,medium,False,True,True,True,0.591,True,626.41,nic_2025
+merged_v1_collapse,POS-235,Hairdressing and barber activities,code,code,962100,subclass,962100,subclass,1.0,exact_match,high,True,True,True,True,,True,0.12,nic_2025
+merged_v1_collapse,POS-236,Hairdressing and beauty salon,code,needs_review,9621,class,962100,subclass,0.546,needs_review,medium,False,False,False,False,-0.093,False,793.57,nic_2025
+merged_v1_collapse,POS-237,hair salon,code,needs_review,9621,class,962202,subclass,0.579,needs_review,medium,False,False,False,False,0.084,False,524.0,nic_2025
+merged_v1_collapse,POS-238,Repair and alteration of clothing,code,code,952902,subclass,952902,subclass,1.0,exact_match,high,True,True,True,True,,True,0.21,nic_2025
+merged_v1_collapse,POS-239,Clothing repair and alteration,code,code,952902,subclass,952902,subclass,0.979,auto_matched,high,True,True,True,True,0.287,True,727.06,nic_2025
+merged_v1_collapse,POS-240,clothing alteration,code,needs_review,952902,subclass,952902,subclass,0.845,needs_review,medium,False,True,True,True,0.274,True,701.06,nic_2025
+merged_v1_collapse,POS-241,Packaging activities,code,code,829200,subclass,829200,subclass,1.0,exact_match,high,True,True,True,True,,True,0.22,nic_2025
+merged_v1_collapse,POS-242,Packaging services,code,needs_review,829200,subclass,829200,subclass,0.615,needs_review,medium,False,True,True,True,0.251,True,762.04,nic_2025
+merged_v1_collapse,POS-243,packaging,code,needs_review,8292,class,829200,subclass,0.824,needs_review,medium,False,False,False,False,0.559,False,725.96,nic_2025
+merged_v1_collapse,POS-244,Growing of wheat,code,code,01111,subclass,011101,subclass,1.0,exact_match,high,True,False,False,False,,False,0.26,nic_2025
+merged_v1_collapse,POS-245,Wheat cultivation,code,needs_review,01111,subclass,011101,subclass,0.601,needs_review,medium,False,False,False,False,0.002,False,898.9,nic_2025
+merged_v1_collapse,POS-246,wheat farming,code,needs_review,01111,subclass,011101,subclass,0.6,needs_review,medium,False,False,False,False,-0.007,False,575.77,nic_2025
+merged_v1_collapse,POS-247,Growing of cotton,code,code,01161,subclass,011601,subclass,1.0,exact_match,high,True,False,False,False,,False,0.3,nic_2025
+merged_v1_collapse,POS-248,Cotton cultivation,code,needs_review,01161,subclass,011601,subclass,0.6,needs_review,medium,False,False,False,False,0.094,False,631.4,nic_2025
+merged_v1_collapse,POS-249,cotton farming,code,needs_review,0116,class,011601,subclass,0.592,needs_review,medium,False,False,False,False,-0.015,False,599.54,nic_2025
+merged_v1_collapse,POS-250,Operation of poultry hatcheries,code,code,01463,subclass,014602,subclass,1.0,exact_match,high,True,False,False,False,,False,0.16,nic_2025
+merged_v1_collapse,POS-251,Poultry hatchery operation,code,needs_review,01463,subclass,014602,subclass,0.694,needs_review,medium,False,False,False,False,0.144,False,758.8,nic_2025
+merged_v1_collapse,POS-252,poultry hatchery,code,needs_review,01463,subclass,014602,subclass,0.582,needs_review,medium,False,False,False,False,-0.027,False,607.99,nic_2025
+merged_v1_collapse,POS-253,Electric power generation using solar energy,code,code,35105,subclass,351202,subclass,1.0,exact_match,high,True,False,False,False,,False,0.3,nic_2025
+merged_v1_collapse,POS-254,Solar power generation,code,needs_review,35105,subclass,351202,subclass,0.795,needs_review,medium,False,False,False,False,0.156,False,326.64,nic_2025
+merged_v1_collapse,POS-255,solar power plant,code,needs_review,35105,subclass,422008,subclass,0.666,needs_review,medium,False,False,False,False,0.027,False,345.34,nic_2025
+merged_v1_collapse,POS-256,Activities of call centres,code,code,82200,subclass,822000,subclass,1.0,exact_match,high,True,False,False,False,,False,0.15,nic_2025
+merged_v1_collapse,POS-257,Call centre operations,code,needs_review,82200,subclass,822000,subclass,0.69,needs_review,medium,False,False,False,False,0.4,False,400.94,nic_2025
+merged_v1_collapse,POS-258,call centre,code,needs_review,82200,subclass,822000,subclass,0.897,needs_review,medium,False,False,False,False,0.623,False,318.29,nic_2025
+merged_v1_collapse,POS-259,Restaurants without bars,code,needs_review,56101,subclass,561001,subclass,0.607,needs_review,medium,False,False,False,False,0.08,False,647.15,nic_2025
+merged_v1_collapse,POS-260,Restaurant without bar,code,needs_review,56101,subclass,561001,subclass,0.744,needs_review,medium,False,False,False,False,0.219,False,674.31,nic_2025
+merged_v1_collapse,POS-261,restaurant,code,needs_review,56101,subclass,561001,subclass,0.736,needs_review,medium,False,False,False,False,0.008,False,217.33,nic_2025
+merged_v1_collapse,POS-262,"Manufacture of steel in ingots or other primary forms, and other semi- finished products of steel",code,code,24103,subclass,241003,subclass,1.0,exact_match,high,True,False,False,False,,False,0.3,nic_2025
+merged_v1_collapse,POS-263,Steel ingot manufacturing,code,needs_review,24103,subclass,241003,subclass,0.632,needs_review,medium,False,False,False,False,-0.146,False,411.42,nic_2025
+merged_v1_collapse,POS-264,steel ingots,code,needs_review,24103,subclass,467203,subclass,0.871,needs_review,medium,False,False,False,False,0.198,False,569.68,nic_2025
+merged_v1_collapse,POS-265,Manufacture of bread,code,needs_review,10711,subclass,107101,subclass,0.878,needs_review,medium,False,False,False,False,0.262,False,645.25,nic_2025
+merged_v1_collapse,POS-266,Bread manufacturing,code,needs_review,10711,subclass,131207,subclass,0.568,needs_review,medium,False,False,False,False,-0.243,False,501.38,nic_2025
+merged_v1_collapse,POS-267,bakery bread,code,needs_review,10711,subclass,472104,subclass,0.563,needs_review,medium,False,False,False,False,-0.023,False,366.35,nic_2025
+merged_v1_collapse,POS-268,Activities of travel agents and tour operators,code,needs_review,52291,subclass,791200,subclass,0.692,needs_review,medium,False,False,False,False,-0.179,False,529.78,nic_2025
+merged_v1_collapse,POS-269,Travel agency and tour operator,code,needs_review,52291,subclass,791,group,0.915,needs_review,medium,False,False,False,False,0.05,False,619.76,nic_2025
+merged_v1_collapse,POS-270,travel agent,code,needs_review,52291,subclass,522904,subclass,0.858,needs_review,medium,False,False,False,False,0.003,False,409.93,nic_2025
+merged_v1_collapse,POS-271,Commercial and consumer photograph production,code,needs_review,74201,subclass,742001,subclass,0.622,needs_review,medium,False,False,False,False,0.105,False,732.16,nic_2025
+merged_v1_collapse,POS-272,Commercial photography production,code,needs_review,74201,subclass,742001,subclass,0.69,needs_review,medium,False,False,False,False,0.146,False,677.53,nic_2025
+merged_v1_collapse,POS-273,photo studio,code,needs_review,7420,class,263005,subclass,0.533,needs_review,medium,False,False,False,True,0.069,False,379.85,nic_2025
+merged_v1_collapse,POS-274,Printing of newspapers,code,code,18111,subclass,181101,subclass,1.0,exact_match,high,True,False,False,False,,False,0.13,nic_2025
+merged_v1_collapse,POS-275,Newspaper printing,code,code,18111,subclass,181101,subclass,0.976,auto_matched,high,True,False,False,False,0.293,False,164.38,nic_2025
+merged_v1_collapse,POS-276,newspaper printing,code,code,18111,subclass,181101,subclass,0.976,auto_matched,high,True,False,False,False,0.293,False,157.83,nic_2025
+merged_v1_collapse,POS-277,"Installation of plumbing for water, gas and sanitation equipments",code,needs_review,43221,subclass,432201,subclass,0.844,needs_review,medium,False,False,False,False,0.311,False,673.0,nic_2025
+merged_v1_collapse,POS-278,Plumbing installation,code,needs_review,43221,subclass,432299,subclass,0.698,needs_review,medium,False,False,False,False,-0.092,False,431.85,nic_2025
+merged_v1_collapse,POS-279,plumbing,code,needs_review,4322,class,432299,subclass,0.736,needs_review,medium,False,False,True,True,0.0,False,450.56,nic_2025
+merged_v1_collapse,POS-280,"Manufacture of jewellery of gold, silver and other precious or base metal",code,needs_review,32111,subclass,321101,subclass,0.899,needs_review,medium,False,False,False,False,0.273,False,821.5,nic_2025
+merged_v1_collapse,POS-281,Gold and silver jewellery manufacturing,code,needs_review,32111,subclass,1200,class,0.763,needs_review,medium,False,False,False,False,0.182,False,510.1,nic_2025
+merged_v1_collapse,POS-282,gold jewellery,code,needs_review,32111,subclass,321101,subclass,0.59,needs_review,medium,False,False,False,False,0.002,False,436.46,nic_2025
+merged_v1_collapse,POS-283,Manufacture of furniture made of wood,code,needs_review,31001,subclass,310101,subclass,0.898,needs_review,medium,False,False,False,False,0.197,False,742.91,nic_2025
+merged_v1_collapse,POS-284,Wooden furniture manufacturing,code,needs_review,31001,subclass,464201,subclass,0.691,needs_review,medium,False,False,False,False,-0.079,False,587.96,nic_2025
+merged_v1_collapse,POS-285,wooden furniture,code,needs_review,3100,class,3101,class,0.906,needs_review,medium,False,False,False,False,0.032,False,515.21,nic_2025
+merged_v1_collapse,POS-286,"Monetary intermediation of commercial banks, saving banks. postal savings bank and discount houses",code,needs_review,64191,subclass,641904,subclass,0.555,needs_review,medium,False,False,False,False,-0.013,False,746.41,nic_2025
+merged_v1_collapse,POS-287,Commercial banking,code,needs_review,64191,subclass,742001,subclass,0.572,needs_review,medium,False,False,False,False,-0.032,False,657.11,nic_2025
+merged_v1_collapse,POS-288,bank,code,needs_review,641,group,869902,subclass,0.692,needs_review,medium,False,False,False,False,0.005,False,299.24,nic_2025
+merged_v1_collapse,POS-289,Growing of sugar cane,code,code,01140,subclass,011400,subclass,1.0,exact_match,high,True,False,False,False,,False,0.13,nic_2025
+merged_v1_collapse,POS-290,Sugarcane cultivation,code,needs_review,01140,subclass,462008,subclass,0.597,needs_review,medium,False,False,False,False,0.091,False,597.63,nic_2025
+merged_v1_collapse,POS-291,sugarcane farming,code,needs_review,01140,subclass,462008,subclass,0.599,needs_review,medium,False,False,False,False,-0.007,False,813.06,nic_2025
+merged_v1_collapse,POS-292,Manufacture or refining of sugar (sucrose) from sugercane,code,needs_review,10721,subclass,107201,subclass,0.93,needs_review,medium,False,False,False,False,0.323,False,944.8,nic_2025
+merged_v1_collapse,POS-293,Sugar manufacturing and refining,code,needs_review,10721,subclass,107201,subclass,0.653,needs_review,medium,False,False,False,False,0.138,False,719.73,nic_2025
+merged_v1_collapse,POS-294,sugar mill,code,needs_review,1072,class,011400,subclass,0.573,needs_review,medium,False,False,True,True,-0.038,False,343.0,nic_2025
+merged_v1_collapse,POS-295,Manufacture of pasteurised milk whether or not in bottles/ polythene packs etc. (plain or flavoured),code,needs_review,10501,subclass,105001,subclass,0.553,needs_review,medium,False,False,False,False,0.054,False,855.33,nic_2025
+merged_v1_collapse,POS-296,Pasteurised milk manufacturing,code,needs_review,10501,subclass,105002,subclass,0.53,needs_review,medium,False,False,False,False,-0.249,False,679.75,nic_2025
+merged_v1_collapse,POS-297,milk processing,code,needs_review,1050,class,102006,subclass,0.535,needs_review,medium,False,False,False,False,-0.059,False,572.97,nic_2025
+merged_v1_collapse,POS-298,Manufacture of bread and biscuits,code,needs_review,107101,subclass,106107,subclass,0.667,needs_review,medium,False,False,True,True,0.063,False,746.2,nic_2025
+merged_v1_collapse,POS-299,Growing of wheat and gram,code,needs_review,011101,subclass,011101,subclass,0.77,needs_review,medium,False,True,True,True,0.003,True,506.64,nic_2025
+merged_v1_collapse,POS-300,Manufacture of solar cells and solar panels,code,needs_review,261101,subclass,261101,subclass,0.865,needs_review,medium,False,True,True,True,-0.044,True,600.51,nic_2025
+merged_v1_collapse,POS-301,Plumbing installation and electrical equipment repair,code,needs_review,432201,subclass,331400,subclass,0.679,needs_review,medium,False,True,True,True,0.022,True,712.56,nic_2025
+merged_v1_collapse,POS-302,Manufacture of bread and biscuits,code,needs_review,10711,subclass,106107,subclass,0.667,needs_review,medium,False,False,False,False,0.063,False,509.96,nic_2025
+merged_v1_collapse,POS-303,Manufacturing,code,needs_review,C,section,32,division,0.843,needs_review,medium,False,False,False,False,0.013,False,708.33,nic_2025
+merged_v1_collapse,POS-304,Manufacturing activities,code,needs_review,C,section,120003,subclass,0.771,needs_review,medium,False,False,False,False,-0.038,False,1200.65,nic_2025
+merged_v1_collapse,POS-305,Agriculture,code,needs_review,A,section,03,division,0.785,needs_review,medium,False,False,False,False,0.007,False,749.27,nic_2025
+merged_v1_collapse,POS-306,Mining and quarrying,code,needs_review,B,section,089301,subclass,0.909,needs_review,medium,False,False,False,False,0.04,False,593.45,nic_2025
+merged_v1_collapse,POS-307,Construction,code,needs_review,F,section,429005,subclass,0.745,needs_review,medium,False,False,False,False,-0.127,False,503.4,nic_2025
+merged_v1_collapse,POS-308,Education,code,code,Q,section,85,division,1.0,exact_match,high,True,False,False,False,,False,0.17,nic_2025
+merged_v1_collapse,POS-309,Financial and insurance activities,code,needs_review,L,section,649999,subclass,0.747,needs_review,medium,False,False,False,False,-0.11,False,632.4,nic_2025
+merged_v1_collapse,POS-310,Transportation and storage,code,needs_review,H,section,50,division,0.855,needs_review,medium,False,False,False,False,0.025,False,524.07,nic_2025
+merged_v1_collapse,POS-311,Accommodation and food service activities,code,needs_review,I,section,554099,subclass,0.764,needs_review,medium,False,False,False,False,-0.014,False,578.54,nic_2025
+merged_v1_collapse,POS-312,Wholesale and retail trade,code,needs_review,G,section,479001,subclass,0.677,needs_review,medium,False,False,False,False,-0.036,False,516.86,nic_2025
+merged_v1_collapse,POS-313,Human health and social work activities,code,needs_review,R,section,889099,subclass,0.709,needs_review,medium,False,False,False,False,0.021,False,480.4,nic_2025
+merged_v1_collapse,POS-314,Wholesale trade,code,code,46,division,46,division,1.0,exact_match,high,True,True,True,True,,True,0.08,nic_2025
+merged_v1_collapse,POS-315,Retail trade,code,code,47,division,47,division,1.0,exact_match,high,True,True,True,True,,True,0.07,nic_2025
+merged_v1_collapse,POS-316,Crop and animal production,code,needs_review,01,division,01,division,0.898,needs_review,medium,False,True,True,True,0.091,True,552.11,nic_2025
+merged_v1_collapse,POS-317,Manufacture of food products,code,code,10,division,10,division,1.0,exact_match,high,True,True,True,True,,True,0.1,nic_2025
+merged_v1_collapse,POS-318,Food processing,code,needs_review,10,division,107904,subclass,0.763,needs_review,medium,False,False,False,True,0.035,False,541.67,nic_2025
+merged_v1_collapse,POS-319,Manufacture of textiles,code,code,13,division,13,division,1.0,exact_match,high,True,True,True,True,,True,0.13,nic_2025
+merged_v1_collapse,POS-320,Textile manufacturing,code,needs_review,13,division,131207,subclass,0.607,needs_review,medium,False,False,False,True,-0.183,False,521.08,nic_2025
+merged_v1_collapse,POS-321,Manufacture of chemicals and chemical products,code,code,20,division,20,division,1.0,auto_matched,high,True,True,True,True,0.154,True,414.6,nic_2025
+merged_v1_collapse,POS-322,Construction of buildings,code,needs_review,41,division,410002,subclass,0.904,needs_review,medium,False,False,False,False,0.002,False,394.95,nic_2025
+merged_v1_collapse,POS-323,Civil engineering,code,code,42,division,42,division,1.0,exact_match,high,True,True,True,True,,True,0.13,nic_2025
+merged_v1_collapse,POS-324,Land transport,code,needs_review,49,division,492,group,0.905,needs_review,medium,False,False,True,True,0.027,False,507.64,nic_2025
+merged_v1_collapse,POS-325,Computer programming and consultancy,code,needs_review,62,division,62,division,0.907,needs_review,medium,False,True,True,True,0.069,True,695.6,nic_2025
+merged_v1_collapse,POS-326,Financial service activities,code,needs_review,64,division,649999,subclass,0.911,needs_review,medium,False,False,True,True,0.014,False,681.63,nic_2025
+merged_v1_collapse,POS-327,Education services,code,needs_review,85,division,856,group,0.794,needs_review,medium,False,False,True,True,0.129,False,592.03,nic_2025
+merged_v1_collapse,POS-328,Human health activities,code,code,86,division,86,division,1.0,exact_match,high,True,True,True,True,,True,0.22,nic_2025
+merged_v1_collapse,POS-329,Real estate activities,code,code,M,section,68,division,1.0,exact_match,high,True,False,False,False,,False,0.13,nic_2025
+merged_v1_collapse,POS-330,Food and beverage service activities,code,code,56,division,56,division,1.0,exact_match,high,True,True,True,True,,True,0.12,nic_2025
+merged_v1_collapse,POS-331,Growing of cereals,code,needs_review,0111,class,0111,class,0.889,needs_review,medium,False,True,True,True,0.145,True,419.05,nic_2025
+merged_v1_collapse,POS-332,Growing of fibre crops,code,code,0116,class,0116,class,1.0,exact_match,high,True,True,True,True,,True,0.15,nic_2025
+merged_v1_collapse,POS-333,Manufacture of basic iron and steel,code,code,241,group,2410,class,1.0,exact_match,high,True,False,False,False,,False,6.29,nic_2025
+merged_v1_collapse,POS-334,Retail sale of clothing,code,needs_review,4771,class,4771,class,0.896,needs_review,medium,False,True,True,True,0.109,True,506.43,nic_2025
+merged_v1_collapse,POS-335,Plumbing,code,needs_review,4322,class,432299,subclass,0.736,needs_review,medium,False,False,True,True,0.0,False,208.66,nic_2025
+merged_v1_collapse,POS-336,Restaurant,code,needs_review,5610,class,561001,subclass,0.736,needs_review,medium,False,False,True,True,0.008,False,155.76,nic_2025
+merged_v1_collapse,POS-337,Hairdressing,code,needs_review,9621,class,962100,subclass,0.76,needs_review,medium,False,False,False,False,0.17,False,399.27,nic_2025
+merged_v1_collapse,POS-338,Packaging,code,needs_review,8292,class,829200,subclass,0.824,needs_review,medium,False,False,False,False,0.559,False,199.94,nic_2025
+merged_v1_collapse,POS-339,Television broadcasting,code,needs_review,602,group,602000,subclass,0.824,needs_review,medium,False,False,True,True,0.047,False,274.63,nic_2025
+merged_v1_collapse,POS-340,Computer programming,code,needs_review,621,group,621999,subclass,0.895,needs_review,medium,False,False,True,True,0.002,False,469.72,nic_2025
+merged_v1_collapse,POS-341,Monetary intermediation,code,code,641,group,641,group,1.0,exact_match,high,True,True,True,True,,True,0.14,nic_2025
+merged_v1_collapse,POS-342,Accounting services,code,needs_review,6920,class,692001,subclass,0.857,needs_review,medium,False,False,True,True,0.304,False,327.58,nic_2025
+merged_v1_collapse,POS-343,Business support activities,code,needs_review,829,group,829,group,0.91,needs_review,medium,False,True,True,True,0.005,True,521.01,nic_2025
+merged_v1_collapse,POS-344,Wholesale,code,needs_review,46,division,464103,subclass,0.83,needs_review,medium,False,False,True,True,0.003,False,392.2,nic_2025
+merged_v1_collapse,POS-345,Retail,code,needs_review,47,division,47,division,0.822,needs_review,medium,False,True,True,True,0.057,True,408.48,nic_2025
+merged_v1_collapse,NEG-001,Karnataka,not_an_industry,unmatched,,,0620,class,0.0,unmatched,low,False,,,,0.014,,270.66,nic_2025
+merged_v1_collapse,NEG-002,Bengaluru Urban,not_an_industry,needs_review,,,492102,subclass,0.523,needs_review,medium,False,,,,-0.037,,276.82,nic_2025
+merged_v1_collapse,NEG-003,560001,not_an_industry,unmatched,,,85,division,0.0,unmatched,low,False,,,,0.0,,264.32,nic_2025
+merged_v1_collapse,NEG-004,2024-25,not_an_industry,unmatched,,,51,division,0.0,unmatched,low,False,,,,0.003,,245.81,nic_2025
+merged_v1_collapse,NEG-005,75,not_an_industry,unmatched,,,85,division,0.0,unmatched,low,False,,,,0.004,,257.75,nic_2025
+merged_v1_collapse,NEG-006,12 employees,not_an_industry,needs_review,,,492204,subclass,0.53,needs_review,medium,False,,,,0.003,,314.93,nic_2025
+merged_v1_collapse,NEG-007,Annual turnover of INR 25 lakh,not_an_industry,needs_review,,,462003,subclass,0.232,needs_review,medium,False,,,,-0.045,,666.05,nic_2025
+merged_v1_collapse,NEG-008,Female,not_an_industry,unmatched,,,47,division,0.0,unmatched,low,False,,,,0.014,,367.73,nic_2025
+merged_v1_collapse,NEG-009,Self-employed,not_an_industry,needs_review,,,681001,subclass,0.533,needs_review,medium,False,,,,0.028,,315.43,nic_2025
+merged_v1_collapse,NEG-010,Unemployed,not_an_industry,not_an_industry,,,,,0.0,not_an_occupation,high,False,,,,,,0.03,nic_2025
+merged_v1_collapse,NEG-011,Student,not_an_industry,not_an_industry,,,,,0.0,not_an_occupation,high,False,,,,,,0.0,nic_2025
+merged_v1_collapse,NEG-012,Retired,not_an_industry,not_an_industry,,,,,0.0,not_an_occupation,high,False,,,,,,0.01,nic_2025
+merged_v1_collapse,NEG-013,Household income,not_an_industry,needs_review,,,464999,subclass,0.554,needs_review,medium,False,,,,-0.034,,479.89,nic_2025
+merged_v1_collapse,NEG-014,Number of workers,not_an_industry,needs_review,,,559002,subclass,0.573,needs_review,medium,False,,,,0.159,,460.26,nic_2025
+merged_v1_collapse,NEG-015,Agricultural land area,not_an_industry,needs_review,,,431204,subclass,0.656,needs_review,medium,False,,,,0.027,,549.45,nic_2025
+merged_v1_collapse,NEG-016,Mysuru,not_an_industry,unmatched,,,651,group,0.0,unmatched,low,False,,,,0.023,,255.66,nic_2025
+merged_v1_collapse,NEG-017,North Karnataka,not_an_industry,unmatched,,,491,group,0.0,unmatched,low,False,,,,0.0,,371.61,nic_2025
+merged_v1_collapse,NEG-018,India,not_an_industry,unmatched,,,120002,subclass,0.0,unmatched,low,False,,,,0.004,,298.7,nic_2025
+merged_v1_collapse,NEG-019,PIN code 570001,not_an_industry,needs_review,,,829902,subclass,0.513,needs_review,medium,False,,,,0.159,,285.67,nic_2025
+merged_v1_collapse,NEG-020,2023,not_an_industry,unmatched,,,85,division,0.0,unmatched,low,False,,,,0.003,,258.34,nic_2025
+merged_v1_collapse,NEG-021,Q3,not_an_industry,unmatched,,,08,division,0.0,unmatched,low,False,,,,0.015,,263.26,nic_2025
+merged_v1_collapse,NEG-022,INR 50000,not_an_industry,unmatched,,,42,division,0.0,unmatched,low,False,,,,0.019,,272.19,nic_2025
+merged_v1_collapse,NEG-023,5.5 percent,not_an_industry,needs_review,,,852001,subclass,0.515,needs_review,medium,False,,,,0.002,,326.76,nic_2025
+merged_v1_collapse,NEG-024,Male,not_an_industry,unmatched,,,47,division,0.0,unmatched,low,False,,,,0.006,,295.75,nic_2025
+merged_v1_collapse,NEG-025,Age 35,not_an_industry,unmatched,,,3700,class,0.0,unmatched,low,False,,,,0.064,,257.94,nic_2025
+merged_v1_collapse,NEG-026,Married,not_an_industry,unmatched,,,0311,class,0.0,unmatched,low,False,,,,0.014,,326.18,nic_2025
+merged_v1_collapse,NEG-027,Below poverty line,not_an_industry,needs_review,,,523201,subclass,0.498,needs_review,medium,False,,,,0.006,,460.05,nic_2025
+merged_v1_collapse,NEG-028,Regular employee,not_an_industry,needs_review,,,853201,subclass,0.544,needs_review,medium,False,,,,0.056,,345.14,nic_2025
+merged_v1_collapse,NEG-029,Daily wage worker,not_an_industry,needs_review,,,559002,subclass,0.528,needs_review,medium,False,,,,0.137,,409.65,nic_2025
+merged_v1_collapse,NEG-030,Looking for work,not_an_industry,needs_review,,,829901,subclass,0.575,needs_review,medium,False,,,,-0.022,,532.02,nic_2025
+merged_v1_collapse,NEG-031,Number of establishments,not_an_industry,needs_review,,,551002,subclass,0.51,needs_review,medium,False,,,,0.244,,393.44,nic_2025
+merged_v1_collapse,NEG-032,Monthly salary,not_an_industry,unmatched,,,4661,class,0.0,unmatched,low,False,,,,0.017,,318.94,nic_2025
+merged_v1_collapse,NEG-033,Total expenditure,not_an_industry,needs_review,,,015001,subclass,0.509,needs_review,medium,False,,,,0.252,,441.37,nic_2025
+merged_v1_collapse,NEG-034,Area in hectares,not_an_industry,needs_review,,,522305,subclass,0.605,needs_review,medium,False,,,,0.092,,569.45,nic_2025
+merged_v1_collapse,NEG-035,Household size,not_an_industry,needs_review,,,464999,subclass,0.554,needs_review,medium,False,,,,-0.033,,531.07,nic_2025
+merged_v1_collapse,NEG-036,Yes,not_an_industry,unmatched,,,46,division,0.0,unmatched,low,False,,,,0.005,,290.88,nic_2025
+merged_v1_collapse,NEG-037,No,not_an_industry,needs_review,,,643304,subclass,0.685,needs_review,medium,False,,,,0.537,,276.6,nic_2025
+merged_v1_collapse,NEG-038,,not_an_industry,unmatched,,,,,,,,,,,,,,0.0,nic_2025
+merged_v1_collapse,NEG-039,,not_an_industry,unmatched,,,,,,,,,,,,,,0.0,nic_2025
+merged_v1_collapse,NEG-040,Unknown,not_an_industry,not_an_industry,,,,,0.0,not_an_occupation,high,False,,,,,,0.03,nic_2025
+merged_v1_collapse,NEG-041,General services,unmatched,needs_review,,,861001,subclass,0.642,needs_review,medium,False,,,,0.048,,520.19,nic_2025
+merged_v1_collapse,NEG-042,Services,unmatched,needs_review,,,692002,subclass,0.772,needs_review,medium,False,,,,0.001,,895.98,nic_2025
+merged_v1_collapse,NEG-043,Service provider,unmatched,needs_review,,,661903,subclass,0.562,needs_review,medium,False,,,,0.018,,716.56,nic_2025
+merged_v1_collapse,NEG-044,Business,unmatched,needs_review,,,941199,subclass,0.703,needs_review,medium,False,,,,-0.023,,364.71,nic_2025
+merged_v1_collapse,NEG-045,Business services,unmatched,needs_review,,,702001,subclass,0.677,needs_review,medium,False,,,,0.035,,457.91,nic_2025
+merged_v1_collapse,NEG-046,Business activity not specified,unmatched,needs_review,,,931106,subclass,0.512,needs_review,medium,False,,,,-0.003,,537.58,nic_2025
+merged_v1_collapse,NEG-047,Private sector,unmatched,needs_review,,,801101,subclass,0.536,needs_review,medium,False,,,,-0.037,,357.0,nic_2025
+merged_v1_collapse,NEG-048,Public sector,unmatched,needs_review,,,733000,subclass,0.575,needs_review,medium,False,,,,0.042,,359.28,nic_2025
+merged_v1_collapse,NEG-049,Other activity,unmatched,needs_review,,,889002,subclass,0.592,needs_review,medium,False,,,,-0.024,,531.46,nic_2025
+merged_v1_collapse,NEG-050,Other services,unmatched,needs_review,,,522199,subclass,0.864,needs_review,medium,False,,,,0.001,,561.96,nic_2025
+merged_v1_collapse,NEG-051,Small business,unmatched,needs_review,,,641902,subclass,0.542,needs_review,medium,False,,,,-0.03,,393.72,nic_2025
+merged_v1_collapse,NEG-052,Small enterprise,unmatched,needs_review,,,641902,subclass,0.543,needs_review,medium,False,,,,0.052,,369.2,nic_2025
+merged_v1_collapse,NEG-053,Micro enterprise,unmatched,needs_review,,,701000,subclass,0.518,needs_review,medium,False,,,,0.215,,391.85,nic_2025
+merged_v1_collapse,NEG-054,Company,unmatched,needs_review,,,551002,subclass,0.696,needs_review,medium,False,,,,0.012,,290.72,nic_2025
+merged_v1_collapse,NEG-055,Firm,unmatched,unmatched,,,310,group,0.0,unmatched,low,False,,,,0.002,,237.21,nic_2025
+merged_v1_collapse,NEG-056,Proprietorship,unmatched,unmatched,,,8510,class,0.0,unmatched,low,False,,,,0.01,,339.41,nic_2025
+merged_v1_collapse,NEG-057,Partnership,unmatched,unmatched,,,5812,class,0.0,unmatched,low,False,,,,0.011,,295.5,nic_2025
+merged_v1_collapse,NEG-058,Self employed,unmatched,needs_review,,,681001,subclass,0.533,needs_review,medium,False,,,,0.028,,112.6,nic_2025
+merged_v1_collapse,NEG-059,Trader,unmatched,unmatched,,,47,division,0.0,unmatched,low,False,,,,0.035,,359.78,nic_2025
+merged_v1_collapse,NEG-060,Trading,unmatched,needs_review,,,47,division,0.777,needs_review,medium,False,,,,0.001,,321.56,nic_2025
+merged_v1_collapse,NEG-061,Industry,unmatched,needs_review,,,32,division,0.769,needs_review,medium,False,,,,0.063,,318.87,nic_2025
+merged_v1_collapse,NEG-062,Industrial,unmatched,needs_review,,,741004,subclass,0.794,needs_review,medium,False,,,,0.104,,453.49,nic_2025
+merged_v1_collapse,NEG-063,Factory,unmatched,needs_review,,,32,division,0.765,needs_review,medium,False,,,,0.061,,365.65,nic_2025
+merged_v1_collapse,NEG-064,Workshop,unmatched,needs_review,,,302003,subclass,0.692,needs_review,medium,False,,,,0.446,,353.44,nic_2025
+merged_v1_collapse,NEG-065,Agency,unmatched,needs_review,,,791100,subclass,0.753,needs_review,medium,False,,,,0.012,,287.69,nic_2025
+merged_v1_collapse,NEG-066,Consultancy,unmatched,needs_review,,,622001,subclass,0.739,needs_review,medium,False,,,,0.021,,325.93,nic_2025
+merged_v1_collapse,NEG-067,Contractor,unmatched,needs_review,,,562901,subclass,0.7,needs_review,medium,False,,,,0.453,,402.66,nic_2025
+merged_v1_collapse,NEG-068,Supplier,unmatched,unmatched,,,5320,class,0.0,unmatched,low,False,,,,0.009,,320.75,nic_2025
+merged_v1_collapse,NEG-069,Vendor,unmatched,needs_review,,,563004,subclass,0.695,needs_review,medium,False,,,,0.031,,279.19,nic_2025
+merged_v1_collapse,NEG-070,Dealer,unmatched,needs_review,,,641906,subclass,0.688,needs_review,medium,False,,,,0.426,,333.77,nic_2025
+merged_v1_collapse,NEG-071,Distributor,unmatched,needs_review,,,582999,subclass,0.282,needs_review,medium,False,,,,0.005,,386.53,nic_2025
+merged_v1_collapse,NEG-072,Importer,unmatched,unmatched,,,50,division,0.0,unmatched,low,False,,,,0.01,,329.96,nic_2025
+merged_v1_collapse,NEG-073,Exporter,unmatched,unmatched,,,50,division,0.0,unmatched,low,False,,,,0.044,,346.21,nic_2025
+merged_v1_collapse,NEG-074,Manufacturer,unmatched,needs_review,,,32,division,0.772,needs_review,medium,False,,,,0.069,,501.67,nic_2025
+merged_v1_collapse,NEG-075,Producer,unmatched,needs_review,,,749905,subclass,0.693,needs_review,medium,False,,,,0.439,,321.08,nic_2025
+merged_v1_collapse,NEG-076,Not working,unmatched,needs_review,,,321102,subclass,0.528,needs_review,medium,False,,,,0.004,,496.71,nic_2025
+merged_v1_collapse,NEG-077,No activity,unmatched,needs_review,,,931106,subclass,0.575,needs_review,medium,False,,,,0.002,,470.52,nic_2025
+merged_v1_collapse,NEG-078,Miscellaneous,unmatched,not_an_industry,,,,,0.0,not_an_occupation,high,False,,,,,,0.02,nic_2025
+merged_v1_collapse,NEG-079,Others,unmatched,not_an_industry,,,,,0.0,not_an_occupation,high,False,,,,,,0.01,nic_2025
+merged_v1_collapse,NEG-080,Other,unmatched,not_an_industry,,,,,0.0,not_an_occupation,high,False,,,,,,0.01,nic_2025
+merged_v1_collapse,NEG-081,Not applicable,unmatched,not_an_industry,,,,,0.0,not_an_occupation,high,False,,,,,,0.01,nic_2025
+merged_v1_collapse,NEG-082,,unmatched,unmatched,,,,,,,,,,,,,,0.0,nic_2025
+merged_v1_collapse,NEG-083,Nil,unmatched,unmatched,,,47,division,0.0,unmatched,low,False,,,,0.015,,286.74,nic_2025
+merged_v1_collapse,NEG-084,,unmatched,unmatched,,,,,,,,,,,,,,0.0,nic_2025
+merged_v1_collapse,NEG-085,01111,unmatched,unmatched,,,42,division,0.0,unmatched,low,False,,,,0.0,,296.34,nic_2025
+merged_v1_collapse,NEG-086,24109,unmatched,unmatched,,,85,division,0.0,unmatched,low,False,,,,0.005,,275.19,nic_2025
+merged_v1_collapse,NEG-087,35105,unmatched,unmatched,,,85,division,0.0,unmatched,low,False,,,,0.001,,271.0,nic_2025
+merged_v1_collapse,NEG-088,52291,unmatched,unmatched,,,852001,subclass,0.0,unmatched,low,False,,,,0.006,,282.62,nic_2025
+merged_v1_collapse,NEG-089,62091,unmatched,unmatched,,,851003,subclass,0.0,unmatched,low,False,,,,0.008,,260.47,nic_2025
+merged_v1_collapse,NEG-090,74201,unmatched,unmatched,,,42,division,0.0,unmatched,low,False,,,,0.002,,340.41,nic_2025
+merged_v1_collapse,NEG-091,01112,unmatched,unmatched,,,85,division,0.0,unmatched,low,False,,,,0.002,,247.45,nic_2025
+merged_v1_collapse,NEG-092,351202,unmatched,unmatched,,,85,division,0.0,unmatched,low,False,,,,0.001,,257.31,nic_2025
+merged_v1_collapse,NEG-093,621904,unmatched,unmatched,,,851003,subclass,0.0,unmatched,low,False,,,,0.006,,602.71,nic_2025
+merged_v1_collapse,NEG-094,822000,unmatched,unmatched,,,85,division,0.0,unmatched,low,False,,,,0.004,,376.87,nic_2025
+merged_v1_collapse,NEG-095,107101,unmatched,unmatched,,,42,division,0.0,unmatched,low,False,,,,0.001,,292.54,nic_2025
+merged_v1_collapse,NEG-096,561001,unmatched,unmatched,,,42,division,0.0,unmatched,low,False,,,,0.001,,292.0,nic_2025
+merged_v1_collapse,NEG-097,014601,unmatched,unmatched,,,42,division,0.0,unmatched,low,False,,,,0.0,,261.69,nic_2025
+merged_v1_collapse,NEG-098,Software Developer,needs_review,needs_review,,,582903,subclass,0.576,needs_review,medium,False,,,,-0.03,,403.21,nic_2025
+merged_v1_collapse,NEG-099,Cardiologist,needs_review,unmatched,,,855,group,0.0,unmatched,low,False,,,,0.005,,298.86,nic_2025
+merged_v1_collapse,NEG-100,Primary School Teacher,needs_review,needs_review,,,855103,subclass,0.517,needs_review,medium,False,,,,-0.272,,559.24,nic_2025
+merged_v1_collapse,NEG-101,Electrician,needs_review,needs_review,,,282202,subclass,0.23,needs_review,medium,False,,,,-0.12,,413.88,nic_2025
+merged_v1_collapse,NEG-102,Motor Vehicle Driver,needs_review,needs_review,,,771099,subclass,0.74,needs_review,medium,False,,,,0.043,,494.99,nic_2025
+merged_v1_collapse,NEG-103,Accountant,needs_review,needs_review,,,702099,subclass,0.702,needs_review,medium,False,,,,0.466,,320.12,nic_2025
+merged_v1_collapse,NEG-104,Civil Engineer,needs_review,needs_review,,,429099,subclass,0.552,needs_review,medium,False,,,,-0.259,,478.28,nic_2025
+merged_v1_collapse,NEG-105,Police Constable,needs_review,needs_review,,,842301,subclass,0.511,needs_review,medium,False,,,,0.26,,383.0,nic_2025
+merged_v1_collapse,NEG-106,Farm Labourer,needs_review,needs_review,,,750001,subclass,0.54,needs_review,medium,False,,,,0.288,,489.37,nic_2025
+merged_v1_collapse,NEG-107,Tailor,needs_review,needs_review,,,329099,subclass,0.696,needs_review,medium,False,,,,0.414,,393.79,nic_2025
+merged_v1_collapse,NEG-108,Carpenter,needs_review,unmatched,,,1393,class,0.0,unmatched,low,False,,,,0.012,,323.43,nic_2025
+merged_v1_collapse,NEG-109,Plumber,needs_review,unmatched,,,42,division,0.0,unmatched,low,False,,,,0.002,,241.7,nic_2025
+merged_v1_collapse,NEG-110,Waiter,needs_review,unmatched,,,855,group,0.0,unmatched,low,False,,,,0.021,,285.94,nic_2025
+merged_v1_collapse,NEG-111,Security Guard,needs_review,needs_review,,,801102,subclass,0.791,needs_review,medium,False,,,,0.203,,370.78,nic_2025
+merged_v1_collapse,NEG-112,Proprietor runs a small welding unit near the bus stand,needs_review,needs_review,,,492201,subclass,0.481,needs_review,medium,False,,,,0.037,,614.52,nic_2025
+merged_v1_collapse,NEG-113,Shop selling groceries and household items,needs_review,needs_review,,,464299,subclass,0.541,needs_review,medium,False,,,,-0.011,,692.97,nic_2025
+merged_v1_collapse,NEG-114,We manufacture and export leather bags to Europe,needs_review,needs_review,,,170204,subclass,0.515,needs_review,medium,False,,,,0.014,,662.24,nic_2025
+merged_v1_collapse,NEG-115,Owner of a tea stall outside the railway station,needs_review,needs_review,,,563002,subclass,0.525,needs_review,medium,False,,,,0.003,,760.58,nic_2025
+merged_v1_collapse,NEG-116,Family business of making sweets at home,needs_review,needs_review,,,643302,subclass,0.513,needs_review,medium,False,,,,0.023,,723.03,nic_2025
+merged_v1_collapse,NEG-117,"Address: 14 MG Road, Bengaluru 560001",unmatched,needs_review,,,421099,subclass,0.486,needs_review,medium,False,,,,-0.007,,778.6,nic_2025
+merged_v1_collapse,NEG-118,GSTIN 29ABCDE1234F1Z5,unmatched,unmatched,,,243201,subclass,0.0,unmatched,low,False,,,,0.011,,380.0,nic_2025
+merged_v1_collapse,NEG-119,Contact 9876543210,unmatched,needs_review,,,325007,subclass,0.513,needs_review,medium,False,,,,0.065,,416.21,nic_2025
+merged_v1_collapse,NEG-120,www.example.com,unmatched,unmatched,,,46,division,0.0,unmatched,low,False,,,,0.006,,366.33,nic_2025
+merged_v1_collapse,NEG-121,"Sole proprietor, aged 41, running business since 2010",unmatched,needs_review,,,722001,subclass,0.479,needs_review,medium,False,,,,-0.005,,615.34,nic_2025
+merged_v1_collapse,NEG-122,Total,unmatched,not_an_industry,,,,,0.0,not_an_occupation,high,False,,,,,,0.05,nic_2025
+merged_v1_collapse,NEG-123,Grand total,unmatched,not_an_industry,,,,,0.0,not_an_occupation,high,False,,,,,,0.01,nic_2025
+merged_v1_collapse,NEG-124,Sub total,unmatched,not_an_industry,,,,,0.0,not_an_occupation,high,False,,,,,,0.01,nic_2025
+merged_v1_collapse,NEG-125,Total workers,unmatched,not_an_industry,,,,,0.0,not_an_occupation,high,False,,,,,,0.01,nic_2025
+merged_v1_collapse,NEG-126,All industries,unmatched,needs_review,,,812100,subclass,0.554,needs_review,medium,False,,,,0.001,,1075.34,nic_2025
+merged_v1_collapse,NEG-127,Manufacturing total,unmatched,needs_review,,,131207,subclass,0.565,needs_review,medium,False,,,,0.039,,746.9,nic_2025
+merged_v1_collapse,NEG-128,Total manufacturing,unmatched,needs_review,,,131207,subclass,0.566,needs_review,medium,False,,,,0.04,,605.13,nic_2025
+merged_v1_collapse,NEG-129,All categories,unmatched,not_an_industry,,,,,0.0,not_an_occupation,high,False,,,,,,0.02,nic_2025
+merged_v1_collapse,NEG-130,ಕಟ್ಟಡ ನಿರ್ಮಾಣ,needs_review,unmatched,,,,,,,,,,,,,,0.04,nic_2025
+merged_v1_collapse,NEG-131,ಬಟ್ಟೆ ಅಂಗಡಿ,needs_review,unmatched,,,,,,,,,,,,,,0.01,nic_2025
+merged_v1_collapse,NEG-132,ಹೋಟೆಲ್ ವ್ಯಾಪಾರ,needs_review,unmatched,,,,,,,,,,,,,,0.01,nic_2025
+merged_v1_collapse,NEG-133,ಮರದ ಪೀಠೋಪಕರಣ ತಯಾರಿಕೆ,needs_review,unmatched,,,,,,,,,,,,,,0.01,nic_2025
+merged_v1_collapse,NEG-134,कपड़े की दुकान,needs_review,unmatched,,,,,,,,,,,,,,0.01,nic_2025
+merged_v1_collapse,NEG-135,मरम्मत का काम,needs_review,unmatched,,,,,,,,,,,,,,0.01,nic_2025
+merged_v1_collapse,NEG-136,खाद्य प्रसंस्करण,needs_review,unmatched,,,,,,,,,,,,,,0.01,nic_2025
+merged_v1_collapse,NEG-137,cfUkek,unmatched,unmatched,,,5320,class,0.0,unmatched,low,False,,,,0.01,,295.28,nic_2025
+merged_v1_collapse,NEG-138,efUe,unmatched,unmatched,,,85,division,0.0,unmatched,low,False,,,,0.002,,264.9,nic_2025
+merged_v1_collapse,NEG-139,xzqv,unmatched,unmatched,,,42,division,0.0,unmatched,low,False,,,,0.013,,297.2,nic_2025
+merged_v1_collapse,NEG-140,asdfgh,unmatched,unmatched,,,32,division,0.0,unmatched,low,False,,,,0.009,,278.29,nic_2025
+merged_v1_collapse,NEG-141,1234abcd,unmatched,unmatched,,,47,division,0.0,unmatched,low,False,,,,0.01,,269.51,nic_2025
+merged_v1_collapse,NEG-142,!!!,unmatched,unmatched,,,,,,,,,,,,,,0.01,nic_2025
+merged_v1_collapse,NEG-143,###,unmatched,unmatched,,,,,,,,,,,,,,0.0,nic_2025

@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react'
 import { columnOffersLgdSuggest, isOccupationColumn, rowMapped } from '../../../lib/classifyColumns'
+import { classificationLevelLabel } from './NcoHierarchy'
 
 const primaryBtn =
   'inline-flex h-9 items-center justify-center rounded-md bg-teal px-4 text-[13px] font-semibold text-white transition-colors hover:enabled:bg-teal-dark disabled:cursor-default disabled:bg-[#ece4d6] disabled:text-[#a49c8e]'
@@ -316,7 +317,11 @@ export default function HarmonisePanel({
                                 <div className="mt-0.5 truncate text-[11px] text-[#a49c8e]">
                                   {m.status === 'not_an_occupation'
                                     ? 'not an occupation'
-                                    : (m.level || m.entity_type || m.kind || '')}
+                                    : (classificationLevelLabel(m.level || m.entity_type || m.kind, m, m.code)
+                                      || m.level
+                                      || m.entity_type
+                                      || m.kind
+                                      || '')}
                                   {rowReview && m.status !== 'not_an_occupation' ? ' · needs review' : ''}
                                   {m.ambiguous || (m.candidates?.length > 1) ? ' · both valid' : ''}
                                   {m.codes?.length > 1 ? ' · both valid' : ''}

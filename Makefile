@@ -45,7 +45,7 @@ up: ## Production-like stack: Postgres, API, worker, frontend build+start (:80)
 	@echo "  Access:  $(BACKEND_URL)/api/v1"
 	@echo ""
 
-dev: ## Dev stack: API --reload, frontend npm run dev (:3000); use instead of `make up` while coding
+dev: ## Dev stack: API (reload if DHARA_UVICORN_RELOAD=1), frontend npm run dev (:3000)
 	@test -f backend/.env || { cp backend/.env.example backend/.env && echo "Created backend/.env from .env.example (set JWT_SECRET for non-dev use)"; }
 	@$(COMPOSE_DEV) up -d --build postgres backend worker frontend || { \
 		echo "Compose dev up failed; retrying..."; \
@@ -54,7 +54,7 @@ dev: ## Dev stack: API --reload, frontend npm run dev (:3000); use instead of `m
 	}
 	@echo ""
 	@echo "  Dev UI:      $(DEV_FRONTEND_URL)  (next dev — hot reload)"
-	@echo "  Backend:     $(BACKEND_URL)  (uvicorn --reload)"
+	@echo "  Backend:     $(BACKEND_URL)  (uvicorn; set DHARA_UVICORN_RELOAD=1 for --reload)"
 	@echo "  Docs:        $(API_DOCS)"
 	@echo ""
 	@echo "  When finished developing, run: make dev-down && make up"

@@ -583,7 +583,27 @@ def _registry_row_for(conn, level, code):
     return None
 
 
-def _canonical_level_for_standard(config, level: str) -> str:
+# Pipeline storage-slot names → NIC canonical (used before registry lookup).
+# Note: ``division`` is ambiguous (slot = section; also a real NIC level). Pre-lookup
+# always treats bare ``division`` as the section slot; post-lookup remaps use the
+# safe map below so a real NIC division is never rewritten to section.
+_NIC_STORAGE_TO_CANONICAL = {
+    "division": "section",
+    "subdivision": "division",
+    "family": "class",
+    "occupation": "subclass",
+}
+
+# Unambiguous legacy pipeline names only — safe to apply repeatedly on payloads
+# that may already carry canonical NIC levels (section/division/group/class/subclass).
+_NIC_SAFE_SLOT_REMAP = {
+    "occupation": "subclass",
+    "family": "class",
+    "subdivision": "division",
+}
+
+
+def _canonical_level_for_standard(config, level: str, *, code: str | None = None) -> str:
     """Map pipeline/storage slot names to the standard's canonical hierarchy level.
 
     NCO and NIC share concordance/storage slot names in the matcher; remapping
@@ -594,22 +614,80 @@ def _canonical_level_for_standard(config, level: str) -> str:
         return level
     sid = getattr(config, "id", "") or ""
     if sid.startswith("nic_"):
-        # Storage slots → NIC canonical levels.
-        return {
-            "division": "section",
-            "subdivision": "division",
-            "family": "class",
-            "occupation": "subclass",
-            # Already-canonical NIC levels pass through.
-            "section": "section",
-            "group": "group",
-            "class": "class",
-            "subclass": "subclass",
-        }.get(level, level)
+        if level in ("section", "group", "class", "subclass"):
+            return level
+        if level == "division":
+            # Disambiguate: letter code → section slot; digit code → NIC division.
+            c = str(code or "").strip()
+            if c and len(c) == 1 and c.isalpha():
+                return "section"
+            if c and c.isdigit():
+                return "division"
+            # No usable code (pre-lookup of a pipeline slot) → section.
+            return "section"
+        return _NIC_SAFE_SLOT_REMAP.get(level, level)
     if sid == "nco_2015":
         # NCO group is a real registry level (3-digit minor group).
         return level
     return level
+
+
+def _storage_slot_to_canonical(config, level: str) -> str:
+    """Aggressive storage→canonical map for pipeline levels before registry lookup."""
+    level = (level or "").strip().lower()
+    if not level:
+        return level
+    sid = getattr(config, "id", "") or ""
+    if sid.startswith("nic_"):
+        return _NIC_STORAGE_TO_CANONICAL.get(level, level)
+    return level
+
+
+def _remap_level_fields(obj: dict | None, config) -> dict | None:
+    """Rewrite ``level`` on one coded item to the standard's canonical name."""
+    if not obj or not isinstance(obj, dict):
+        return obj
+    raw = obj.get("level")
+    if raw is None or raw == "":
+        return obj
+    code = obj.get("code") or obj.get("nco_code")
+    canonical = _canonical_level_for_standard(config, str(raw), code=str(code) if code is not None else None)
+    if canonical == raw:
+        return obj
+    out = dict(obj)
+    out["level"] = canonical
+    return out
+
+
+def apply_canonical_levels_to_match(result, config=None):
+    """Boundary remap of NIC storage-slot level names on a full match payload.
+
+    Does not change codes, scores, status, or ranking — only the ``level``
+    string on the primary result, alternatives, candidates, and optional dump
+    shortlist. NCO payloads are returned unchanged.
+    """
+    if not result or not isinstance(result, dict):
+        return result
+    if result.get("status") == "not_an_occupation":
+        return result
+    cfg = config or get_active_config()
+    sid = getattr(cfg, "id", "") or ""
+    if not sid.startswith("nic_"):
+        return result
+
+    out = _remap_level_fields(result, cfg) or result
+    changed = out is not result
+    for key in ("alternatives", "candidates", "_dump_suggestions"):
+        items = out.get(key)
+        if not isinstance(items, list) or not items:
+            continue
+        remapped = [_remap_level_fields(item, cfg) or item for item in items]
+        if remapped != items:
+            if not changed:
+                out = dict(out)
+                changed = True
+            out[key] = remapped
+    return out
 
 
 def validate_and_rebuild_hierarchy(result, conn=None):
@@ -629,7 +707,15 @@ def validate_and_rebuild_hierarchy(result, conn=None):
         return result
     config = get_active_config()
     level = (result.get("level") or config.leaf_level).lower()
-    canonical = _canonical_level_for_standard(config, level)
+    # Pipeline emits NCO storage-slot names; map to canonical before registry get.
+    code_hint = str(result.get("code") or result.get("nco_code") or "").strip() or None
+    if config.id.startswith("nic_"):
+        canonical = _storage_slot_to_canonical(config, level)
+        # Prefer code-aware disambiguation when the pipeline said "division".
+        if level == "division" and code_hint:
+            canonical = _canonical_level_for_standard(config, level, code=code_hint)
+    else:
+        canonical = _canonical_level_for_standard(config, level, code=code_hint)
     if canonical != level:
         level = canonical
         result = dict(result)
@@ -658,7 +744,7 @@ def validate_and_rebuild_hierarchy(result, conn=None):
                 (out.get("reason") or "")
                 + " Hierarchy validation failed: code not found in the active NCO registry."
             ).strip()
-            return out
+            return apply_canonical_levels_to_match(out, config)
         if row is not None:
             out = dict(result)
             out["division_code"] = row.get("division_code")
@@ -677,8 +763,8 @@ def validate_and_rebuild_hierarchy(result, conn=None):
                 out["occupation_title"] = row.get("occupation_title")
                 out["title"] = row.get("occupation_title") or out.get("title")
                 out["code"] = row.get("nco_code") or code
-            return out
-        return result
+            return apply_canonical_levels_to_match(out, config)
+        return apply_canonical_levels_to_match(result, config)
 
     # Ensure code/level on result for the engine.
     engine_in = dict(result)
@@ -686,7 +772,7 @@ def validate_and_rebuild_hierarchy(result, conn=None):
     engine_in["level"] = level
     rebuilt = validate_and_rebuild(engine_in, registry)
     if rebuilt is None:
-        return result
+        return apply_canonical_levels_to_match(result, config)
     # Boundary shim for NCO-compatible consumers (tests, legacy UI fields).
     if config.id == "nco_2015":
         return nco_shim_from_payload(rebuilt)
@@ -708,7 +794,8 @@ def validate_and_rebuild_hierarchy(result, conn=None):
     if "class" in by_level:
         out["family_code"] = by_level["class"]["code"]
         out["family_title"] = by_level["class"]["title"]
-    return out
+    # Remap nested alternative/candidate levels (primary already canonical).
+    return apply_canonical_levels_to_match(out, config)
 
 
 def _llm_confirm(extractor, occupation_text, result, conn=None):
@@ -1081,6 +1168,9 @@ def match_occupations(conn, occupation_texts, extractor=None, shortlist_size=16,
             # Re-attach multi-pick after hierarchy rebuild (candidates survive,
             # but thin review rows still get primary+alternatives chips).
             ranked = finalize_review_pick_list(ranked)
+            # Finalize may rebuild candidates from pipeline slot names — remap
+            # NIC levels at the boundary without touching scores/ranking.
+            ranked = apply_canonical_levels_to_match(ranked)
         if ranked and ranked.pop("needs_llm", False):
             pending.append((text, ranked))
         else:
@@ -1095,9 +1185,13 @@ def match_occupations(conn, occupation_texts, extractor=None, shortlist_size=16,
         ):
             llm_budget -= 1
             confirmed = _llm_confirm(extractor, str(text), ranked, conn=conn)
-            results[text] = finalize_review_pick_list(confirmed)
+            results[text] = apply_canonical_levels_to_match(
+                finalize_review_pick_list(confirmed)
+            )
         else:
-            results[text] = finalize_review_pick_list(ranked)
+            results[text] = apply_canonical_levels_to_match(
+                finalize_review_pick_list(ranked)
+            )
     return results
 
 

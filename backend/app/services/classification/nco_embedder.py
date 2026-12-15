@@ -27,10 +27,16 @@ _LAST_MODE = "keyword-only"  # semantic | keyword-only
 _LAST_REASON = ""
 _IDLE_TIMER: Optional[threading.Timer] = None
 
-# Default: unload ~8 minutes after last encode.
-_IDLE_SEC = float(os.environ.get("NCO_EMBEDDING_IDLE_SEC") or "480")
 # Need this much free RAM before loading (MB).
 _MIN_RAM_MB = int(os.environ.get("NCO_EMBEDDING_MIN_RAM_MB") or "900")
+
+
+def _idle_sec() -> float:
+    """Seconds of idle before unload. ``0`` = never unload. Default 480."""
+    try:
+        return float(os.environ.get("NCO_EMBEDDING_IDLE_SEC") or "480")
+    except (TypeError, ValueError):
+        return 480.0
 
 
 def embedding_family() -> str:
@@ -81,14 +87,15 @@ def clear_embedder() -> None:
 
 def _schedule_idle_unload() -> None:
     global _IDLE_TIMER
-    if _IDLE_SEC <= 0:
+    idle_sec = _idle_sec()
+    if idle_sec <= 0:
         return
 
     def _fire() -> None:
         global _EMBEDDER, _EMBEDDER_LAST_USED
         with _EMBEDDER_LOCK:
             idle_for = time.monotonic() - _EMBEDDER_LAST_USED
-            if _EMBEDDER is not None and idle_for >= (_IDLE_SEC - 1.0):
+            if _EMBEDDER is not None and idle_for >= (idle_sec - 1.0):
                 logger.info("Unloading NCO embedding model after %.0fs idle", idle_for)
                 _EMBEDDER = None
                 # Allow a later request to try again.
@@ -101,7 +108,7 @@ def _schedule_idle_unload() -> None:
                 _IDLE_TIMER.cancel()
             except Exception:
                 pass
-        _IDLE_TIMER = threading.Timer(_IDLE_SEC, _fire)
+        _IDLE_TIMER = threading.Timer(idle_sec, _fire)
         _IDLE_TIMER.daemon = True
         _IDLE_TIMER.start()
 
@@ -236,28 +243,109 @@ def load_embedder() -> Any:
         return None
 
 
-def prebuilt_index_path() -> Optional[Path]:
-    """nco_index.npz next to a local model folder, if present."""
+def _active_standard_key() -> str:
+    try:
+        from app.services.classification.nco_matching import get_active_config
+
+        raw = str(getattr(get_active_config(), "id", "") or "").strip()
+    except Exception:
+        raw = ""
+    return (raw or "unknown").lower()
+
+
+def embedding_index_dir() -> Path:
+    """Directory for per-standard ``{id}_index.npz`` / hierarchy files."""
+    explicit = (os.environ.get("DHARA_EMBEDDING_INDEX_DIR") or "").strip()
+    if explicit:
+        return Path(explicit)
+    root = (os.environ.get("DHARA_DATA_DIR") or "").strip() or str(Path.cwd() / "data")
+    return Path(root) / "embedding_indexes"
+
+
+def _persist_embedding_index_enabled() -> bool:
+    return (os.environ.get("DHARA_PERSIST_EMBEDDING_INDEX") or "").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+        "on",
+    )
+
+
+def _legacy_model_index_dirs() -> list[Path]:
+    dirs: list[Path] = []
     name = (os.environ.get("NCO_EMBEDDING_MODEL") or "").strip()
-    if not name:
-        return None
-    path = Path(name)
-    if path.is_dir():
-        candidate = path / "nco_index.npz"
-        if candidate.is_file():
-            return candidate
-    # Also check sibling models/embeddinggemma… under DHARA desktop runtime.
+    if name:
+        path = Path(name)
+        if path.is_dir():
+            dirs.append(path)
     backend_dir = (os.environ.get("DHARA_BACKEND_DIR") or "").strip()
     if backend_dir:
-        alt = (
-            Path(backend_dir).parent
-            / "models"
-            / "embeddinggemma-300m"
-            / "nco_index.npz"
+        dirs.append(
+            Path(backend_dir).parent / "models" / "embeddinggemma-300m"
         )
-        if alt.is_file():
-            return alt
+    return dirs
+
+
+def prebuilt_index_path(standard_key: Optional[str] = None) -> Optional[Path]:
+    """Resolve occupation embedding npz for the active (or given) standard.
+
+    Prefers ``DHARA_DATA_DIR/embedding_indexes/{standard}_index.npz``, then
+    legacy desktop ``nco_index.npz`` next to the local model folder (NCO only).
+    """
+    key = (standard_key or _active_standard_key()).strip().lower() or "unknown"
+    candidates: list[Path] = [
+        embedding_index_dir() / f"{key}_index.npz",
+    ]
+    if key.startswith("nco"):
+        candidates.append(embedding_index_dir() / "nco_index.npz")
+        for model_dir in _legacy_model_index_dirs():
+            candidates.append(model_dir / "nco_index.npz")
+            candidates.append(model_dir / f"{key}_index.npz")
+    else:
+        for model_dir in _legacy_model_index_dirs():
+            candidates.append(model_dir / f"{key}_index.npz")
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
     return None
+
+
+def prebuilt_hierarchy_index_path(standard_key: Optional[str] = None) -> Optional[Path]:
+    """Resolve hierarchy embedding npz for the active (or given) standard."""
+    key = (standard_key or _active_standard_key()).strip().lower() or "unknown"
+    candidates: list[Path] = [
+        embedding_index_dir() / f"{key}_hierarchy_index.npz",
+    ]
+    if key.startswith("nco"):
+        candidates.append(embedding_index_dir() / "nco_hierarchy_index.npz")
+        for model_dir in _legacy_model_index_dirs():
+            candidates.append(model_dir / "nco_hierarchy_index.npz")
+            candidates.append(model_dir / f"{key}_hierarchy_index.npz")
+    else:
+        for model_dir in _legacy_model_index_dirs():
+            candidates.append(model_dir / f"{key}_hierarchy_index.npz")
+    # Sibling of a resolved occupation index (same directory).
+    occ = prebuilt_index_path(key)
+    if occ is not None:
+        candidates.append(occ.parent / f"{key}_hierarchy_index.npz")
+        if key.startswith("nco"):
+            candidates.append(occ.parent / "nco_hierarchy_index.npz")
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def _meta_revision_ok(meta: dict) -> bool:
+    pin_rev = (os.environ.get("NCO_EMBEDDING_REVISION") or "").strip()
+    if pin_rev and meta.get("revision") and meta["revision"] != pin_rev:
+        logger.warning(
+            "Prebuilt index revision %s != env %s — ignoring",
+            meta.get("revision"),
+            pin_rev,
+        )
+        return False
+    return True
 
 
 def load_prebuilt_occupation_embeddings(doc_codes: list[str]):
@@ -275,40 +363,29 @@ def load_prebuilt_occupation_embeddings(doc_codes: list[str]):
         embeddings = data["embeddings"]
         meta_raw = data.get("meta_json")
         if meta_raw is not None:
-            meta = json.loads(str(meta_raw.item() if hasattr(meta_raw, "item") else meta_raw))
-            pin_rev = (os.environ.get("NCO_EMBEDDING_REVISION") or "").strip()
-            if pin_rev and meta.get("revision") and meta["revision"] != pin_rev:
-                logger.warning(
-                    "Prebuilt NCO index revision %s != env %s — ignoring",
-                    meta.get("revision"),
-                    pin_rev,
-                )
+            meta = json.loads(
+                str(meta_raw.item() if hasattr(meta_raw, "item") else meta_raw)
+            )
+            if not _meta_revision_ok(meta):
                 return None
         if codes != list(doc_codes):
             # Allow reordering by code map when lengths match and sets equal.
             if len(codes) != len(doc_codes) or set(codes) != set(doc_codes):
                 logger.warning(
-                    "Prebuilt NCO index code list mismatch (%s vs %s docs) — ignoring",
+                    "Prebuilt index code list mismatch (%s vs %s docs) at %s — ignoring",
                     len(codes),
                     len(doc_codes),
+                    path,
                 )
                 return None
             index_of = {c: i for i, c in enumerate(codes)}
             order = [index_of[c] for c in doc_codes]
             embeddings = embeddings[order]
+        logger.info("Loaded prebuilt occupation embeddings from %s", path)
         return embeddings
     except Exception as e:
-        logger.warning("Could not load prebuilt NCO index %s: %s", path, e)
+        logger.warning("Could not load prebuilt occupation index %s: %s", path, e)
         return None
-
-
-def prebuilt_hierarchy_index_path() -> Optional[Path]:
-    """nco_hierarchy_index.npz next to a local model folder, if present."""
-    occ = prebuilt_index_path()
-    if occ is None:
-        return None
-    candidate = occ.parent / "nco_hierarchy_index.npz"
-    return candidate if candidate.is_file() else None
 
 
 def load_prebuilt_hierarchy_embeddings(keys: list[str]):
@@ -317,23 +394,125 @@ def load_prebuilt_hierarchy_embeddings(keys: list[str]):
     if path is None:
         return None
     try:
+        import json
+
         import numpy as np
 
         data = np.load(path, allow_pickle=True)
         stored_keys = [str(c) for c in data["keys"].tolist()]
         embeddings = data["embeddings"]
+        meta_raw = data.get("meta_json")
+        if meta_raw is not None:
+            meta = json.loads(
+                str(meta_raw.item() if hasattr(meta_raw, "item") else meta_raw)
+            )
+            if not _meta_revision_ok(meta):
+                return None
         if stored_keys != list(keys):
             if len(stored_keys) != len(keys) or set(stored_keys) != set(keys):
                 logger.warning(
-                    "Prebuilt hierarchy index key mismatch (%s vs %s) — ignoring",
+                    "Prebuilt hierarchy index key mismatch (%s vs %s) at %s — ignoring",
                     len(stored_keys),
                     len(keys),
+                    path,
                 )
                 return None
             index_of = {c: i for i, c in enumerate(stored_keys)}
             order = [index_of[c] for c in keys]
             embeddings = embeddings[order]
+        logger.info("Loaded prebuilt hierarchy embeddings from %s", path)
         return embeddings
     except Exception as e:
         logger.warning("Could not load prebuilt hierarchy index %s: %s", path, e)
+        return None
+
+
+def persist_prebuilt_occupation_embeddings(
+    doc_codes: list[str],
+    embeddings: Any,
+    *,
+    titles: Optional[list[str]] = None,
+    standard_key: Optional[str] = None,
+) -> Optional[Path]:
+    """Write occupation catalogue vectors for later cold starts (same vectors as live encode)."""
+    if not _persist_embedding_index_enabled() or embeddings is None or not doc_codes:
+        return None
+    try:
+        import json
+
+        import numpy as np
+
+        key = (standard_key or _active_standard_key()).strip().lower() or "unknown"
+        out_dir = embedding_index_dir()
+        out_dir.mkdir(parents=True, exist_ok=True)
+        out = out_dir / f"{key}_index.npz"
+        arr = np.asarray(embeddings, dtype=np.float32)
+        meta = {
+            "standard_key": key,
+            "model": (os.environ.get("NCO_EMBEDDING_MODEL") or "").strip(),
+            "revision": (os.environ.get("NCO_EMBEDDING_REVISION") or "").strip(),
+            "family": embedding_family(),
+            "dim": int(arr.shape[1]) if arr.ndim == 2 else 0,
+            "count": len(doc_codes),
+        }
+        payload = {
+            "embeddings": arr,
+            "codes": np.asarray(list(doc_codes), dtype=object),
+            "meta_json": np.asarray(json.dumps(meta)),
+        }
+        if titles is not None:
+            payload["titles"] = np.asarray(list(titles), dtype=object)
+        np.savez_compressed(out, **payload)
+        (out_dir / f"{key}_index.meta.json").write_text(
+            json.dumps(meta, indent=2), encoding="utf-8"
+        )
+        logger.info("Persisted prebuilt occupation index %s (%s x %s)", out, arr.shape[0], arr.shape[1] if arr.ndim == 2 else "?")
+        return out
+    except Exception as e:
+        logger.warning("Could not persist occupation embedding index: %s", e)
+        return None
+
+
+def persist_prebuilt_hierarchy_embeddings(
+    keys: list[str],
+    embeddings: Any,
+    *,
+    standard_key: Optional[str] = None,
+) -> Optional[Path]:
+    """Write hierarchy node vectors for later cold starts."""
+    if not _persist_embedding_index_enabled() or embeddings is None or not keys:
+        return None
+    try:
+        import json
+
+        import numpy as np
+
+        key = (standard_key or _active_standard_key()).strip().lower() or "unknown"
+        out_dir = embedding_index_dir()
+        out_dir.mkdir(parents=True, exist_ok=True)
+        out = out_dir / f"{key}_hierarchy_index.npz"
+        arr = np.asarray(embeddings, dtype=np.float32)
+        meta = {
+            "standard_key": key,
+            "model": (os.environ.get("NCO_EMBEDDING_MODEL") or "").strip(),
+            "revision": (os.environ.get("NCO_EMBEDDING_REVISION") or "").strip(),
+            "family": embedding_family(),
+            "dim": int(arr.shape[1]) if arr.ndim == 2 else 0,
+            "count": len(keys),
+        }
+        np.savez_compressed(
+            out,
+            embeddings=arr,
+            keys=np.asarray(list(keys), dtype=object),
+            meta_json=np.asarray(json.dumps(meta)),
+        )
+        logger.info(
+            "Persisted prebuilt hierarchy index %s (%s x %s)",
+            out,
+            arr.shape[0],
+            arr.shape[1] if arr.ndim == 2 else "?",
+        )
+        return out
+    except Exception as e:
+        logger.warning("Could not persist hierarchy embedding index: %s", e)
         return None

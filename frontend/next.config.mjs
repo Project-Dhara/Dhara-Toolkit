@@ -10,11 +10,12 @@ const nextConfig = {
         trailingSlash: true,
       }
     : {
-        // Excel batch-extract / PDF jobs can exceed the default ~30s rewrite proxy
-        // timeout and fail with "socket hang up" → UI "Extraction failed".
-        // Desktop Electron uploads can also be multi‑MB xlsx; keep the rewrite proxy patient.
+        // Excel batch-extract / PDF jobs / NIC Suggest (CPU EmbeddingGemma) can
+        // exceed the default ~30s rewrite proxy and fail with "socket hang up".
+        // Desktop Electron uploads can also be multi‑MB xlsx; keep the rewrite
+        // proxy patient for long sync match-nco runs.
         experimental: {
-          proxyTimeout: 300_000, // 5 minutes
+          proxyTimeout: 1_200_000, // 20 minutes
         },
         async rewrites() {
           // Same-origin /api and /mcp via Next rewrite for web/Docker.

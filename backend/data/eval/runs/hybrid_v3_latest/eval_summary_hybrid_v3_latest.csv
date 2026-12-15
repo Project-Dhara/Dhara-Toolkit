@@ -1,0 +1,401 @@
+run_id,row_id,input_text,expected_outcome,predicted_outcome,expected_code,expected_level,best_candidate_code,best_candidate_level,best_candidate_score,status,confidence,auto_fill,gold_at_1,gold_at_5,gold_at_10,score_margin,match_ok,latency_ms,standard
+hybrid_v3_latest,POS-001,Growing of sugar cane,code,code,011400,Sub-Class,011400,subclass,1.0,exact_match,high,True,True,True,True,,True,5.88,nic_2025
+hybrid_v3_latest,POS-002,Activity: Fishing on a commercial basis including taking of marine crustaceans and molluscs in ocean and coastal waters,code,code,031101,Sub-Class,031101,subclass,0.951,auto_matched,high,True,True,True,True,0.363,True,14095.92,nic_2025
+hybrid_v3_latest,POS-003,"Activity involving culture of crustaceans, bivalves, other molluscs and other aquatic animals in sea water using mariculture, cage culture technique, re-circulatory aquaculture system, etc.",code,code,032102,Sub-Class,032102,subclass,0.934,auto_matched,high,True,True,True,True,0.451,True,533.83,nic_2025
+hybrid_v3_latest,POS-004,"Cotton ginning, cleaning & baling",code,code,016302,Sub-Class,016302,subclass,0.977,auto_matched,high,True,True,True,True,0.455,True,350.22,nic_2025
+hybrid_v3_latest,POS-005,Activity: Support activities for crop production n.e.c,code,needs_review,016199,Sub-Class,016199,subclass,0.895,needs_review,medium,False,True,True,True,0.079,True,504.25,nic_2025
+hybrid_v3_latest,POS-006,Activity: Raising and breeding of cattle and buffaloes including production of raw milk and meat,code,code,014101,Sub-Class,014101,subclass,0.931,auto_matched,high,True,True,True,True,0.336,True,388.79,nic_2025
+hybrid_v3_latest,POS-007,"Activity: Growing of perennial and non-perennial spices and aromatic crops (pepper, nutmeg, mace, anise, badian and fennel, cinnamon (canella), cloves, vanilla and other spices and aromatic crops)",code,code,012801,Sub-Class,012801,subclass,0.962,auto_matched,high,True,True,True,True,0.392,True,513.53,nic_2025
+hybrid_v3_latest,POS-008,Business engaged in growing of drug and narcotic crops,code,needs_review,012802,Sub-Class,012802,subclass,0.716,needs_review,medium,False,True,True,True,0.132,True,487.45,nic_2025
+hybrid_v3_latest,POS-009,"Activity: Quarrying, rough trimming and sawing of marble",code,needs_review,081001,Sub-Class,081001,subclass,0.881,needs_review,medium,False,True,True,True,0.265,True,455.91,nic_2025
+hybrid_v3_latest,POS-010,"Mining and quarrying of limestone, limeshell, ""Kankar"" and other calcareous minerals excluding chalk and shale and other uncalcined dolomite",code,code,081007,Sub-Class,081007,subclass,1.0,exact_match,high,True,True,True,True,,True,1.04,nic_2025
+hybrid_v3_latest,POS-011,mining of gypsum including selenite,code,code,081005,Sub-Class,081005,subclass,1.0,exact_match,high,True,True,True,True,,True,0.06,nic_2025
+hybrid_v3_latest,POS-012,Activity involving mining of natural phosphates including apatite minerals,code,needs_review,089102,Sub-Class,089102,subclass,0.831,needs_review,medium,False,True,True,True,0.307,True,490.59,nic_2025
+hybrid_v3_latest,POS-013,Activity: Underground mining of hard coal,code,needs_review,051002,Sub-Class,051002,subclass,0.86,needs_review,medium,False,True,True,True,0.111,True,424.49,nic_2025
+hybrid_v3_latest,POS-014,Onshore Extraction of natural gas,code,code,062002,Sub-Class,062002,subclass,1.0,exact_match,high,True,True,True,True,,True,0.18,nic_2025
+hybrid_v3_latest,POS-015,Activity involving services incidental to offshore oil extraction,code,needs_review,091001,Sub-Class,091001,subclass,0.827,needs_review,medium,False,True,True,True,0.212,True,451.24,nic_2025
+hybrid_v3_latest,POS-016,Activity: Manufacture of Alumina from Bauxite,code,needs_review,242003,Sub-Class,242003,subclass,0.852,needs_review,medium,False,True,True,True,0.305,True,453.14,nic_2025
+hybrid_v3_latest,POS-017,Manufacture of other organic fertilizers,code,code,201202,Sub-Class,201202,subclass,1.0,exact_match,high,True,True,True,True,,True,0.11,nic_2025
+hybrid_v3_latest,POS-018,Activity involving manufacture of other articles of paper and paperboard n.e.c.,code,needs_review,170999,Sub-Class,170999,subclass,0.834,needs_review,medium,False,True,True,True,0.063,True,515.56,nic_2025
+hybrid_v3_latest,POS-019,"Manufacture of rubber plates, sheets, strips, rods, tubes, pipes, hoses and profile -shapes and similar articles including latex sheets (Raw rubber sheets)",code,code,221901,Sub-Class,221901,subclass,1.0,exact_match,high,True,True,True,True,,True,0.15,nic_2025
+hybrid_v3_latest,POS-020,Manufacture of specialized parts of railway or tramway locomotives or of rolling stock (bogies axles and wheels brakes and parts of brakes; hooks and coupling devices buffers and buffer parts; shock absorbers; wagon and locomotive frames; bodies; corridor connections and similar articles),code,code,302004,Sub-Class,302004,subclass,1.0,exact_match,high,True,True,True,True,,True,0.14,nic_2025
+hybrid_v3_latest,POS-021,Manufacture of rubber based inflatable articles like mattresses waterbed balloons,code,code,221905,Sub-Class,221905,subclass,1.0,exact_match,high,True,True,True,True,,True,0.09,nic_2025
+hybrid_v3_latest,POS-022,Manufacturing of Cable Wires and Harness used in Spacecraft Launch Vehicles and Orbiting Station,code,code,273203,Sub-Class,273203,subclass,1.0,exact_match,high,True,True,True,True,,True,0.11,nic_2025
+hybrid_v3_latest,POS-023,Activity involving electric power generation using petroleum products,code,needs_review,351102,Sub-Class,351102,subclass,0.823,needs_review,medium,False,True,True,True,0.296,True,445.56,nic_2025
+hybrid_v3_latest,POS-024,Activity: Electric power generation using coal,code,needs_review,351101,Sub-Class,351101,subclass,0.875,needs_review,medium,False,True,True,True,0.273,True,360.92,nic_2025
+hybrid_v3_latest,POS-025,Activity: Other Steam and air conditioning supply n.e.c.,code,needs_review,353099,Sub-Class,353099,subclass,0.894,needs_review,medium,False,True,True,True,0.119,True,456.74,nic_2025
+hybrid_v3_latest,POS-026,Steam and air conditioning supply,code,code,353001,Sub-Class,353001,subclass,1.0,exact_match,high,True,True,True,True,,True,0.08,nic_2025
+hybrid_v3_latest,POS-027,production of green hydrogen,code,code,352002,Sub-Class,352002,subclass,1.0,exact_match,high,True,True,True,True,,True,0.05,nic_2025
+hybrid_v3_latest,POS-028,"Operation of charging facilities or stations for electric vehicles, e.g. electric cars, motorcycles, scooters and bicycles",code,code,351303,Sub-Class,351303,subclass,1.0,exact_match,high,True,True,True,True,,True,0.07,nic_2025
+hybrid_v3_latest,POS-029,Business engaged in electric power generation using wind,code,needs_review,351203,Sub-Class,351203,subclass,0.742,needs_review,medium,False,True,True,True,0.22,True,395.78,nic_2025
+hybrid_v3_latest,POS-030,recovery and processing of electronic items,code,code,383004,Sub-Class,383004,subclass,1.0,exact_match,high,True,True,True,True,,True,0.1,nic_2025
+hybrid_v3_latest,POS-031,Business engaged in other specialized pollution-control activities excluding carbon capture and storage,code,needs_review,390004,Sub-Class,390004,subclass,0.821,needs_review,medium,False,True,True,True,0.294,True,530.34,nic_2025
+hybrid_v3_latest,POS-032,Activity: Distribution of water by mains,code,needs_review,360005,Sub-Class,360005,subclass,0.85,needs_review,medium,False,True,True,True,0.297,True,484.86,nic_2025
+hybrid_v3_latest,POS-033,Business engaged in collecting and transporting of sewage water,code,needs_review,370003,Sub-Class,370003,subclass,0.719,needs_review,medium,False,True,True,True,0.27,True,453.51,nic_2025
+hybrid_v3_latest,POS-034,surface water and coastal cleaning services,code,code,390002,Sub-Class,390002,subclass,1.0,exact_match,high,True,True,True,True,,True,0.11,nic_2025
+hybrid_v3_latest,POS-035,mining site remediation,code,code,390006,Sub-Class,390006,subclass,1.0,exact_match,high,True,True,True,True,,True,0.05,nic_2025
+hybrid_v3_latest,POS-036,"Business engaged in sorting and mechanical processing (e.g. cleaning, grinding) of plastics to produce secondary raw material",code,needs_review,383007,Sub-Class,383007,subclass,0.865,needs_review,medium,False,True,True,True,0.379,True,605.77,nic_2025
+hybrid_v3_latest,POS-037,Business engaged in drainage of agricultural or forestry land,code,needs_review,431204,Sub-Class,431204,subclass,0.715,needs_review,medium,False,True,True,True,0.183,True,478.87,nic_2025
+hybrid_v3_latest,POS-038,Construction of thermal & nuclear power plants,code,code,422001,Sub-Class,422001,subclass,0.986,auto_matched,high,True,True,True,True,0.484,True,390.0,nic_2025
+hybrid_v3_latest,POS-039,"Installation, repair and maintenance of electrical wiring and fittings",code,code,432101,Sub-Class,432101,subclass,1.0,exact_match,high,True,True,True,True,,True,0.08,nic_2025
+hybrid_v3_latest,POS-040,Site preparation for mining including overburden removal & other development & preparation of mineral properties & sites,code,code,431201,Sub-Class,431201,subclass,1.0,auto_matched,high,True,True,True,True,0.452,True,420.14,nic_2025
+hybrid_v3_latest,POS-041,"Activity involving installation, repair and maintenance of ventilation, air-conditioning equipment and heating systems (electric, gas, and oil), furnaces, cooling towers, non-electric solar energy collectors, etc.",code,code,432203,Sub-Class,432203,subclass,0.936,auto_matched,high,True,True,True,True,0.469,True,457.6,nic_2025
+hybrid_v3_latest,POS-042,"Construction & maintenance of tunnels, subways, bridges & overpasses",code,code,421002,Sub-Class,421002,subclass,0.993,auto_matched,high,True,True,True,True,0.602,True,358.98,nic_2025
+hybrid_v3_latest,POS-043,"Activity involving installation of doors, windows, door and window frames, fitted kitchens, of wood or other materials",code,needs_review,433001,Sub-Class,433001,subclass,0.876,needs_review,medium,False,True,True,True,0.37,True,564.03,nic_2025
+hybrid_v3_latest,POS-044,"Wholesale of semiconductor devices (Eg. Capacitors, transistors, integrated circuits & similar items)",code,code,465203,Sub-Class,465203,subclass,0.992,auto_matched,high,True,True,True,True,0.51,True,411.8,nic_2025
+hybrid_v3_latest,POS-045,Activities of commission agents involved in the wholesale of metal and metal ores,code,code,461011,Sub-Class,461011,subclass,1.0,exact_match,high,True,True,True,True,,True,0.09,nic_2025
+hybrid_v3_latest,POS-046,"wholesale of new vehicles (passenger motor vehicles, ambulances, minibuses, jeeps, trucks, trailers and semi-trailers)",code,code,466101,Sub-Class,466101,subclass,1.0,exact_match,high,True,True,True,True,,True,0.08,nic_2025
+hybrid_v3_latest,POS-047,Activity involving wholesale of waste paper pulp including bulk paper,code,needs_review,467906,Sub-Class,467906,subclass,0.83,needs_review,medium,False,True,True,True,0.305,True,513.34,nic_2025
+hybrid_v3_latest,POS-048,Activity: Retail sale of antiques,code,needs_review,477402,Sub-Class,477402,subclass,0.819,needs_review,medium,False,True,True,True,0.194,True,363.64,nic_2025
+hybrid_v3_latest,POS-049,Wholesale of flowers and plants,code,code,462005,Sub-Class,462005,subclass,1.0,exact_match,high,True,True,True,True,,True,0.09,nic_2025
+hybrid_v3_latest,POS-050,Business engaged in retail sale of suitcases and travel bags,code,needs_review,477105,Sub-Class,477105,subclass,0.748,needs_review,medium,False,True,True,True,0.222,True,503.28,nic_2025
+hybrid_v3_latest,POS-051,Activity: Inland freight water transport,code,needs_review,502200,Sub-Class,502200,subclass,0.859,needs_review,medium,False,True,True,True,0.096,True,451.06,nic_2025
+hybrid_v3_latest,POS-052,Other courier activities n.e.c.,code,code,532099,Sub-Class,532099,subclass,1.0,exact_match,high,True,True,True,True,,True,0.14,nic_2025
+hybrid_v3_latest,POS-053,maintenance work on spacecraft launch pad and associated infrastructure,code,code,522307,Sub-Class,522307,subclass,1.0,exact_match,high,True,True,True,True,,True,0.09,nic_2025
+hybrid_v3_latest,POS-054,freight transport by cable cars,code,code,491202,Sub-Class,491202,subclass,1.0,exact_match,high,True,True,True,True,,True,0.08,nic_2025
+hybrid_v3_latest,POS-055,"sea and coastal water cruise, water taxis and other sightseeing boats",code,code,501102,Sub-Class,501102,subclass,1.0,exact_match,high,True,True,True,True,,True,0.07,nic_2025
+hybrid_v3_latest,POS-056,Business engaged in firefighting and fire prevention services at airport,code,needs_review,522306,Sub-Class,522306,subclass,0.769,needs_review,medium,False,True,True,True,0.284,True,515.97,nic_2025
+hybrid_v3_latest,POS-057,operation of on-line platforms to allow booking of delivery including food delivery,code,code,533001,Sub-Class,533001,subclass,1.0,exact_match,high,True,True,True,True,,True,0.22,nic_2025
+hybrid_v3_latest,POS-058,Activity involving worker hostels and dormitories,code,needs_review,559002,Sub-Class,559002,subclass,0.733,needs_review,medium,False,True,True,True,-0.051,True,455.73,nic_2025
+hybrid_v3_latest,POS-059,"Activities of restaurants (with or without bar), cafeterias and fast-food restaurants",code,code,561001,Sub-Class,561001,subclass,1.0,exact_match,high,True,True,True,True,,True,0.08,nic_2025
+hybrid_v3_latest,POS-060,"Activity involving accommodation (typically on a daily or weekly basis) for short stays provided by hotels, resorts, inns, motels, including accommodation in houseboats with reactive customer services",code,code,551001,Sub-Class,551001,subclass,0.948,auto_matched,high,True,True,True,True,0.467,True,439.72,nic_2025
+hybrid_v3_latest,POS-061,Accommodations in hostels other than for students & workers,code,code,552003,Sub-Class,552003,subclass,0.985,auto_matched,high,True,True,True,True,0.502,True,335.52,nic_2025
+hybrid_v3_latest,POS-062,"Event catering that includes the food preparation & supply based on contractual agreements, at the location specified by the customer, for a specific event",code,code,562100,Sub-Class,562100,subclass,1.0,auto_matched,high,True,True,True,True,0.508,True,416.38,nic_2025
+hybrid_v3_latest,POS-063,"Business engaged in activities of mobile food carts, push cart vendors, mobile food operators including truck vendors and food preparation in market stalls",code,code,561003,Sub-Class,561003,subclass,0.907,auto_matched,high,True,True,True,True,0.396,True,468.6,nic_2025
+hybrid_v3_latest,POS-064,Business engaged in accommodation intermediation services excluding time-share exchange services,code,needs_review,554001,Sub-Class,554001,subclass,0.797,needs_review,medium,False,True,True,True,0.254,True,463.37,nic_2025
+hybrid_v3_latest,POS-065,"Business engaged in news syndicate and news agency activities furnishing news, pictures and features to the media, publishers and broadcasters",code,needs_review,603100,Sub-Class,603100,subclass,0.847,needs_review,medium,False,True,True,True,0.29,True,578.63,nic_2025
+hybrid_v3_latest,POS-066,"publishing of periodicals and other journals, publishing of radio and television schedules in all forms of publishing",code,code,581300,Sub-Class,581300,subclass,1.0,exact_match,high,True,True,True,True,,True,0.15,nic_2025
+hybrid_v3_latest,POS-067,"Activity: Publishing of newspapers, in all forms",code,needs_review,581200,Sub-Class,581200,subclass,0.882,needs_review,medium,False,True,True,True,0.088,True,506.42,nic_2025
+hybrid_v3_latest,POS-068,"Publishing of video games and gaming applications including provision of online games, in-game and in-app purchases, by the publisher, for all users including subscribers",code,code,582100,Sub-Class,582100,subclass,1.0,exact_match,high,True,True,True,True,,True,0.15,nic_2025
+hybrid_v3_latest,POS-069,Business engaged in publishing of cybersecurity software,code,needs_review,582904,Sub-Class,582904,subclass,0.679,needs_review,medium,False,True,True,True,0.178,True,435.45,nic_2025
+hybrid_v3_latest,POS-070,"Activity involving distributing film, videos, or audio-visual works and similar productions to motion picture theatres, television networks and stations, and exhibitors",code,code,591301,Sub-Class,591301,subclass,0.917,auto_matched,high,True,True,True,True,0.38,True,508.07,nic_2025
+hybrid_v3_latest,POS-071,Production of original (sound) master recordings and sound recording service activities including the production of recorded (i.e. non-live) radio programming audio podcasts audio for film television books,code,code,592001,Sub-Class,592001,subclass,1.0,exact_match,high,True,True,True,True,,True,0.14,nic_2025
+hybrid_v3_latest,POS-072,provision of telephone and internet access in facilities open to the public including activities of cyber cafes,code,code,612002,Sub-Class,612002,subclass,1.0,exact_match,high,True,True,True,True,,True,0.1,nic_2025
+hybrid_v3_latest,POS-073,"Other wired, wireless, & satellite telecommunication activities n.e.c.",code,needs_review,611099,Sub-Class,611099,subclass,0.992,needs_review,medium,False,True,True,True,0.175,True,449.62,nic_2025
+hybrid_v3_latest,POS-074,computer disaster recovery services and cloud-based disaster recovery as a service (draas),code,code,629002,Sub-Class,629002,subclass,1.0,exact_match,high,True,True,True,True,,True,0.11,nic_2025
+hybrid_v3_latest,POS-075,Business engaged in computer programming for third parties (clients) not including AI/ ML and cybersecurity applications,code,needs_review,621901,Sub-Class,621901,subclass,0.858,needs_review,medium,False,True,True,True,0.228,True,607.95,nic_2025
+hybrid_v3_latest,POS-076,Other computer programming activities n.e.c.,code,code,621999,Sub-Class,621999,subclass,1.0,exact_match,high,True,True,True,True,,True,0.1,nic_2025
+hybrid_v3_latest,POS-077,Business engaged in web-page designing,code,needs_review,621904,Sub-Class,621904,subclass,0.675,needs_review,medium,False,True,True,True,0.182,True,511.13,nic_2025
+hybrid_v3_latest,POS-078,"Activity: Cybersecurity consultancy activities provision of advice on software and hardware requirements and provision or procurement of the hardware and software components of a computer system including cybersecurity network and system monitoring, testing and analysis",code,code,622004,Sub-Class,622004,subclass,0.968,auto_matched,high,True,True,True,True,0.484,True,501.01,nic_2025
+hybrid_v3_latest,POS-079,Activities of Issuing of crypto assets with a corresponding liability (not by a monetary authority),code,code,649907,Sub-Class,649907,subclass,1.0,exact_match,high,True,True,True,True,,True,0.52,nic_2025
+hybrid_v3_latest,POS-080,Business engaged in activities of other financing conduits n.e.c.,code,needs_review,642299,Sub-Class,642299,subclass,0.75,needs_review,medium,False,True,True,True,0.125,True,537.81,nic_2025
+hybrid_v3_latest,POS-081,standardized commodity contracts brokerage,code,code,661202,Sub-Class,661202,subclass,1.0,exact_match,high,True,True,True,True,,True,0.1,nic_2025
+hybrid_v3_latest,POS-082,"Activities of companies holding financial assets for individuals & families (family trusts), home office",code,code,643302,Sub-Class,643302,subclass,0.99,auto_matched,high,True,True,True,True,0.42,True,371.75,nic_2025
+hybrid_v3_latest,POS-083,"Business engaged in investment advisors/ consultant (including robo-advisory services and analysing financial markets as an advisory service), mortgage and loan advisors, financial advisors in relation to mergers and acquisition services",code,code,661902,Sub-Class,661902,subclass,0.926,auto_matched,high,True,True,True,True,0.441,True,459.38,nic_2025
+hybrid_v3_latest,POS-084,"other financial service activities n.e.c., except insurance and pension funding activities",code,code,649999,Sub-Class,649999,subclass,1.0,exact_match,high,True,True,True,True,,True,0.14,nic_2025
+hybrid_v3_latest,POS-085,"Business engaged in activities of reinsurance, including treaty and facultative reinsurance agreements, that involve assuming all or part of the risk associated with existing insurance policies originally underwritten by other insurance providers including the activity of finite reinsurance.",code,code,652000,Sub-Class,652000,subclass,0.93,auto_matched,high,True,True,True,True,0.417,True,488.28,nic_2025
+hybrid_v3_latest,POS-086,Activity: Renting and operating of real estate space for data centres and cloud infrastructure,code,code,681005,Sub-Class,681005,subclass,0.939,auto_matched,high,True,True,True,True,0.431,True,382.08,nic_2025
+hybrid_v3_latest,POS-087,"Activity: Renting and operating of exhibition halls, banquet halls and similar spaces",code,code,681003,Sub-Class,681003,subclass,0.914,auto_matched,high,True,True,True,True,0.427,True,375.68,nic_2025
+hybrid_v3_latest,POS-088,Business engaged in management of real estate such as property management of real estate or dwellings in joint ownership (mostly done on a fee or contract basis),code,code,682902,Sub-Class,682902,subclass,0.926,auto_matched,high,True,True,True,True,0.362,True,494.04,nic_2025
+hybrid_v3_latest,POS-089,Renting and operating land including agricultural and forestry land,code,code,681007,Sub-Class,681007,subclass,1.0,exact_match,high,True,True,True,True,,True,0.14,nic_2025
+hybrid_v3_latest,POS-090,"Activity involving development of building projects for sale and for own operation, i.e. for renting space in these buildings",code,code,681008,Sub-Class,681008,subclass,0.911,auto_matched,high,True,True,True,True,0.425,True,462.66,nic_2025
+hybrid_v3_latest,POS-091,"Renting & operating Malls, spaces for commercial activities (including storage spaces), self-storage spaces & similar activities",code,code,681004,Sub-Class,681004,subclass,0.996,auto_matched,high,True,True,True,True,0.497,True,451.9,nic_2025
+hybrid_v3_latest,POS-092,other real estate activities on a fee or contract basis n.e.c. including rent collecting,code,code,682999,Sub-Class,682999,subclass,1.0,exact_match,high,True,True,True,True,,True,0.14,nic_2025
+hybrid_v3_latest,POS-093,"Research & Development on Arts, Languages & Culture",code,code,722002,Sub-Class,722002,subclass,0.977,auto_matched,high,True,True,True,True,0.374,True,351.74,nic_2025
+hybrid_v3_latest,POS-094,Activity: Industrial Design,code,needs_review,741004,Sub-Class,741004,subclass,0.772,needs_review,medium,False,True,True,True,0.229,True,482.52,nic_2025
+hybrid_v3_latest,POS-095,Policy advocacy services (non-profit),code,code,702003,Sub-Class,702003,subclass,1.0,exact_match,high,True,True,True,True,,True,0.11,nic_2025
+hybrid_v3_latest,POS-096,Business engaged in other patent brokering and marketing service activities n.e.c.,code,needs_review,749199,Sub-Class,749199,subclass,0.799,needs_review,medium,False,True,True,True,0.104,True,521.83,nic_2025
+hybrid_v3_latest,POS-097,other veterinary activities n.e.c.,code,code,750099,Sub-Class,750099,subclass,1.0,exact_match,high,True,True,True,True,,True,0.15,nic_2025
+hybrid_v3_latest,POS-098,Activity involving intellectual property brokering excluding copyright brokering,code,needs_review,749102,Sub-Class,749102,subclass,0.807,needs_review,medium,False,True,True,True,0.282,True,478.39,nic_2025
+hybrid_v3_latest,POS-099,Other Business & management consultancy services activities n.e.c. including activities of cost accountants,code,needs_review,702099,Sub-Class,702099,subclass,1.0,needs_review,medium,False,True,True,True,0.309,True,491.76,nic_2025
+hybrid_v3_latest,POS-100,"Activity involving cleaning of trains, buses, aeroplanes etc.",code,needs_review,812901,Sub-Class,812901,subclass,0.776,needs_review,medium,False,True,True,True,0.276,True,657.06,nic_2025
+hybrid_v3_latest,POS-101,"Activity involving renting and leasing of two wheelers such as motorcycles and scooters (without drivers), excluding bicycles",code,code,771002,Sub-Class,771002,subclass,0.901,auto_matched,high,True,True,True,True,0.425,True,812.31,nic_2025
+hybrid_v3_latest,POS-102,"Other business support activities, n.e.c. such as court reporting or stenotype recording services, repossession services, activities of handling visa & work permit, trading & brokerage of crypto without a corresponding liability.",code,needs_review,829999,Sub-Class,829999,subclass,1.0,needs_review,medium,False,True,True,True,0.44,True,768.77,nic_2025
+hybrid_v3_latest,POS-103,Other security activities n.e.c.,code,code,801999,Sub-Class,801999,subclass,1.0,exact_match,high,True,True,True,True,,True,0.13,nic_2025
+hybrid_v3_latest,POS-104,"investigation services in the private, commercial, insurance and legal field",code,code,801101,Sub-Class,801101,subclass,1.0,exact_match,high,True,True,True,True,,True,0.08,nic_2025
+hybrid_v3_latest,POS-105,Bar coding & bar code imprinting services,code,code,829902,Sub-Class,829902,subclass,0.98,auto_matched,high,True,True,True,True,0.511,True,409.26,nic_2025
+hybrid_v3_latest,POS-106,"renting and operational leasing of power generation machinery/equipment such as engines, turbines, generators and similar equipment without operator",code,code,773001,Sub-Class,773001,subclass,1.0,exact_match,high,True,True,True,True,,True,0.2,nic_2025
+hybrid_v3_latest,POS-107,Activity: Other Public order and safety activities n.e.c.,code,needs_review,842399,Sub-Class,842399,subclass,0.889,needs_review,medium,False,True,True,True,0.162,True,489.03,nic_2025
+hybrid_v3_latest,POS-108,activities of public administration bodies relating to executive at state level,code,code,841102,Sub-Class,841102,subclass,1.0,exact_match,high,True,True,True,True,,True,0.11,nic_2025
+hybrid_v3_latest,POS-109,Activity involving activities of public administration bodies relating to legislation at state level,code,needs_review,841105,Sub-Class,841105,subclass,0.876,needs_review,medium,False,True,True,True,0.163,True,451.41,nic_2025
+hybrid_v3_latest,POS-110,"Activity involving foreign affairs including visa services, aid to foreign countries and similar services",code,needs_review,842100,Sub-Class,842100,subclass,0.866,needs_review,medium,False,True,True,True,0.105,True,614.18,nic_2025
+hybrid_v3_latest,POS-111,"Administration & operation of police forces supported by public authorities & of port, border, coastguards & other special police forces, including traffic regulation, alien registration, maintenance of arrest records, protection & patrol services, fishing inspection.",code,code,842301,Sub-Class,842301,subclass,1.0,auto_matched,high,True,True,True,True,0.522,True,532.99,nic_2025
+hybrid_v3_latest,POS-112,"Business engaged in administration, supervision and operation of military defence affairs and land, sea, air and space defence forces",code,needs_review,842200,Sub-Class,842200,subclass,0.846,needs_review,medium,False,True,True,True,0.4,True,680.94,nic_2025
+hybrid_v3_latest,POS-113,Activity: Activities of public administration bodies relating to executive at national level,code,code,841101,Sub-Class,841101,subclass,0.927,auto_matched,high,True,True,True,True,0.178,True,397.54,nic_2025
+hybrid_v3_latest,POS-114,Other educational support activities n.e.c.,code,code,856999,Sub-Class,856999,subclass,1.0,exact_match,high,True,True,True,True,,True,0.15,nic_2025
+hybrid_v3_latest,POS-115,Business engaged in education at Aganwadi and Balwadi/ Balvatika Centres,code,needs_review,851002,Sub-Class,851002,subclass,0.769,needs_review,medium,False,True,True,True,0.344,True,463.54,nic_2025
+hybrid_v3_latest,POS-116,"Activity: Professional and Second level Under Graduate Programs like B. Ed, B. Arc. LLB, and similar professional courses",code,code,854002,Sub-Class,854002,subclass,0.946,auto_matched,high,True,True,True,True,0.471,True,424.46,nic_2025
+hybrid_v3_latest,POS-117,Business engaged in other non-formal educational courses/activities n.e.c. including Skill development and promotional activities in Space domain,code,needs_review,855999,Sub-Class,855999,subclass,0.91,needs_review,medium,False,True,True,True,0.382,True,650.59,nic_2025
+hybrid_v3_latest,POS-118,Activity: Educational activities of flying schools for professional pilots,code,code,853204,Sub-Class,853204,subclass,0.908,auto_matched,high,True,True,True,True,0.38,True,374.81,nic_2025
+hybrid_v3_latest,POS-119,Tertiary education at Under Graduate level with programme duration of up to 4 years,code,code,854001,Sub-Class,854001,subclass,1.0,exact_match,high,True,True,True,True,,True,0.12,nic_2025
+hybrid_v3_latest,POS-120,Activity involving activities of professional sports instructors/ teachers/ coaches,code,needs_review,855103,Sub-Class,855103,subclass,0.831,needs_review,medium,False,True,True,True,0.309,True,496.43,nic_2025
+hybrid_v3_latest,POS-121,Activity involving health coaching and wellness counselling (except activities of psychologists) including activities of Wellness Centres with medical services,code,code,869912,Sub-Class,869912,subclass,0.901,auto_matched,high,True,True,True,True,0.565,True,426.59,nic_2025
+hybrid_v3_latest,POS-122,Other Residential care activities for persons living with or having a diagnosis of a mental illness or substance abuse n.e.c.,code,code,872099,Sub-Class,872099,subclass,1.0,exact_match,high,True,True,True,True,,True,0.23,nic_2025
+hybrid_v3_latest,POS-123,Activity involving medical and dental practice activities n.e.c.,code,needs_review,862099,Sub-Class,862099,subclass,0.805,needs_review,medium,False,True,True,True,0.073,True,513.94,nic_2025
+hybrid_v3_latest,POS-124,residential nursing care activities n.e.c.,code,code,871099,Sub-Class,871099,subclass,1.0,exact_match,high,True,True,True,True,,True,0.14,nic_2025
+hybrid_v3_latest,POS-125,"Activity: Activities of medical laboratories such as X-ray laboratories and other diagnostic/pathological imaging centres, blood analysis laboratories",code,code,869901,Sub-Class,869901,subclass,0.952,auto_matched,high,True,True,True,True,0.565,True,411.26,nic_2025
+hybrid_v3_latest,POS-126,Activity: Oncology hospitals with inpatient services,code,needs_review,861002,Sub-Class,861002,subclass,0.875,needs_review,medium,False,True,True,True,0.316,True,427.51,nic_2025
+hybrid_v3_latest,POS-127,"Activity: Intermediation service activities for medical, dental, and other human health services",code,code,869100,Sub-Class,869100,subclass,0.931,auto_matched,high,True,True,True,True,0.466,True,335.76,nic_2025
+hybrid_v3_latest,POS-128,Activity: Other support activities to arts creation and performing arts,code,code,903900,Sub-Class,903900,subclass,0.913,auto_matched,high,True,True,True,True,0.067,True,332.61,nic_2025
+hybrid_v3_latest,POS-129,Activity: Other arts creation activities n.e.c. including conceptual art activities,code,needs_review,901399,Sub-Class,901399,subclass,0.922,needs_review,medium,False,True,True,True,0.453,True,479.5,nic_2025
+hybrid_v3_latest,POS-130,"Activity involving documentation and organisation of a collection of films, records, tapes, works of art, whether specialised or not, (including in digital forms) with reading/ listening/ viewing rooms with or without lending facilities",code,code,911102,Sub-Class,911102,subclass,0.945,auto_matched,high,True,True,True,True,0.284,True,493.36,nic_2025
+hybrid_v3_latest,POS-131,"Activities of individual own-account sportsmen & athletes, referees, judges, timekeepers, mountain guides etc.",code,code,931901,Sub-Class,931901,subclass,0.999,auto_matched,high,True,True,True,True,0.499,True,426.2,nic_2025
+hybrid_v3_latest,POS-132,Activity: Literary creation and musical composition activities,code,needs_review,901100,Sub-Class,901100,subclass,0.882,needs_review,medium,False,True,True,True,0.541,True,482.38,nic_2025
+hybrid_v3_latest,POS-133,Activities related to training of sporting and entertainment animals,code,code,931904,Sub-Class,931904,subclass,1.0,exact_match,high,True,True,True,True,,True,0.1,nic_2025
+hybrid_v3_latest,POS-134,"Business engaged in documentation and organisation of a collection of books, maps, periodicals, whether specialised or not, (including in digital forms) with reading/ listening/ viewing rooms with or without lending facilities",code,code,911101,Sub-Class,911101,subclass,0.933,auto_matched,high,True,True,True,True,0.258,True,445.41,nic_2025
+hybrid_v3_latest,POS-135,"activities of organisers for private events (except funerals), such as wedding planners, organisers of birthday parties, bachelor parties and bachelorette parties, anniversary celebrations",code,code,969007,Sub-Class,969007,subclass,1.0,exact_match,high,True,True,True,True,,True,0.11,nic_2025
+hybrid_v3_latest,POS-136,"Activity: Pet care services such as boarding, grooming, and training pets",code,code,969006,Sub-Class,969006,subclass,0.926,auto_matched,high,True,True,True,True,0.424,True,381.7,nic_2025
+hybrid_v3_latest,POS-137,"Repair and maintenance of smartphones, tablets, cordless phones.",code,code,951001,Sub-Class,951001,subclass,1.0,exact_match,high,True,True,True,True,,True,0.21,nic_2025
+hybrid_v3_latest,POS-138,Repair and maintenance of telecommunication equipment such as routers modems two-way radios transmission equipment,code,code,951004,Sub-Class,951004,subclass,1.0,exact_match,high,True,True,True,True,,True,0.16,nic_2025
+hybrid_v3_latest,POS-139,"Activity involving repair and maintenance of data storage and input/output devices such as disk drives, flash drives, printers, ink and toner cartridges, scanners, bar code readers",code,code,951003,Sub-Class,951003,subclass,0.937,auto_matched,high,True,True,True,True,0.455,True,400.43,nic_2025
+hybrid_v3_latest,POS-140,"Repair & maintenance of home & garden equipment such lawn mowers, edgers, trimmers & similar items",code,code,952202,Sub-Class,952202,subclass,0.995,auto_matched,high,True,True,True,True,0.398,True,371.43,nic_2025
+hybrid_v3_latest,POS-141,Activities of other organisations that chiefly focus on a particular scholarly discipline or professional or technical field n.e.c.,code,code,941299,Sub-Class,941299,subclass,1.0,exact_match,high,True,True,True,True,,True,0.36,nic_2025
+hybrid_v3_latest,POS-142,"Activity involving households employing domestic personnel, such as cooks, cleaners, gardeners, chauffeurs, caretakers, babysitters, personal assistants.",code,code,970000,Sub-Class,970000,subclass,0.912,auto_matched,high,True,True,True,True,0.383,True,524.34,nic_2025
+hybrid_v3_latest,POS-143,"Business engaged in subsistence Service-Producing Activities of Private Households, like cooking, teaching, caring for household members and other services produced by the household for its own subsistence.",code,needs_review,982000,Sub-Class,982000,subclass,0.89,needs_review,medium,False,True,True,True,0.322,True,629.46,nic_2025
+hybrid_v3_latest,POS-144,"subsistence goods-producing activities of private households such as hunting and gathering, farming, free collection and similar activities",code,code,981000,Sub-Class,981000,subclass,1.0,exact_match,high,True,True,True,True,,True,0.12,nic_2025
+hybrid_v3_latest,POS-145,Activities of extraterritorial organizations & bodies,code,code,990000,Sub-Class,990000,subclass,1.0,auto_matched,high,True,True,True,True,0.605,True,380.85,nic_2025
+hybrid_v3_latest,POS-146,Manufacture of bricks,code,code,239201,Sub-Class,239201,subclass,1.0,exact_match,high,True,True,True,True,,True,0.14,nic_2025
+hybrid_v3_latest,POS-147,Manufacture of printer cables monitor cables USB cables with connectors,code,code,261908,Sub-Class,261908,subclass,1.0,exact_match,high,True,True,True,True,,True,0.11,nic_2025
+hybrid_v3_latest,POS-148,"Manufacture of oil cakes & meals incl. residual products (such as Oleostearin, Palmstearin) and non-defatted flour or meal of oilseeds, oil nuts or oil kernels and similar Products",code,code,104007,Sub-Class,104007,subclass,1.0,exact_match,high,True,True,True,True,,True,0.16,nic_2025
+hybrid_v3_latest,POS-149,Retail sale of second-hand furniture,code,code,477404,Sub-Class,477404,subclass,1.0,exact_match,high,True,True,True,True,,True,0.12,nic_2025
+hybrid_v3_latest,POS-150,"Activity involving installation, repair and maintenance of thermal, sound or vibration insulation",code,needs_review,432902,Sub-Class,432902,subclass,0.849,needs_review,medium,False,True,True,True,0.331,True,500.13,nic_2025
+hybrid_v3_latest,POS-151,manufacture of ayush pharmaceutical/ nutraceutical preparation,code,code,210003,Sub-Class,210003,subclass,1.0,exact_match,high,True,True,True,True,,True,0.18,nic_2025
+hybrid_v3_latest,POS-152,Manufacture of sago and sago products,code,code,106202,Sub-Class,106202,subclass,1.0,exact_match,high,True,True,True,True,,True,0.17,nic_2025
+hybrid_v3_latest,POS-153,Activity: Manufacture of other electronic and electric wires and cables n.e.c.,code,needs_review,273299,Sub-Class,273299,subclass,0.914,needs_review,medium,False,True,True,True,0.071,True,555.33,nic_2025
+hybrid_v3_latest,POS-154,Growing of other beverage crops n.e.c.,code,code,012799,Sub-Class,012799,subclass,1.0,exact_match,high,True,True,True,True,,True,0.14,nic_2025
+hybrid_v3_latest,POS-155,Activity involving general cleaning of all types of buildings,code,needs_review,812100,Sub-Class,812100,subclass,0.809,needs_review,medium,False,True,True,True,0.154,True,559.37,nic_2025
+hybrid_v3_latest,POS-156,Activity: Wholesale of other household goods,code,code,4649,Class,4649,class,0.875,auto_matched,high,True,True,True,True,0.084,True,415.0,nic_2025
+hybrid_v3_latest,POS-157,Defence activities,code,code,8422,Class,8422,class,1.0,exact_match,high,True,True,True,True,,True,0.14,nic_2025
+hybrid_v3_latest,POS-158,Business engaged in social work activities without accommodation for older persons or persons with disabilities,code,code,8810,Class,8810,class,0.851,auto_matched,high,True,True,True,True,0.25,True,569.9,nic_2025
+hybrid_v3_latest,POS-159,Business engaged in social network sites and other content distribution activities,code,code,6039,Class,6039,class,0.803,auto_matched,high,True,True,True,True,0.173,True,461.2,nic_2025
+hybrid_v3_latest,POS-160,"Manufacture of ovens, furnaces & permanent household heating equipment",code,code,2815,Class,2815,class,1.0,auto_matched,high,True,True,True,True,0.066,True,744.61,nic_2025
+hybrid_v3_latest,POS-161,Activity: Manufacture of consumer electronics,code,code,2640,Class,2640,class,0.841,auto_matched,high,True,True,True,True,0.264,True,458.83,nic_2025
+hybrid_v3_latest,POS-162,Office administrative & support activities,code,code,8210,Class,8210,class,1.0,auto_matched,high,True,True,True,True,0.143,True,415.29,nic_2025
+hybrid_v3_latest,POS-163,"Business engaged in intermediation service activities for medical, dental, and other human health services",code,needs_review,8691,Class,869100,subclass,0.82,needs_review,medium,False,False,False,False,0.392,False,483.29,nic_2025
+hybrid_v3_latest,POS-164,Activity: Freshwater fishing,code,needs_review,0312,Class,031201,subclass,0.631,needs_review,medium,False,False,True,True,-0.153,False,465.59,nic_2025
+hybrid_v3_latest,POS-165,"Activity: Retail sale of hardware, building materials, paints and glass",code,code,4752,Class,4752,class,0.927,auto_matched,high,True,True,True,True,0.096,True,390.51,nic_2025
+hybrid_v3_latest,POS-166,Activities of brokers & agents for electric power & natural gas,code,code,3540,Class,354000,subclass,1.0,auto_matched,high,True,False,False,False,0.567,False,361.68,nic_2025
+hybrid_v3_latest,POS-167,other education n.e.c,code,code,8559,Class,8559,class,1.0,exact_match,high,True,True,True,True,,True,0.2,nic_2025
+hybrid_v3_latest,POS-168,Activity involving other construction installation,code,needs_review,4329,Class,432999,subclass,0.638,needs_review,medium,False,False,True,True,-0.111,False,508.94,nic_2025
+hybrid_v3_latest,POS-169,Business engaged in undifferentiated service-producing activities of private households for own use,code,code,9820,Class,9820,class,0.837,auto_matched,high,True,True,True,True,0.094,True,363.74,nic_2025
+hybrid_v3_latest,POS-170,other residential care activities n.e.c.,code,code,8799,Class,879999,subclass,1.0,exact_match,high,True,False,False,False,,False,0.09,nic_2025
+hybrid_v3_latest,POS-171,Activity involving manufacture of motorcycles,code,needs_review,3091,Class,309101,subclass,0.57,needs_review,medium,False,False,True,True,-0.12,False,548.35,nic_2025
+hybrid_v3_latest,POS-172,Activity: Intermediation service activities for accommodation,code,code,5540,Class,5540,class,0.9,auto_matched,high,True,True,True,True,0.106,True,324.14,nic_2025
+hybrid_v3_latest,POS-173,Primary Education,code,code,8520,Class,8520,class,1.0,exact_match,high,True,True,True,True,,True,0.14,nic_2025
+hybrid_v3_latest,POS-174,Business engaged in intermediation service activities for real estate,code,needs_review,6821,Class,964000,subclass,0.597,needs_review,medium,False,False,True,True,-0.19,False,449.86,nic_2025
+hybrid_v3_latest,POS-175,reinsurance,code,code,6520,Class,6520,class,1.0,exact_match,high,True,True,True,True,,True,0.12,nic_2025
+hybrid_v3_latest,POS-176,"Activity: Manufacture of electric motors, generators, transformers and electricity distribution and control apparatus",code,code,2710,Class,2710,class,0.951,auto_matched,high,True,True,True,True,0.29,True,374.85,nic_2025
+hybrid_v3_latest,POS-177,business and other management consultancy activities,code,code,7020,Class,7020,class,1.0,exact_match,high,True,True,True,True,,True,0.14,nic_2025
+hybrid_v3_latest,POS-178,Business engaged in repair and maintenance of motorcycles,code,needs_review,9532,Class,954002,subclass,0.677,needs_review,medium,False,False,True,True,-0.008,False,422.24,nic_2025
+hybrid_v3_latest,POS-179,Activity involving other telecommunication activities,code,needs_review,6190,Class,619099,subclass,0.62,needs_review,medium,False,False,True,True,-0.13,False,500.03,nic_2025
+hybrid_v3_latest,POS-180,Activity: Nature reserve activities,code,code,9142,Class,9142,class,0.838,auto_matched,high,True,True,True,True,0.236,True,354.45,nic_2025
+hybrid_v3_latest,POS-181,"Business engaged in archive activities Archive activities include the activities carried out by archival services of all types, with a view to building, storing, classifying, physical or digital archive collections and communicating them to the general public or to a particular category of users",code,code,9112,Class,9112,class,0.945,auto_matched,high,True,True,True,True,0.453,True,564.19,nic_2025
+hybrid_v3_latest,POS-182,Business engaged in intermediation service activities for freight transportation,code,needs_review,5231,Class,523100,subclass,0.773,needs_review,medium,False,False,False,False,0.229,False,428.42,nic_2025
+hybrid_v3_latest,POS-183,Activity: Mining of lignite,code,needs_review,0520,Class,052002,subclass,0.653,needs_review,medium,False,False,True,True,-0.137,False,503.23,nic_2025
+hybrid_v3_latest,POS-184,Activity involving sound recording and music publishing activities,code,code,5920,Class,5920,class,0.817,auto_matched,high,True,True,True,True,0.086,True,358.97,nic_2025
+hybrid_v3_latest,POS-185,Retail sale of games & toys,code,code,4763,Class,4763,class,1.0,auto_matched,high,True,True,True,True,0.106,True,354.27,nic_2025
+hybrid_v3_latest,POS-186,Activity involving activities of extraterritorial organizations and bodies,code,needs_review,9900,Class,990000,subclass,0.778,needs_review,medium,False,False,False,False,0.501,False,527.47,nic_2025
+hybrid_v3_latest,POS-187,Activity involving legal activities,code,needs_review,6910,Class,856903,subclass,0.598,needs_review,medium,False,False,True,True,-0.093,False,580.8,nic_2025
+hybrid_v3_latest,POS-188,Activity: Factoring Activities,code,needs_review,6493,Class,649300,subclass,0.651,needs_review,medium,False,False,True,True,-0.124,False,576.37,nic_2025
+hybrid_v3_latest,POS-189,Treatment & disposal of non-hazardous waste,code,code,3821,Class,3821,class,0.997,auto_matched,high,True,True,True,True,0.063,True,299.37,nic_2025
+hybrid_v3_latest,POS-190,Activity involving logging,code,needs_review,0220,Class,856903,subclass,0.525,needs_review,medium,False,False,True,True,-0.078,False,509.9,nic_2025
+hybrid_v3_latest,POS-191,Activity: Activities of extraterritorial organizations and bodies,code,needs_review,99,Division,990000,subclass,0.862,needs_review,medium,False,False,False,False,0.557,False,485.75,nic_2025
+hybrid_v3_latest,POS-192,Construction of residential and non-residential buildings,code,code,41,Division,4100,class,1.0,exact_match,high,True,False,False,False,,False,0.2,nic_2025
+hybrid_v3_latest,POS-193,Activity: Rental and leasing activities,code,needs_review,77,Division,77,division,0.829,needs_review,medium,False,True,True,True,0.187,True,517.71,nic_2025
+hybrid_v3_latest,POS-194,real estate activities,code,code,68,Division,68,division,1.0,exact_match,high,True,True,True,True,,True,0.13,nic_2025
+hybrid_v3_latest,POS-195,"Financial service activities, except insurance and pension funding",code,code,64,Division,64,division,1.0,exact_match,high,True,True,True,True,,True,0.11,nic_2025
+hybrid_v3_latest,POS-196,Activity: Accommodation,code,needs_review,55,Division,889002,subclass,0.591,needs_review,medium,False,False,True,True,-0.178,False,346.05,nic_2025
+hybrid_v3_latest,POS-197,activities of households as employers of domestic personnel,code,code,97,Division,9700,class,1.0,exact_match,high,True,False,False,False,,False,0.18,nic_2025
+hybrid_v3_latest,POS-198,Crop and animal production hunting and related service activities,code,code,01,Division,01,division,1.0,exact_match,high,True,True,True,True,,True,0.08,nic_2025
+hybrid_v3_latest,POS-199,Activity: Manufacture of food products,code,needs_review,10,Division,10,division,0.831,needs_review,medium,False,True,True,True,0.019,True,464.34,nic_2025
+hybrid_v3_latest,POS-200,legal and accounting activities,code,code,69,Division,69,division,1.0,exact_match,high,True,True,True,True,,True,0.13,nic_2025
+hybrid_v3_latest,NEG-001,Advertising business,needs_review,needs_review,,,731003,subclass,0.547,needs_review,medium,False,,,,-0.065,,506.64,nic_2025
+hybrid_v3_latest,NEG-002,As mentioned in company profile,needs_review,needs_review,,,243103,subclass,0.493,needs_review,medium,False,,,,0.002,,607.12,nic_2025
+hybrid_v3_latest,NEG-003,Primary line of business,needs_review,needs_review,,,722001,subclass,0.511,needs_review,medium,False,,,,-0.036,,560.81,nic_2025
+hybrid_v3_latest,NEG-004,Business category: franchisee,needs_review,needs_review,,,722001,subclass,0.513,needs_review,medium,False,,,,0.025,,465.3,nic_2025
+hybrid_v3_latest,NEG-005,Business category: technical support,needs_review,needs_review,,,824099,subclass,0.552,needs_review,medium,False,,,,0.001,,621.28,nic_2025
+hybrid_v3_latest,NEG-006,Business category: dormant company,not_an_industry,needs_review,,,722001,subclass,0.5,needs_review,medium,False,,,,0.024,,611.43,nic_2025
+hybrid_v3_latest,NEG-007,General trading,needs_review,needs_review,,,661203,subclass,0.55,needs_review,medium,False,,,,-0.033,,1532.9,nic_2025
+hybrid_v3_latest,NEG-008,Business category: back office,needs_review,needs_review,,,722001,subclass,0.5,needs_review,medium,False,,,,-0.056,,602.88,nic_2025
+hybrid_v3_latest,NEG-009,Repair shop,needs_review,needs_review,,,563003,subclass,0.557,needs_review,medium,False,,,,0.013,,447.85,nic_2025
+hybrid_v3_latest,NEG-010,Business category: other demographic group,not_an_industry,needs_review,,,941199,subclass,0.547,needs_review,medium,False,,,,-0.017,,543.78,nic_2025
+hybrid_v3_latest,NEG-011,Business category: micro enterprise,not_an_industry,needs_review,,,701000,subclass,0.492,needs_review,medium,False,,,,0.021,,472.41,nic_2025
+hybrid_v3_latest,NEG-012,Business category: contract work,needs_review,needs_review,,,661202,subclass,0.508,needs_review,medium,False,,,,-0.004,,488.05,nic_2025
+hybrid_v3_latest,NEG-013,Business category: entrepreneur,not_an_industry,needs_review,,,722001,subclass,0.515,needs_review,medium,False,,,,0.026,,381.15,nic_2025
+hybrid_v3_latest,NEG-014,Business category: manufacturer,needs_review,needs_review,,,141007,subclass,0.515,needs_review,medium,False,,,,-0.251,,564.68,nic_2025
+hybrid_v3_latest,NEG-015,Real estate business,needs_review,needs_review,,,682901,subclass,0.631,needs_review,medium,False,,,,-0.062,,393.37,nic_2025
+hybrid_v3_latest,NEG-016,Electricity bill payment,not_an_industry,needs_review,,,661907,subclass,0.496,needs_review,medium,False,,,,0.046,,407.97,nic_2025
+hybrid_v3_latest,NEG-017,Services related to property,needs_review,needs_review,,,749103,subclass,0.768,needs_review,medium,False,,,,0.093,,498.59,nic_2025
+hybrid_v3_latest,NEG-018,Vacant commercial property,not_an_industry,needs_review,,,749102,subclass,0.516,needs_review,medium,False,,,,-0.006,,586.21,nic_2025
+hybrid_v3_latest,NEG-019,Business category: healthcare support,needs_review,needs_review,,,824099,subclass,0.554,needs_review,medium,False,,,,0.001,,553.28,nic_2025
+hybrid_v3_latest,NEG-020,Raw material inventory,not_an_industry,needs_review,,,462099,subclass,0.628,needs_review,medium,False,,,,-0.015,,594.32,nic_2025
+hybrid_v3_latest,NEG-021,Selling goods,needs_review,needs_review,,,522906,subclass,0.59,needs_review,medium,False,,,,0.046,,692.62,nic_2025
+hybrid_v3_latest,NEG-022,Main activity,needs_review,needs_review,,,931106,subclass,0.573,needs_review,medium,False,,,,0.003,,673.37,nic_2025
+hybrid_v3_latest,NEG-023,Building services,needs_review,needs_review,,,711001,subclass,0.578,needs_review,medium,False,,,,-0.195,,547.05,nic_2025
+hybrid_v3_latest,NEG-024,Commission agent,needs_review,needs_review,,,461099,subclass,0.868,needs_review,medium,False,,,,0.088,,487.62,nic_2025
+hybrid_v3_latest,NEG-025,Pollution consent application,not_an_industry,needs_review,,,390004,subclass,0.506,needs_review,medium,False,,,,0.113,,671.83,nic_2025
+hybrid_v3_latest,NEG-026,Services related to computers,needs_review,needs_review,,,629001,subclass,0.633,needs_review,medium,False,,,,-0.04,,746.41,nic_2025
+hybrid_v3_latest,NEG-027,Business category: education support,needs_review,needs_review,,,824099,subclass,0.552,needs_review,medium,False,,,,0.0,,702.98,nic_2025
+hybrid_v3_latest,NEG-028,Business category: undertaking,needs_review,needs_review,,,722001,subclass,0.515,needs_review,medium,False,,,,0.025,,463.21,nic_2025
+hybrid_v3_latest,NEG-029,Online business,needs_review,needs_review,,,722001,subclass,0.539,needs_review,medium,False,,,,0.022,,445.66,nic_2025
+hybrid_v3_latest,NEG-030,Professional services,needs_review,needs_review,,,691099,subclass,0.615,needs_review,medium,False,,,,0.034,,482.52,nic_2025
+hybrid_v3_latest,NEG-031,Business category: workshop,needs_review,needs_review,,,722001,subclass,0.513,needs_review,medium,False,,,,0.025,,354.59,nic_2025
+hybrid_v3_latest,NEG-032,Business support and miscellaneous operations,needs_review,needs_review,,,824099,subclass,0.559,needs_review,medium,False,,,,-0.001,,607.58,nic_2025
+hybrid_v3_latest,NEG-033,Security guard services performed by an individual,needs_review,needs_review,,,801102,subclass,0.62,needs_review,medium,False,,,,0.083,,738.48,nic_2025
+hybrid_v3_latest,NEG-034,Share capital of the company,not_an_industry,needs_review,,,554002,subclass,0.519,needs_review,medium,False,,,,0.104,,755.33,nic_2025
+hybrid_v3_latest,NEG-035,Business licence renewal,not_an_industry,needs_review,,,722001,subclass,0.51,needs_review,medium,False,,,,0.025,,1209.24,nic_2025
+hybrid_v3_latest,NEG-036,Ownership type: private,not_an_industry,needs_review,,,812100,subclass,0.516,needs_review,medium,False,,,,-0.012,,1231.62,nic_2025
+hybrid_v3_latest,NEG-037,Income tax assessment,not_an_industry,needs_review,,,692003,subclass,0.516,needs_review,medium,False,,,,-0.005,,548.57,nic_2025
+hybrid_v3_latest,NEG-038,Business category: dealer,needs_review,needs_review,,,722001,subclass,0.511,needs_review,medium,False,,,,0.024,,762.11,nic_2025
+hybrid_v3_latest,NEG-039,Factory registration number,not_an_industry,needs_review,,,301103,subclass,0.511,needs_review,medium,False,,,,0.049,,525.0,nic_2025
+hybrid_v3_latest,NEG-040,Personal care business,needs_review,needs_review,,,222005,subclass,0.582,needs_review,medium,False,,,,0.071,,565.86,nic_2025
+hybrid_v3_latest,NEG-041,Business category: other income,not_an_industry,needs_review,,,941199,subclass,0.573,needs_review,medium,False,,,,-0.025,,657.25,nic_2025
+hybrid_v3_latest,NEG-042,Commercial premises with five employees,not_an_industry,needs_review,,,562902,subclass,0.486,needs_review,medium,False,,,,0.033,,556.8,nic_2025
+hybrid_v3_latest,NEG-043,Business category: firm,needs_review,needs_review,,,722001,subclass,0.514,needs_review,medium,False,,,,0.024,,428.07,nic_2025
+hybrid_v3_latest,NEG-044,Services related to education,needs_review,needs_review,,,851003,subclass,0.614,needs_review,medium,False,,,,-0.06,,443.42,nic_2025
+hybrid_v3_latest,NEG-045,Business category: trust,needs_review,needs_review,,,643301,subclass,0.504,needs_review,medium,False,,,,-0.024,,427.25,nic_2025
+hybrid_v3_latest,NEG-046,Business category: investment company,needs_review,needs_review,,,649901,subclass,0.496,needs_review,medium,False,,,,0.025,,1372.9,nic_2025
+hybrid_v3_latest,NEG-047,Company registration status,not_an_industry,needs_review,,,551002,subclass,0.492,needs_review,medium,False,,,,0.003,,749.06,nic_2025
+hybrid_v3_latest,NEG-048,Small and medium enterprise,not_an_industry,needs_review,,,641902,subclass,0.516,needs_review,medium,False,,,,0.042,,452.05,nic_2025
+hybrid_v3_latest,NEG-049,Energy business,needs_review,needs_review,,,681006,subclass,0.536,needs_review,medium,False,,,,0.015,,455.14,nic_2025
+hybrid_v3_latest,NEG-050,Business category: not yet commenced,not_an_industry,needs_review,,,722001,subclass,0.493,needs_review,medium,False,,,,0.025,,631.87,nic_2025
+hybrid_v3_latest,NEG-051,Business category: under construction,not_an_industry,needs_review,,,016303,subclass,0.499,needs_review,medium,False,,,,0.023,,576.68,nic_2025
+hybrid_v3_latest,NEG-052,Business category: establishment,needs_review,needs_review,,,722001,subclass,0.515,needs_review,medium,False,,,,0.025,,505.39,nic_2025
+hybrid_v3_latest,NEG-053,Business category: office,needs_review,needs_review,,,722001,subclass,0.516,needs_review,medium,False,,,,-0.101,,466.58,nic_2025
+hybrid_v3_latest,NEG-054,Running a business,needs_review,needs_review,,,722001,subclass,0.539,needs_review,medium,False,,,,0.021,,438.96,nic_2025
+hybrid_v3_latest,NEG-055,Shop establishment certificate,not_an_industry,needs_review,,,563003,subclass,0.523,needs_review,medium,False,,,,0.006,,484.13,nic_2025
+hybrid_v3_latest,NEG-056,Agricultural labourer,not_an_industry,needs_review,,,431204,subclass,0.546,needs_review,medium,False,,,,-0.025,,529.63,nic_2025
+hybrid_v3_latest,NEG-057,Business category: supplier,needs_review,needs_review,,,722001,subclass,0.511,needs_review,medium,False,,,,0.024,,489.04,nic_2025
+hybrid_v3_latest,NEG-058,Business category: recruitment,needs_review,needs_review,,,722001,subclass,0.515,needs_review,medium,False,,,,0.026,,391.8,nic_2025
+hybrid_v3_latest,NEG-059,Business category: company,needs_review,needs_review,,,722001,subclass,0.514,needs_review,medium,False,,,,0.025,,422.74,nic_2025
+hybrid_v3_latest,NEG-060,Annual sales revenue,not_an_industry,needs_review,,,475101,subclass,0.531,needs_review,medium,False,,,,-0.007,,634.1,nic_2025
+hybrid_v3_latest,NEG-061,Business category: consultant,needs_review,needs_review,,,856901,subclass,0.514,needs_review,medium,False,,,,0.034,,1142.61,nic_2025
+hybrid_v3_latest,NEG-062,Business category: non-profit,needs_review,needs_review,,,702003,subclass,0.598,needs_review,medium,False,,,,0.042,,612.16,nic_2025
+hybrid_v3_latest,NEG-063,Business category: association,needs_review,needs_review,,,941201,subclass,0.516,needs_review,medium,False,,,,-0.016,,542.63,nic_2025
+hybrid_v3_latest,NEG-064,Business category: group,needs_review,needs_review,,,722001,subclass,0.515,needs_review,medium,False,,,,0.025,,529.41,nic_2025
+hybrid_v3_latest,NEG-065,Repairing things,needs_review,needs_review,,,282606,subclass,0.518,needs_review,medium,False,,,,0.176,,426.16,nic_2025
+hybrid_v3_latest,NEG-066,Business category: operator,needs_review,needs_review,,,791200,subclass,0.531,needs_review,medium,False,,,,0.026,,519.17,nic_2025
+hybrid_v3_latest,NEG-067,Technical services,needs_review,needs_review,,,712099,subclass,0.735,needs_review,medium,False,,,,0.005,,601.33,nic_2025
+hybrid_v3_latest,NEG-068,Bank loan repayment,not_an_industry,needs_review,,,869902,subclass,0.511,needs_review,medium,False,,,,0.013,,886.98,nic_2025
+hybrid_v3_latest,NEG-069,Factory worker,not_an_industry,needs_review,,,559002,subclass,0.573,needs_review,medium,False,,,,0.148,,888.8,nic_2025
+hybrid_v3_latest,NEG-070,Tender participation,not_an_industry,needs_review,,,472109,subclass,0.561,needs_review,medium,False,,,,0.209,,978.64,nic_2025
+hybrid_v3_latest,NEG-071,Machinery installation completed,needs_review,needs_review,,,332001,subclass,0.666,needs_review,medium,False,,,,0.075,,930.07,nic_2025
+hybrid_v3_latest,NEG-072,Business operating from a rented shop,needs_review,needs_review,,,563003,subclass,0.496,needs_review,medium,False,,,,-0.002,,727.36,nic_2025
+hybrid_v3_latest,NEG-073,Services related to health,needs_review,needs_review,,,861006,subclass,0.615,needs_review,medium,False,,,,-0.058,,517.56,nic_2025
+hybrid_v3_latest,NEG-074,Business category: outlet,needs_review,needs_review,,,722001,subclass,0.512,needs_review,medium,False,,,,0.025,,795.08,nic_2025
+hybrid_v3_latest,NEG-075,Services related to machinery,needs_review,needs_review,,,091002,subclass,0.627,needs_review,medium,False,,,,-0.048,,564.02,nic_2025
+hybrid_v3_latest,NEG-076,Business category: maintenance support,needs_review,needs_review,,,824099,subclass,0.553,needs_review,medium,False,,,,0.001,,505.82,nic_2025
+hybrid_v3_latest,NEG-077,Business category: labour supply,needs_review,needs_review,,,353001,subclass,0.506,needs_review,medium,False,,,,-0.006,,487.59,nic_2025
+hybrid_v3_latest,NEG-078,Export and import activities,needs_review,needs_review,,,641904,subclass,0.511,needs_review,medium,False,,,,-0.04,,474.37,nic_2025
+hybrid_v3_latest,NEG-079,Business category: franchise,needs_review,needs_review,,,722001,subclass,0.513,needs_review,medium,False,,,,0.025,,478.99,nic_2025
+hybrid_v3_latest,NEG-080,Business category: startup,not_an_industry,needs_review,,,722001,subclass,0.515,needs_review,medium,False,,,,0.027,,430.09,nic_2025
+hybrid_v3_latest,NEG-081,Business category: chain,needs_review,needs_review,,,281404,subclass,0.512,needs_review,medium,False,,,,-0.02,,463.5,nic_2025
+hybrid_v3_latest,NEG-082,Other services,needs_review,needs_review,,,522199,subclass,0.864,needs_review,medium,False,,,,0.001,,462.25,nic_2025
+hybrid_v3_latest,NEG-083,Miscellaneous manufacturing,needs_review,needs_review,,,131207,subclass,0.569,needs_review,medium,False,,,,-0.212,,480.6,nic_2025
+hybrid_v3_latest,NEG-084,Manufacturing unit with no product details,needs_review,needs_review,,,202909,subclass,0.537,needs_review,medium,False,,,,0.005,,572.99,nic_2025
+hybrid_v3_latest,NEG-085,Factory capacity in tonnes per year,not_an_industry,needs_review,,,301103,subclass,0.486,needs_review,medium,False,,,,0.046,,673.89,nic_2025
+hybrid_v3_latest,NEG-086,Business category: exporter,not_an_industry,needs_review,,,722001,subclass,0.513,needs_review,medium,False,,,,0.025,,462.83,nic_2025
+hybrid_v3_latest,NEG-087,Managing director of a company,not_an_industry,needs_review,,,701000,subclass,0.503,needs_review,medium,False,,,,0.148,,466.02,nic_2025
+hybrid_v3_latest,NEG-088,Services related to communication,needs_review,needs_review,,,631002,subclass,0.628,needs_review,medium,False,,,,-0.042,,435.21,nic_2025
+hybrid_v3_latest,NEG-089,Customer complaints received,not_an_industry,needs_review,,,643304,subclass,0.499,needs_review,medium,False,,,,0.11,,467.41,nic_2025
+hybrid_v3_latest,NEG-090,Educational institute,needs_review,needs_review,,,856902,subclass,0.566,needs_review,medium,False,,,,-0.291,,321.9,nic_2025
+hybrid_v3_latest,NEG-091,Miscellaneous trade,needs_review,needs_review,,,942000,subclass,0.573,needs_review,medium,False,,,,-0.011,,436.46,nic_2025
+hybrid_v3_latest,NEG-092,Business category: outsourcing,needs_review,needs_review,,,722001,subclass,0.513,needs_review,medium,False,,,,0.024,,385.43,nic_2025
+hybrid_v3_latest,NEG-093,Business category: other industry,needs_review,needs_review,,,941199,subclass,0.574,needs_review,medium,False,,,,-0.025,,558.65,nic_2025
+hybrid_v3_latest,NEG-094,Integrated business solutions,needs_review,needs_review,,,722001,subclass,0.512,needs_review,medium,False,,,,0.008,,733.59,nic_2025
+hybrid_v3_latest,NEG-095,Business category: other business,needs_review,needs_review,,,941199,subclass,0.618,needs_review,medium,False,,,,-0.039,,888.87,nic_2025
+hybrid_v3_latest,NEG-096,Services related to manufacturing,needs_review,needs_review,,,091002,subclass,0.627,needs_review,medium,False,,,,-0.049,,603.96,nic_2025
+hybrid_v3_latest,NEG-097,Employee provident fund account,not_an_industry,needs_review,,,653000,subclass,0.563,needs_review,medium,False,,,,0.053,,513.6,nic_2025
+hybrid_v3_latest,NEG-098,Business category: enterprise,needs_review,needs_review,,,701000,subclass,0.503,needs_review,medium,False,,,,0.018,,525.05,nic_2025
+hybrid_v3_latest,NEG-099,End-to-end solutions provider,needs_review,needs_review,,,351302,subclass,0.527,needs_review,medium,False,,,,0.017,,590.07,nic_2025
+hybrid_v3_latest,NEG-100,Business category: institution,needs_review,needs_review,,,722001,subclass,0.516,needs_review,medium,False,,,,0.027,,435.12,nic_2025
+hybrid_v3_latest,NEG-101,Business category: service provider,needs_review,needs_review,,,702001,subclass,0.56,needs_review,medium,False,,,,0.044,,650.97,nic_2025
+hybrid_v3_latest,NEG-102,Project management,needs_review,needs_review,,,663002,subclass,0.558,needs_review,medium,False,,,,-0.035,,596.24,nic_2025
+hybrid_v3_latest,NEG-103,E-commerce seller,needs_review,needs_review,,,941103,subclass,0.515,needs_review,medium,False,,,,0.186,,853.86,nic_2025
+hybrid_v3_latest,NEG-104,Other commercial activities,needs_review,needs_review,,,476903,subclass,0.648,needs_review,medium,False,,,,-0.055,,798.03,nic_2025
+hybrid_v3_latest,NEG-105,Ownership type: government,not_an_industry,needs_review,,,812100,subclass,0.517,needs_review,medium,False,,,,0.0,,559.96,nic_2025
+hybrid_v3_latest,NEG-106,Teacher employed by a school,not_an_industry,needs_review,,,855103,subclass,0.503,needs_review,medium,False,,,,-0.28,,528.81,nic_2025
+hybrid_v3_latest,NEG-107,Factory building under construction,needs_review,needs_review,,,301103,subclass,0.57,needs_review,medium,False,,,,-0.041,,477.81,nic_2025
+hybrid_v3_latest,NEG-108,Number of branches,not_an_industry,needs_review,,,110102,subclass,0.285,needs_review,medium,False,,,,-0.008,,412.31,nic_2025
+hybrid_v3_latest,NEG-109,Nature of business,needs_review,needs_review,,,722001,subclass,0.544,needs_review,medium,False,,,,-0.038,,481.02,nic_2025
+hybrid_v3_latest,NEG-110,Government grant received,not_an_industry,needs_review,,,643304,subclass,0.498,needs_review,medium,False,,,,0.221,,457.69,nic_2025
+hybrid_v3_latest,NEG-111,Services related to construction,needs_review,needs_review,,,434000,subclass,0.669,needs_review,medium,False,,,,-0.009,,434.58,nic_2025
+hybrid_v3_latest,NEG-112,Business category: project execution,needs_review,needs_review,,,422002,subclass,0.502,needs_review,medium,False,,,,-0.015,,405.12,nic_2025
+hybrid_v3_latest,NEG-113,Multi-service enterprise,needs_review,needs_review,,,861001,subclass,0.578,needs_review,medium,False,,,,0.081,,500.75,nic_2025
+hybrid_v3_latest,NEG-114,Financial business,needs_review,needs_review,,,824099,subclass,0.687,needs_review,medium,False,,,,0.013,,501.97,nic_2025
+hybrid_v3_latest,NEG-115,Business category: turnkey project,needs_review,needs_review,,,422002,subclass,0.502,needs_review,medium,False,,,,-0.015,,441.23,nic_2025
+hybrid_v3_latest,NEG-116,Making products,needs_review,needs_review,,,282901,subclass,0.535,needs_review,medium,False,,,,-0.047,,428.31,nic_2025
+hybrid_v3_latest,NEG-117,Business category: other expenditure,not_an_industry,needs_review,,,941199,subclass,0.573,needs_review,medium,False,,,,-0.025,,548.22,nic_2025
+hybrid_v3_latest,NEG-118,Household domestic work,not_an_industry,needs_review,,,970000,subclass,0.589,needs_review,medium,False,,,,-0.057,,503.65,nic_2025
+hybrid_v3_latest,NEG-119,Installed power capacity,not_an_industry,needs_review,,,422001,subclass,0.521,needs_review,medium,False,,,,-0.009,,421.24,nic_2025
+hybrid_v3_latest,NEG-120,Business category: captive consumption,needs_review,needs_review,,,102005,subclass,0.499,needs_review,medium,False,,,,0.056,,500.99,nic_2025
+hybrid_v3_latest,NEG-121,Industrial estate allotment,not_an_industry,needs_review,,,741004,subclass,0.538,needs_review,medium,False,,,,0.041,,499.89,nic_2025
+hybrid_v3_latest,NEG-122,IT company providing various services,needs_review,needs_review,,,631005,subclass,0.565,needs_review,medium,False,,,,0.042,,525.67,nic_2025
+hybrid_v3_latest,NEG-123,Consulting firm,needs_review,needs_review,,,711003,subclass,0.579,needs_review,medium,False,,,,0.003,,396.19,nic_2025
+hybrid_v3_latest,NEG-124,Business category: own account production,needs_review,needs_review,,,410001,subclass,0.543,needs_review,medium,False,,,,0.074,,560.01,nic_2025
+hybrid_v3_latest,NEG-125,Miscellaneous personal services,needs_review,needs_review,,,964000,subclass,0.65,needs_review,medium,False,,,,-0.035,,481.84,nic_2025
+hybrid_v3_latest,NEG-126,Business category: job work,needs_review,needs_review,,,722001,subclass,0.501,needs_review,medium,False,,,,0.014,,467.55,nic_2025
+hybrid_v3_latest,NEG-127,Purchase of machinery for own use,not_an_industry,needs_review,,,282103,subclass,0.613,needs_review,medium,False,,,,0.002,,533.06,nic_2025
+hybrid_v3_latest,NEG-128,Wholesale and retail business registration,needs_review,needs_review,,,920001,subclass,0.586,needs_review,medium,False,,,,0.115,,602.89,nic_2025
+hybrid_v3_latest,NEG-129,Fire safety inspection certificate,not_an_industry,needs_review,,,329002,subclass,0.515,needs_review,medium,False,,,,0.005,,520.66,nic_2025
+hybrid_v3_latest,NEG-130,Business category: staffing,needs_review,needs_review,,,722001,subclass,0.514,needs_review,medium,False,,,,0.026,,389.19,nic_2025
+hybrid_v3_latest,NEG-131,Business category: warehouse,needs_review,needs_review,,,722001,subclass,0.513,needs_review,medium,False,,,,0.025,,457.33,nic_2025
+hybrid_v3_latest,NEG-132,Business category: subcontract work,needs_review,needs_review,,,722001,subclass,0.499,needs_review,medium,False,,,,0.011,,517.36,nic_2025
+hybrid_v3_latest,NEG-133,Services related to finance,needs_review,needs_review,,,631002,subclass,0.619,needs_review,medium,False,,,,-0.057,,498.92,nic_2025
+hybrid_v3_latest,NEG-134,Business category: ceased operations,not_an_industry,needs_review,,,722001,subclass,0.5,needs_review,medium,False,,,,-0.015,,571.63,nic_2025
+hybrid_v3_latest,NEG-135,Business category: household,not_an_industry,needs_review,,,722001,subclass,0.515,needs_review,medium,False,,,,0.025,,521.65,nic_2025
+hybrid_v3_latest,NEG-136,Business category: closed establishment,not_an_industry,needs_review,,,591201,subclass,0.499,needs_review,medium,False,,,,-0.013,,523.52,nic_2025
+hybrid_v3_latest,NEG-137,Business category: ancillary activity,needs_review,needs_review,,,931106,subclass,0.512,needs_review,medium,False,,,,0.002,,637.29,nic_2025
+hybrid_v3_latest,NEG-138,Services related to transport,needs_review,needs_review,,,512001,subclass,0.665,needs_review,medium,False,,,,-0.007,,510.53,nic_2025
+hybrid_v3_latest,NEG-139,Sale of own products,needs_review,needs_review,,,472104,subclass,0.655,needs_review,medium,False,,,,-0.014,,485.93,nic_2025
+hybrid_v3_latest,NEG-140,Private limited company,not_an_industry,needs_review,,,889005,subclass,0.5,needs_review,medium,False,,,,-0.029,,499.69,nic_2025
+hybrid_v3_latest,NEG-141,Business category: other asset,not_an_industry,needs_review,,,941199,subclass,0.571,needs_review,medium,False,,,,-0.026,,533.36,nic_2025
+hybrid_v3_latest,NEG-142,Nurse working in a hospital,not_an_industry,needs_review,,,432202,subclass,0.553,needs_review,medium,False,,,,0.031,,425.58,nic_2025
+hybrid_v3_latest,NEG-143,Business category: other liability,not_an_industry,needs_review,,,829999,subclass,0.575,needs_review,medium,False,,,,-0.021,,625.53,nic_2025
+hybrid_v3_latest,NEG-144,Transport services without mode or cargo details,needs_review,needs_review,,,512001,subclass,0.543,needs_review,medium,False,,,,0.01,,564.73,nic_2025
+hybrid_v3_latest,NEG-145,Sale of a used personal vehicle,not_an_industry,needs_review,,,478104,subclass,0.675,needs_review,medium,False,,,,0.039,,499.58,nic_2025
+hybrid_v3_latest,NEG-146,All types of business activities,needs_review,needs_review,,,812100,subclass,0.6,needs_review,medium,False,,,,0.011,,538.97,nic_2025
+hybrid_v3_latest,NEG-147,Business category: seasonal operation,needs_review,needs_review,,,722001,subclass,0.499,needs_review,medium,False,,,,-0.017,,502.22,nic_2025
+hybrid_v3_latest,NEG-148,Miscellaneous repair work,needs_review,needs_review,,,331199,subclass,0.551,needs_review,medium,False,,,,0.024,,461.16,nic_2025
+hybrid_v3_latest,NEG-149,Business category: contractor,needs_review,needs_review,,,562901,subclass,0.507,needs_review,medium,False,,,,-0.025,,439.29,nic_2025
+hybrid_v3_latest,NEG-150,Labour welfare contribution,not_an_industry,needs_review,,,841400,subclass,0.511,needs_review,medium,False,,,,0.072,,442.6,nic_2025
+hybrid_v3_latest,NEG-151,NIC-2008 code 28213 — Manufacture of spraying machinery for agricultural use,unmatched,needs_review,,,282103,subclass,0.671,needs_review,medium,False,,,,0.127,,1139.84,nic_2025
+hybrid_v3_latest,NEG-152,NIC-2008 code 2670 — Manufacture of optical instruments and equipment,unmatched,needs_review,,,267099,subclass,0.582,needs_review,medium,False,,,,-0.051,,636.62,nic_2025
+hybrid_v3_latest,NEG-153,NIC-2008 code 15116 — Embroidering and embossing of leather articles,unmatched,needs_review,,,151105,subclass,0.673,needs_review,medium,False,,,,0.158,,521.96,nic_2025
+hybrid_v3_latest,NEG-154,"NIC-2008 code 50212 — River cruise, water taxi, boat services",unmatched,needs_review,,,502102,subclass,0.638,needs_review,medium,False,,,,0.134,,549.49,nic_2025
+hybrid_v3_latest,NEG-155,"NIC-2008 code 47711 — Retail sale of readymade garments, hosiery goods, other articles of clothing and clothing accessories such as gloves, ties, braces etc.",unmatched,needs_review,,,477101,subclass,0.773,needs_review,medium,False,,,,0.258,,675.45,nic_2025
+hybrid_v3_latest,NEG-156,NIC-2008 code 11049 — Manufacture of other non-alcoholic beverages n.e.c. class,unmatched,needs_review,,,110599,subclass,0.7,needs_review,medium,False,,,,0.222,,566.16,nic_2025
+hybrid_v3_latest,NEG-157,"NIC-2008 code 2023 — Manufacture of soap and detergents, cleaning and polishing preparations, perfumes and toilet preparations",unmatched,needs_review,,,202302,subclass,0.579,needs_review,medium,False,,,,-0.206,,619.53,nic_2025
+hybrid_v3_latest,NEG-158,NIC-2008 code 66302 — Management of pension funds,unmatched,needs_review,,,663002,subclass,0.636,needs_review,medium,False,,,,0.102,,472.21,nic_2025
+hybrid_v3_latest,NEG-159,NIC-2008 code 13133 — Finishing of wool and blended wool textiles.,unmatched,needs_review,,,131303,subclass,0.572,needs_review,medium,False,,,,0.004,,550.49,nic_2025
+hybrid_v3_latest,NEG-160,NIC-2008 code 96010 — Washing and (dry-) cleaning of textile and fur products,unmatched,needs_review,,,961099,subclass,0.624,needs_review,medium,False,,,,-0.064,,637.79,nic_2025
+hybrid_v3_latest,NEG-161,"NIC-2008 code 62011 — Writing , modifying, testing of computer program to meet the needs of a particular client excluding web-page designing",unmatched,needs_review,,,621904,subclass,0.538,needs_review,medium,False,,,,0.065,,752.57,nic_2025
+hybrid_v3_latest,NEG-162,NIC-2008 code 0892 — Extraction and agglomeration of peat,unmatched,needs_review,,,089201,subclass,0.64,needs_review,medium,False,,,,0.057,,475.79,nic_2025
+hybrid_v3_latest,NEG-163,NIC-2008 code 26519 — Manufacture of other measuring n.e.c.,unmatched,needs_review,,,265199,subclass,0.561,needs_review,medium,False,,,,-0.009,,587.03,nic_2025
+hybrid_v3_latest,NEG-164,NIC-2008 code 95240 — Repair of furniture and home furnishings,unmatched,needs_review,,,952400,subclass,0.675,needs_review,medium,False,,,,0.043,,516.74,nic_2025
+hybrid_v3_latest,NEG-165,NIC-2008 code 74209 — Other photographic activities,unmatched,needs_review,,,742099,subclass,0.583,needs_review,medium,False,,,,-0.002,,499.67,nic_2025
+hybrid_v3_latest,NEG-166,"NIC-2008 code 16222 — Manufacture of prefabricated buildings, or elements thereof, predominantly of wood",unmatched,needs_review,,,162299,subclass,0.546,needs_review,medium,False,,,,0.048,,616.9,nic_2025
+hybrid_v3_latest,NEG-167,NIC-2008 code 25123 — Manufacture of central heating boilers and radiators and parts and accessories thereof,unmatched,needs_review,,,251203,subclass,0.767,needs_review,medium,False,,,,0.22,,569.23,nic_2025
+hybrid_v3_latest,NEG-168,NIC-2008 code 52232 — Firefighting and fire-prevention services at airports,unmatched,needs_review,,,522306,subclass,0.729,needs_review,medium,False,,,,0.25,,537.78,nic_2025
+hybrid_v3_latest,NEG-169,NIC-2008 code 68100 — Real estate activities with own or leased property,unmatched,needs_review,,,682902,subclass,0.517,needs_review,medium,False,,,,-0.248,,561.2,nic_2025
+hybrid_v3_latest,NEG-170,"NIC-2008 code 10729 — Manufacture of sugar from other sources (juice of palm, suger beet etc.)",unmatched,needs_review,,,107299,subclass,0.577,needs_review,medium,False,,,,0.039,,747.59,nic_2025
+hybrid_v3_latest,NEG-171,NIC-2008 code 51101 — Passenger airways,unmatched,needs_review,,,523299,subclass,0.513,needs_review,medium,False,,,,0.016,,490.75,nic_2025
+hybrid_v3_latest,NEG-172,NIC-2008 code 33124 — Repair and maintenance of agricultural machinery and forestry and logging machinery including agricultural tractors,unmatched,needs_review,,,331204,subclass,0.773,needs_review,medium,False,,,,0.247,,493.03,nic_2025
+hybrid_v3_latest,NEG-173,NIC-2008 code 2680 — Manufacture of magnetic and optical media,unmatched,needs_review,,,268000,subclass,0.677,needs_review,medium,False,,,,0.363,,500.61,nic_2025
+hybrid_v3_latest,NEG-174,"NIC-2008 code 26515 — Manufacture of radar equipment, GPS devices, search, detection, navigation, aeronautical and nautical equipment",unmatched,needs_review,,,265105,subclass,0.602,needs_review,medium,False,,,,0.108,,621.14,nic_2025
+hybrid_v3_latest,NEG-175,NIC-2008 code 6120 — Wireless telecommunications activities,unmatched,needs_review,,,611099,subclass,0.57,needs_review,medium,False,,,,-0.019,,563.27,nic_2025
+hybrid_v3_latest,NEG-176,NIC-2008 code 5812 — Publishing of directories and mailing lists,unmatched,needs_review,,,581901,subclass,0.558,needs_review,medium,False,,,,0.071,,531.65,nic_2025
+hybrid_v3_latest,NEG-177,NIC-2008 code 11012 — Manufacture of country liquor,unmatched,needs_review,,,110106,subclass,0.638,needs_review,medium,False,,,,0.146,,540.11,nic_2025
+hybrid_v3_latest,NEG-178,NIC-2008 code 71100 — Architectural and engineering activities and related technical consultancy class,unmatched,needs_review,,,711099,subclass,0.622,needs_review,medium,False,,,,-0.065,,560.37,nic_2025
+hybrid_v3_latest,NEG-179,NIC-2008 code 77309 — Renting and leasing of other machinery and equipment n.e.c. without operator,unmatched,needs_review,,,773004,subclass,0.605,needs_review,medium,False,,,,0.018,,560.7,nic_2025
+hybrid_v3_latest,NEG-180,"NIC-2008 code 35301 — Production, collection and distribution of steam and hot water for heating, power and other purposes",unmatched,needs_review,,,251399,subclass,0.54,needs_review,medium,False,,,,0.015,,629.53,nic_2025
+hybrid_v3_latest,NEG-181,NIC-2008 code 01169 — Growing of other fibre crops,unmatched,needs_review,,,011699,subclass,0.625,needs_review,medium,False,,,,0.005,,540.5,nic_2025
+hybrid_v3_latest,NEG-182,NIC-2008 code 24108 — Manufacture of wire of steel by cold drawing or stretching,unmatched,needs_review,,,241008,subclass,0.749,needs_review,medium,False,,,,0.248,,528.55,nic_2025
+hybrid_v3_latest,NEG-183,NIC-2008 code 602 — Television programming and broadcasting activities,unmatched,needs_review,,,602000,subclass,0.674,needs_review,medium,False,,,,0.062,,477.35,nic_2025
+hybrid_v3_latest,NEG-184,NIC-2008 code 19203 — Bottling of LPG/CNG,unmatched,needs_review,,,192003,subclass,0.635,needs_review,medium,False,,,,0.401,,450.54,nic_2025
+hybrid_v3_latest,NEG-185,NIC-2008 code 1200 — Manufacture of tobacco products,unmatched,needs_review,,,120099,subclass,0.569,needs_review,medium,False,,,,-0.082,,532.32,nic_2025
+hybrid_v3_latest,NEG-186,NIC-2008 code 9103 — Botanical and zoological gardens and nature reserves activities,unmatched,needs_review,,,914102,subclass,0.526,needs_review,medium,False,,,,-0.212,,569.31,nic_2025
+hybrid_v3_latest,NEG-187,"NIC-2008 code 21 — Manufacture of pharmaceuticals, medicinal chemical and botanical products",unmatched,needs_review,,,210099,subclass,0.585,needs_review,medium,False,,,,-0.156,,551.57,nic_2025
+hybrid_v3_latest,NEG-188,"NIC-2008 code 28266 — Manufacture of machinery for preparing, tanning or working hides, skins or leather, machinery for making or repairing footwear or other articles of hides, skins, leather or fur skins",unmatched,needs_review,,,282606,subclass,0.852,needs_review,medium,False,,,,0.354,,659.45,nic_2025
+hybrid_v3_latest,NEG-189,"NIC-2008 code 86904 — Activities of nurses, masseures, physiotherapists or other para-medical practitioners",unmatched,needs_review,,,869907,subclass,0.541,needs_review,medium,False,,,,0.021,,538.03,nic_2025
+hybrid_v3_latest,NEG-190,NIC-2008 code 0893 — Extraction of salt,unmatched,needs_review,,,107904,subclass,0.49,needs_review,medium,False,,,,-0.112,,508.99,nic_2025
+hybrid_v3_latest,NEG-191,NIC-2008 code 49110 — Passenger rail transport,unmatched,needs_review,,,491100,subclass,0.637,needs_review,medium,False,,,,0.042,,455.7,nic_2025
+hybrid_v3_latest,NEG-192,NIC-2008 code 2910 — Manufacture of motor vehicles,unmatched,needs_review,,,291005,subclass,0.562,needs_review,medium,False,,,,-0.086,,557.34,nic_2025
+hybrid_v3_latest,NEG-193,NIC-2008 code 31001 — Manufacture of furniture made of wood,unmatched,needs_review,,,310101,subclass,0.614,needs_review,medium,False,,,,0.043,,618.98,nic_2025
+hybrid_v3_latest,NEG-194,"NIC-2008 code 20295 — Manufacture of gelatine and its derivatives, resinoids, glues, prepared adhesives, including rubber-based glues and adhesives",unmatched,needs_review,,,202906,subclass,0.662,needs_review,medium,False,,,,0.211,,633.11,nic_2025
+hybrid_v3_latest,NEG-195,NIC-2008 code 84300 — Compulsory social security activities,unmatched,needs_review,,,843000,subclass,0.676,needs_review,medium,False,,,,0.245,,490.44,nic_2025
+hybrid_v3_latest,NEG-196,NIC-2008 code 6530 — Pension funding,unmatched,needs_review,,,649999,subclass,0.521,needs_review,medium,False,,,,-0.079,,429.02,nic_2025
+hybrid_v3_latest,NEG-197,NIC-2008 code 3320 — Installation of industrial machinery and equipment,unmatched,needs_review,,,332001,subclass,0.677,needs_review,medium,False,,,,0.315,,571.73,nic_2025
+hybrid_v3_latest,NEG-198,"NIC-2008 code 25995 — Manufacture of metal sanitaryware such as baths, sinks, washbasins and similar articles",unmatched,needs_review,,,259905,subclass,0.704,needs_review,medium,False,,,,0.212,,700.44,nic_2025
+hybrid_v3_latest,NEG-199,NIC-2008 code 24107 — Manufacture of railway track materials (unassembled rails) of steel,unmatched,needs_review,,,241099,subclass,0.668,needs_review,medium,False,,,,0.167,,591.47,nic_2025
+hybrid_v3_latest,NEG-200,NIC-2008 code 855 — Educational support services,unmatched,needs_review,,,856999,subclass,0.523,needs_review,medium,False,,,,0.063,,506.23,nic_2025

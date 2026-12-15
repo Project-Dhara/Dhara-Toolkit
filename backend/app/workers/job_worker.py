@@ -187,10 +187,13 @@ def _maybe_idle_exit_nco_child() -> None:
     global _nco_last_idle_at
     if _nco_busy or not _nco_child_alive():
         return
+    idle_ttl = child_idle_sec()
+    if idle_ttl <= 0:
+        return  # DHARA_NCO_CHILD_IDLE_SEC=0 → keep warm child forever
     if _nco_last_idle_at <= 0:
         _nco_last_idle_at = time.monotonic()
         return
-    if time.monotonic() - _nco_last_idle_at >= child_idle_sec():
+    if time.monotonic() - _nco_last_idle_at >= idle_ttl:
         _terminate_nco_child(reason="idle TTL")
 
 
@@ -338,6 +341,17 @@ def run_forever() -> None:
         "Job worker started (poll=%ss). Waiting for queued pdf_jobs / nco_match…",
         poll,
     )
+    # Pre-spawn NCO child when embeddings are configured so warmup runs before first Suggest.
+    if (os.environ.get("NCO_EMBEDDING_MODEL") or "").strip():
+        try:
+            _ensure_nco_child()
+            logger.info(
+                "NCO child pre-spawned for embedder warmup (CHILD_IDLE_SEC=%s)",
+                child_idle_sec(),
+            )
+        except Exception:
+            logger.exception("NCO child pre-spawn failed")
+
     tick = 0
     while not _stop:
         worked = False

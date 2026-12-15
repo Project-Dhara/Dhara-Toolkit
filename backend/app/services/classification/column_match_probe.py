@@ -43,10 +43,9 @@ _RESULT_CACHE: Dict[str, Dict[str, Any]] = {}
 _RESULT_LOCK = threading.Lock()
 
 # Invalidate disk/memory probe caches when probe behaviour changes.
-_PROBE_SCHEMA = "probe_v4_levels_nco_cw_span"
+_PROBE_SCHEMA = "probe_v5_nic_native_headers"
 
 # Concordance CSV columns → canonical hierarchy level per standard family.
-# NIC uses the same CSV headers as NCO storage slots but maps to NIC levels.
 _NCO_LEVEL_COLUMNS: Tuple[Tuple[str, str, str], ...] = (
     ("division", "Division_Code", "Division_Title"),
     ("subdivision", "SubDivision_Code", "SubDivision_Title"),
@@ -54,7 +53,17 @@ _NCO_LEVEL_COLUMNS: Tuple[Tuple[str, str, str], ...] = (
     ("family", "Family_Code", "Family_Title"),
     ("occupation", "NCO_2015_Code", "Occupation_Title"),
 )
+# Bundled nic_*_concordance.csv uses native NIC headers (not NCO storage aliases).
 _NIC_LEVEL_COLUMNS: Tuple[Tuple[str, str, str], ...] = (
+    ("section", "Section_Code", "Section_Title"),
+    ("division", "Division_Code", "Division_Title"),
+    ("group", "Group_Code", "Group_Title"),
+    ("class", "Class_Code", "Class_Title"),
+    ("subclass", "Sub_Class_Code", "Sub_Class_Title"),
+)
+# Older NIC extracts remapped into NCO-shaped slots — used only when Section_Code
+# is absent so native files keep precedence.
+_NIC_LEVEL_COLUMNS_LEGACY: Tuple[Tuple[str, str, str], ...] = (
     ("section", "Division_Code", "Division_Title"),
     ("division", "SubDivision_Code", "SubDivision_Title"),
     ("group", "Group_Code", "Group_Title"),
@@ -233,12 +242,14 @@ def _content_hash_for_config(config: StandardHierarchyConfig) -> str:
 
 
 _LEAF_CODE_COLUMNS = (
+    "Sub_Class_Code",
     "NCO_2015_Code",
     "NIC_2008_Code",
     "NIC_2025_Code",
     "Code",
 )
 _LEAF_TITLE_COLUMNS = (
+    "Sub_Class_Title",
     "Occupation_Title",
     "Industry_Title",
     "Title",
@@ -255,19 +266,36 @@ def _empty_index() -> tuple:
     return ([], [], {}, {}, [], [])
 
 
+def _resolve_nic_level_columns(
+    fields: set,
+) -> Tuple[Tuple[str, str, str], ...]:
+    """Pick native NIC headers when present; else legacy NCO-shaped aliases."""
+    if "Section_Code" in fields and "Sub_Class_Code" in fields:
+        return _NIC_LEVEL_COLUMNS
+    leaf_code_preferred = None
+    for cand in ("Sub_Class_Code", "NIC_2008_Code", "NIC_2025_Code"):
+        if cand in fields:
+            leaf_code_preferred = cand
+            break
+    out: List[Tuple[str, str, str]] = []
+    for level, code_h, title_h in _NIC_LEVEL_COLUMNS_LEGACY:
+        if code_h == "NIC_LEAF":
+            code_h = leaf_code_preferred or "NIC_2025_Code"
+            if title_h == "Occupation_Title" and "Sub_Class_Title" in fields:
+                title_h = "Sub_Class_Title"
+            elif title_h not in fields and "Industry_Title" in fields:
+                title_h = "Industry_Title"
+        out.append((level, code_h, title_h))
+    return tuple(out)
+
+
 def _level_column_specs(
     config: StandardHierarchyConfig,
+    fields: Optional[set] = None,
 ) -> Tuple[Tuple[str, str, str], ...]:
     """Return (canonical_level, code_header, title_header) specs for this standard."""
     if config.id.startswith("nic_"):
-        leaf_code = _CODE_COL_BY_STANDARD.get(config.id, "NIC_2025_Code")
-        out: List[Tuple[str, str, str]] = []
-        for level, code_h, title_h in _NIC_LEVEL_COLUMNS:
-            if code_h == "NIC_LEAF":
-                out.append((level, leaf_code, title_h))
-            else:
-                out.append((level, code_h, title_h))
-        return tuple(out)
+        return _resolve_nic_level_columns(fields or set())
     return _NCO_LEVEL_COLUMNS
 
 
@@ -292,7 +320,7 @@ def _cached_hierarchy_index(config: StandardHierarchyConfig) -> tuple:
         fields = {(f or "").strip() for f in (reader.fieldnames or [])}
         specs = [
             (level, code_h, title_h)
-            for level, code_h, title_h in _level_column_specs(config)
+            for level, code_h, title_h in _level_column_specs(config, fields)
             if code_h in fields and title_h in fields
         ]
         # Fallback: leaf-only if hierarchy columns missing.
