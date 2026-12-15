@@ -286,8 +286,11 @@ def _classification_headers_from_codes(
 ) -> Optional[tuple[str, str]]:
     """Headers of the standard the column's filled codes belong to.
 
-    A code + matching definition scores 2, a known code alone scores 1. Ties
-    prefer the active standard, then bundled order. None when nothing matches.
+    A code + matching definition scores 2. A known code alone scores 1 only
+    when the code is longer than one character — single-digit / single-letter
+    codes (Sex ``1``, NIC section ``H``) are too ambiguous to brand a column
+    unless the definition also matches a bundled title. Ties prefer the
+    active standard, then bundled order. None when nothing matches.
     """
     if not mapping:
         return None
@@ -303,8 +306,14 @@ def _classification_headers_from_codes(
         score = 0
         for code, definition in pairs:
             titles = codes.get(code)
-            if titles is not None:
-                score += 2 if _norm_key(definition) in titles else 1
+            if titles is None:
+                continue
+            if _norm_key(definition) in titles:
+                score += 2
+            elif len(code) > 1:
+                # Ambiguous short codes (NCO division "1", NIC section "A")
+                # must not brand Sex / Marriage Act as NCO/NIC.
+                score += 1
         if score:
             scores[cfg_id] = score
     if not scores:

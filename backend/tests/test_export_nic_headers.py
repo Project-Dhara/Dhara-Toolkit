@@ -85,3 +85,12 @@ def test_description_column_without_recognisable_codes_stays_generic():
         {"value": "Custom", "code": "ZZ-LOCAL", "definition": "Steward only"},
     ])
     assert columns == ["Description", "Code (Description)", "Definition (Description)"]
+
+
+def test_sex_code_one_stays_generic_not_nco():
+    """NCO division code ``1`` must not brand a Sex column as NCO 2015."""
+    columns, rows = _export("Sex", [
+        {"value": "Male", "code": "1", "definition": "Male"},
+    ])
+    assert columns == ["Sex", "Code (Sex)", "Definition (Sex)"]
+    assert rows[0]["Code (Sex)"] == "1"
