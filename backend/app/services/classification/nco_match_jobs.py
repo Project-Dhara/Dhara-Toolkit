@@ -53,11 +53,19 @@ def worker_max_runtime_sec() -> float:
 
 
 def child_idle_sec() -> float:
+    """Seconds an idle NCO child may live before the parent terminates it.
+
+    ``0`` (or negative) = never idle-terminate (server warm-keep). Default 240.
+    Positive values are clamped to at least 30s.
+    """
     raw = (os.environ.get("DHARA_NCO_CHILD_IDLE_SEC") or "").strip()
     try:
-        return max(30.0, float(raw or "240"))
+        val = float(raw or "240")
     except ValueError:
         return 240.0
+    if val <= 0:
+        return 0.0
+    return max(30.0, val)
 
 
 def _utcnow() -> datetime:

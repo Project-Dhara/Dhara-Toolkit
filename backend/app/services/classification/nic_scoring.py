@@ -235,6 +235,38 @@ def nic_is_section_node(item: Any) -> bool:
     return False
 
 
+def nic_is_hierarchy_ancestor(ancestor: Any, descendant: Any) -> bool:
+    """True when ``ancestor`` is a NIC hierarchy parent of ``descendant``.
+
+    Uses row ancestor slots and/or digit-code prefix + shallower depth.
+    Unlike ``nic_is_ancestor_of``, does **not** require matching titles
+    (Suggest lineage needs class/subclass pairs with different titles).
+    """
+    if not isinstance(ancestor, Mapping) or not isinstance(descendant, Mapping):
+        return False
+    a_code = _item_code(ancestor)
+    b_code = _item_code(descendant)
+    a_level = _item_level(ancestor)
+    b_level = _item_level(descendant)
+    if not a_code or not b_code or a_code == b_code:
+        return False
+    if nic_is_section_node(ancestor) or nic_is_section_node(descendant):
+        return False
+    a_depth = nic_level_depth(a_level, a_code)
+    b_depth = nic_level_depth(b_level, b_code)
+    if a_depth < 0 or b_depth < 0 or a_depth >= b_depth:
+        return False
+
+    row = _item_row(descendant)
+    if row is not None and _row_lists_ancestor(row, a_code):
+        return True
+
+    # Digit prefix nest (any depth), e.g. class 0112 → subclass 011201.
+    if a_code.isdigit() and b_code.isdigit() and b_code.startswith(a_code):
+        return len(b_code) > len(a_code)
+    return False
+
+
 def _row_lists_ancestor(row: Mapping, ancestor_code: str) -> bool:
     ac = str(ancestor_code or "").strip()
     if not ac:

@@ -1,0 +1,46 @@
+{
+  "run_id": "hybrid_v3_latest",
+  "standard": "nic_2025",
+  "n_rows": 400,
+  "elapsed_sec": 188.53,
+  "retrieval_ablation": "hybrid",
+  "retrieval_ablation_env": "hybrid",
+  "confusion_matrix": {
+    "code": {
+      "code": 130,
+      "needs_review": 70,
+      "unmatched": 0,
+      "not_an_industry": 0
+    },
+    "needs_review": {
+      "code": 0,
+      "needs_review": 100,
+      "unmatched": 0,
+      "not_an_industry": 0
+    },
+    "unmatched": {
+      "code": 0,
+      "needs_review": 50,
+      "unmatched": 0,
+      "not_an_industry": 0
+    },
+    "not_an_industry": {
+      "code": 0,
+      "needs_review": 50,
+      "unmatched": 0,
+      "not_an_industry": 0
+    }
+  },
+  "outcome_accuracy": 0.575,
+  "pos_code_rows": 200,
+  "primary_accuracy_on_pos_code": 0.905,
+  "gold_at_1_on_pos_code": 0.905,
+  "gold_at_5_on_pos_code": 0.96,
+  "gold_at_10_on_pos_code": 0.96,
+  "paths": {
+    "summary": "/backend/data/eval/runs/hybrid_v3_latest/eval_summary_hybrid_v3_latest.csv",
+    "candidates": "/backend/data/eval/runs/hybrid_v3_latest/eval_candidates_hybrid_v3_latest.csv",
+    "jsonl": "/backend/data/eval/runs/hybrid_v3_latest/eval_hybrid_v3_latest.jsonl",
+    "metrics": "/backend/data/eval/runs/hybrid_v3_latest/eval_metrics_hybrid_v3_latest.json"
+  }
+}

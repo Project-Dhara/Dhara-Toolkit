@@ -406,10 +406,18 @@ def _preferred_pair_bases(
     Integrated standards keep branded LGD/NCO/NIC headers. Manual / Fill-with-AI
     columns always use ``Code ({leaf})`` / ``Definition ({leaf})``.
     ``bracket_generics`` is kept for call-site compatibility (always treated as True).
+
+    Column leaf names that are not Industry/Occupation (e.g. ``Description``) still
+    get NIC/NCO branded headers when the filled codes match a bundled standard.
     """
+    _ = bracket_generics
     std = _standard_headers_for(col, mapping)
     if std:
         return std
+    # Codes may belong to NIC/NCO even when the leaf is not named Industry/Occupation.
+    from_codes = _classification_headers_from_codes(mapping)
+    if from_codes:
+        return from_codes
     return _generic_bracket_headers(col)
 
 
@@ -470,8 +478,8 @@ def append_code_definition_columns(
     Original column order is preserved. Values are filled by matching each
     row's source cell against the classification code list (case-insensitive).
     Classification keys match leaf names after normalizing spaces/underscores.
-    Headers: branded LGD/NCO for integrated standards; otherwise
-    ``Code ({col})`` / ``Definition ({col})`` for manual / Fill-with-AI columns.
+    Headers: branded LGD / NCO / NIC when the column name or filled codes match
+    an integrated standard; otherwise ``Code ({col})`` / ``Definition ({col})``.
     """
     lookups_by_norm = _lookups_by_norm(classifications)
     if not lookups_by_norm or not columns:

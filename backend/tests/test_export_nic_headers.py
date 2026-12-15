@@ -60,7 +60,28 @@ def test_unrecognised_codes_fall_back_to_active_standard():
 
 
 def test_non_standard_columns_unchanged():
+    # Avoid single-letter codes like "H" — those are real NIC section codes.
     columns, _ = _export("Marriage Act", [
-        {"value": "Hindu", "code": "H", "definition": "Hindu Marriage Act"},
+        {"value": "Hindu", "code": "HMA-1955", "definition": "Hindu Marriage Act"},
     ])
     assert columns == ["Marriage Act", "Code (Marriage Act)", "Definition (Marriage Act)"]
+
+
+def test_description_column_with_nic_2008_codes_gets_branded_headers():
+    """Leaf name Description is not Industry/Occupation; brand from filled codes."""
+    columns, rows = _export("Description", [
+        {"value": "Wholesale Trade in Fuel", "code": "46101",
+         "definition": "Activities of commission agents, brokers dealing in wholesale trade of agricultural raw material, live animals, food, beverages, intoxicants and textiles"},
+        {"value": "Electricity", "code": "35",
+         "definition": "Electricity, gas, steam and air conditioning supply"},
+    ])
+    assert columns == ["Description", "NIC 2008 codes", "NIC 2008 definition"]
+    assert rows[0]["NIC 2008 codes"] == "46101"
+
+
+def test_description_column_without_recognisable_codes_stays_generic():
+    columns, _ = _export("Description", [
+        {"value": "Food Products", "code": "", "definition": ""},
+        {"value": "Custom", "code": "ZZ-LOCAL", "definition": "Steward only"},
+    ])
+    assert columns == ["Description", "Code (Description)", "Definition (Description)"]

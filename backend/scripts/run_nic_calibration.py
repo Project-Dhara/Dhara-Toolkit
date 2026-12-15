@@ -105,6 +105,11 @@ def _predicted_outcome(match: Optional[dict]) -> str:
 
 def _candidate_rows(match: Optional[dict]) -> list[dict[str, Any]]:
     """Primary + dump shortlist + candidates/alternatives, deduped by code."""
+    from app.services.classification.match_signal_export import (
+        SIGNAL_CSV_FIELDS,
+        signal_fields_from_scored_item,
+    )
+
     if not match or not isinstance(match, dict):
         return []
     picks: list[dict[str, Any]] = []
@@ -120,14 +125,22 @@ def _candidate_rows(match: Optional[dict]) -> list[dict[str, Any]]:
         score = item.get("score")
         if score is None:
             score = item.get("confidence_score")
-        picks.append({
+        row = {
             "rank": len(picks) + 1,
             "code": code,
             "level": _normalize_level(item.get("level")),
             "title": item.get("title") or item.get("occupation_title") or "",
             "score": float(score) if score is not None else "",
             "source": source,
-        })
+        }
+        # Dump rows already carry signals; thin chips get empty cells.
+        signals = {k: item.get(k, "") for k in SIGNAL_CSV_FIELDS}
+        if any(signals.get(k) not in (None, "") for k in ("semantic", "lexical", "fuzzy", "rerank")):
+            for k in SIGNAL_CSV_FIELDS:
+                row[k] = signals.get(k, "")
+        else:
+            row.update(signal_fields_from_scored_item(item))
+        picks.append(row)
 
     dump = match.get("_dump_suggestions")
     if isinstance(dump, list) and dump:
@@ -259,9 +272,13 @@ def main(argv: list[str] | None = None) -> int:
         "gold_at_1", "gold_at_5", "gold_at_10", "score_margin",
         "match_ok", "latency_ms", "standard",
     ]
+    from app.services.classification.match_signal_export import SIGNAL_CSV_FIELDS
+
     cand_fields = [
         "run_id", "row_id", "input_text", "rank", "code", "level", "title",
-        "score", "source", "is_primary", "is_gold",
+        "score",
+        *SIGNAL_CSV_FIELDS,
+        "source", "is_primary", "is_gold",
     ]
 
     confusion: dict[str, Counter] = defaultdict(Counter)
@@ -400,8 +417,10 @@ def main(argv: list[str] | None = None) -> int:
                 }
                 sum_w.writerow(summary)
 
+                from app.services.classification.match_signal_export import SIGNAL_CSV_FIELDS as _SIG_COLS
+
                 for c in cands:
-                    cand_w.writerow({
+                    row_out = {
                         "run_id": run_id,
                         "row_id": row_id,
                         "input_text": text,
@@ -413,7 +432,10 @@ def main(argv: list[str] | None = None) -> int:
                         "source": c["source"],
                         "is_primary": c["code"] == best_code,
                         "is_gold": c["code"] in gold if gold else False,
-                    })
+                    }
+                    for key in _SIG_COLS:
+                        row_out[key] = c.get(key, "")
+                    cand_w.writerow(row_out)
 
                 jl_fh.write(json.dumps({
                     **summary,
@@ -430,11 +452,25 @@ def main(argv: list[str] | None = None) -> int:
         exp: {pred: int(confusion[exp][pred]) for pred in labels}
         for exp in labels
     }
+    try:
+        from app.services.classification.nic_retrieval_ablation import (
+            effective_retrieval_ablation,
+            nic_retrieval_ablation_raw,
+        )
+
+        ablation_effective = effective_retrieval_ablation()
+        ablation_raw = nic_retrieval_ablation_raw()
+    except Exception:
+        ablation_effective = "hybrid"
+        ablation_raw = (os.environ.get("DHARA_NIC_RETRIEVAL_ABLATION") or "").strip() or "hybrid"
+
     metrics = {
         "run_id": run_id,
         "standard": args.standard,
         "n_rows": len(gold_rows),
         "elapsed_sec": elapsed,
+        "retrieval_ablation": ablation_effective,
+        "retrieval_ablation_env": ablation_raw,
         "confusion_matrix": matrix,
         "outcome_accuracy": round(
             sum(matrix[o][o] for o in labels) / max(1, len(gold_rows)), 4

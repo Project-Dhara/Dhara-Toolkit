@@ -136,9 +136,10 @@ export default function NcoSuggestPanel({
   onClearPick,
   onStopWaiting,
   showStopWaiting = false,
-  classificationStandardName = 'classification',
+  classificationStandardName = '',
 }) {
-  const standardName = String(classificationStandardName || '').trim() || 'classification'
+  // Prefer the catalogue name from the Classify dropdown; avoid bare "classification".
+  const standardName = String(classificationStandardName || '').trim() || 'Classification'
   const [pendingByValue, setPendingByValue] = useState({})
 
   const matchesKey = useMemo(() => {
@@ -377,7 +378,7 @@ export default function NcoSuggestPanel({
                             <>
                               {showConfirmedDetail && (
                                 <>
-                                  <div className="text-[13px] font-semibold leading-snug text-ink break-words">
+                                  <div className="min-w-0 whitespace-normal break-words text-[13px] font-semibold leading-snug text-ink">
                                     {displayTitle}
                                   </div>
                                   <NcoHierarchy match={expanded || m} />
@@ -391,7 +392,7 @@ export default function NcoSuggestPanel({
                               )}
                               {!multiCandidates && !showConfirmedDetail && (
                                 <>
-                                  <div className="text-[13px] font-semibold leading-snug text-ink break-words">
+                                  <div className="min-w-0 whitespace-normal break-words text-[13px] font-semibold leading-snug text-ink">
                                     {displayTitle}
                                   </div>
                                   <NcoHierarchy match={expanded || m} />
@@ -508,7 +509,7 @@ export default function NcoSuggestPanel({
                                             : ' · selected'}
                                         </span>
                                       </div>
-                                      <div className={`mt-0.5 text-[12.5px] font-semibold leading-snug break-words ${
+                                      <div className={`mt-0.5 min-w-0 whitespace-normal break-words text-[12.5px] font-semibold leading-snug ${
                                         resolved && String(pending.code || '').trim() === confirmedCode
                                           ? 'text-white'
                                           : 'text-ink'

@@ -21,6 +21,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping, MutableMapping, Optional
 
+from app.services.classification.match_signal_export import SIGNAL_CSV_FIELDS
+
 logger = logging.getLogger(__name__)
 
 _DUMP_KEY = "_dump_suggestions"
@@ -40,6 +42,7 @@ _CSV_FIELDS = (
     "title",
     "level",
     "score",
+    *SIGNAL_CSV_FIELDS,
     "primary_code",
     "primary_score",
     "confidence",
@@ -161,6 +164,10 @@ def _pick_scores(obj: Mapping[str, Any] | None) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for key in ("rank", "code", "title", "level", "score", "confidence_score", "confidence", "status"):
         if key in obj and obj[key] is not None:
+            out[key] = obj[key]
+    # Optional signal columns when present on dump suggestions (observability only).
+    for key in SIGNAL_CSV_FIELDS:
+        if key in obj and obj[key] is not None and obj[key] != "":
             out[key] = obj[key]
     return out
 
@@ -333,23 +340,29 @@ def maybe_dump_match_suggestions(
             }
             if suggestions:
                 for sug in suggestions:
-                    csv_rows.append({
+                    row = {
                         **base_csv,
                         "rank": sug.get("rank"),
                         "code": sug.get("code") or "",
                         "title": sug.get("title") or "",
                         "level": sug.get("level") or "",
                         "score": sug.get("score") if sug.get("score") is not None else "",
-                    })
+                    }
+                    for key in SIGNAL_CSV_FIELDS:
+                        row[key] = sug.get(key, "")
+                    csv_rows.append(row)
             else:
-                csv_rows.append({
+                empty = {
                     **base_csv,
                     "rank": "",
                     "code": "",
                     "title": "",
                     "level": "",
                     "score": "",
-                })
+                }
+                for key in SIGNAL_CSV_FIELDS:
+                    empty[key] = ""
+                csv_rows.append(empty)
         if not json_lines:
             return None
         with jsonl.open("w", encoding="utf-8") as fh:

@@ -181,7 +181,9 @@ export default function Classify({
 
   const standardNameForId = (id) => {
     const hit = usableStandards.find((s) => Number(s.id) === Number(id))
-    return hit?.name || 'classification'
+    // Empty when unknown — callers fall back to classificationStandardName state.
+    // Never return the literal "classification" (shows as a broken modal title).
+    return hit?.name || ''
   }
   const [ncoStage, setNcoStage] = useState('')
   const [ncoProgress, setNcoProgress] = useState(null)

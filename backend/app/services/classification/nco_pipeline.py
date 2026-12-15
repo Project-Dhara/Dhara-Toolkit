@@ -1193,6 +1193,9 @@ def _build_dump_suggestions(
     limit: int = _DUMP_SUGGEST_LIMIT,
 ) -> list[dict]:
     """Top-N codes+scores for optional file dump only (not shown in the UI)."""
+    from app.services.classification.match_signal_export import (
+        signal_fields_from_scored_item,
+    )
     from app.services.classification.nic_scoring import (
         filter_nic_match_candidates,
         nic_is_section_node,
@@ -1204,6 +1207,24 @@ def _build_dump_suggestions(
     seen: set[str] = set()
     nic = nic_matching_active()
 
+    # Read-only lookup of full _score_pool rows (signals) by code; prefer higher score.
+    best_by_code: dict[str, dict] = {}
+    for raw in scored_pool or []:
+        if not isinstance(raw, dict):
+            continue
+        code = str(raw.get("code") or raw.get("nco_code") or "").strip()
+        if not code:
+            continue
+        prev = best_by_code.get(code)
+        if prev is None:
+            best_by_code[code] = raw
+            continue
+        try:
+            if float(raw.get("score") or 0.0) > float(prev.get("score") or 0.0):
+                best_by_code[code] = raw
+        except (TypeError, ValueError):
+            pass
+
     def _push(item: dict | None) -> None:
         if not item or len(picks) >= limit:
             return
@@ -1213,13 +1234,17 @@ def _build_dump_suggestions(
         if not code or code in seen:
             return
         seen.add(code)
-        picks.append({
+        # Prefer scored_pool row for signals; never recompute score.
+        signal_src = best_by_code.get(code) or item
+        row = {
             "rank": len(picks) + 1,
             "level": item.get("level"),
             "code": code,
             "title": item.get("title"),
             "score": item.get("score"),
-        })
+        }
+        row.update(signal_fields_from_scored_item(signal_src))
+        picks.append(row)
 
     primary = _primary_pick_from_result(result)
     if not (nic and primary and nic_is_section_node(primary)):
@@ -1497,7 +1522,7 @@ def _score_pool(
             methods.append(rerank_name)
         if alignment >= 0.85 and "phrase_alignment" not in methods:
             methods.append("phrase_alignment")
-        scored.append({
+        row = {
             "level": level,
             "code": doc.get("code") or doc.get("nco_code"),
             "title": doc.get("title"),
@@ -1509,9 +1534,25 @@ def _score_pool(
             "methods": methods,
             "doc": doc,
             "evidence": _title_evidence(qset, title_tokens),
-        })
+        }
+        # NIC diagnostic only — never added to ``signals`` / ``_combine``.
+        if nic_active:
+            from app.services.classification.nic_activity import activity_fields_for_pair
+
+            row.update(
+                activity_fields_for_pair(
+                    normalized,
+                    doc.get("title") or doc.get("norm_title") or "",
+                )
+            )
+        scored.append(row)
     scored.sort(key=lambda item: item["score"], reverse=True)
     return scored
+
+
+def _nic_activity_conflicts(item, nic_active: bool) -> bool:
+    """True when a NIC candidate is ineligible for primary due to activity conflict."""
+    return bool(nic_active and isinstance(item, dict) and item.get("activity_status") == "conflict")
 
 
 def _embedding_supported(level, evidence, score, semantic) -> bool:
@@ -1578,12 +1619,22 @@ def _supported_groups(occupation_scored, hierarchy_scored, *, source_value=None)
     If any supported node is a genuine token-exact match (and not a residual
     Other/NEC title unless the label itself is residual), prefer the
     **shallowest** among those exact matches. Otherwise keep deepest-first.
+
+    NIC: activity_status=conflict candidates are excluded from both the
+    token-exact and deepest-supported branches (exact-title fast path is separate).
     """
+    from app.services.classification.nic_scoring import nic_matching_active
+
+    nic_active = nic_matching_active()
     grouped = {level: [] for level in _LEVELS}
     for item in occupation_scored:
+        if _nic_activity_conflicts(item, nic_active):
+            continue
         if _lexically_supported("occupation", item["evidence"], item["score"]):
             grouped["occupation"].append(item)
     for item in hierarchy_scored:
+        if _nic_activity_conflicts(item, nic_active):
+            continue
         level = item["level"]
         if level not in grouped:
             continue
@@ -1928,10 +1979,11 @@ def _decide_from_pools(
         resolve_nic_standard_id,
     )
 
+    nic_active = nic_matching_active()
     occ = list(occupation_scored or [])
     hier = list(hierarchy_scored or [])
     # NIC: keep full scored items (doc/row); filter Section + collapse lineages.
-    if nic_matching_active():
+    if nic_active:
         combined_filtered = filter_nic_match_candidates(
             occ + hier, standard_id=resolve_nic_standard_id(),
         )
@@ -1967,10 +2019,17 @@ def _decide_from_pools(
             "No classification in the registry shares terms with this value.",
         )
 
-    best_occ = next((item for item in occ if not _weak_occupation(item)), None)
+    best_occ = next(
+        (
+            item for item in occ
+            if not _weak_occupation(item) and not _nic_activity_conflicts(item, nic_active)
+        ),
+        None,
+    )
     phrase_hierarchy = [
         item for item in hier
-        if _phrase_alignment_score(normalized, item["doc"].get("norm_title") or "") >= 0.85
+        if not _nic_activity_conflicts(item, nic_active)
+        and _phrase_alignment_score(normalized, item["doc"].get("norm_title") or "") >= 0.85
     ]
     alternatives = _mixed_alternatives(combined, None)
     if phrase_hierarchy and (best_occ is None or phrase_hierarchy[0]["score"] >= best_occ["score"]):
@@ -1990,7 +2049,8 @@ def _decide_from_pools(
 
     strong_hierarchy = [
         item for item in hier
-        if item.get("semantic", 0.0) >= _REVIEW_EMBED_FLOOR
+        if not _nic_activity_conflicts(item, nic_active)
+        and item.get("semantic", 0.0) >= _REVIEW_EMBED_FLOOR
     ]
     # Prefer the deepest level when embedding scores are tied.
     _depth = {level: i for i, level in enumerate(_LEVELS)}
