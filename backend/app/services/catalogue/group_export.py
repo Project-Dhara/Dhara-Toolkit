@@ -148,21 +148,8 @@ def _lookup_maps(classifications: dict) -> dict[str, dict[str, tuple[str, str]]]
     return out
 
 
-# Mirror frontend/src/lib/classifyColumns.js occupation / LGD *name* heuristics.
-# Do not treat bare "Agency" as LGD here — Suggest LGD in the UI is value-aware;
-# export still uses classic geo headers only for the "LGD codes" column title.
+# Occupation / industry header helpers still drive NCO/NIC export branding.
 _OCCUPATION_ID_TOKENS = frozenset({"id", "code", "number", "no", "num", "key"})
-_LGD_ID_TOKENS = frozenset({"id", "code", "number", "no", "num", "key"})
-_LGD_NAME_RE = re.compile(
-    r"(?:^|_)(?:state|district|sub[_\s-]?districts?|tehsils?|taluks?|blocks?|"
-    r"villages?|wards?|local[_\s-]?bod(?:y|ies)|municipalit(?:y|ies)|"
-    r"corporations?|cantonments?|panchayats?|lgd)(?:_|$)",
-    re.IGNORECASE,
-)
-_LGD_GEO_TOKEN_RE = re.compile(
-    r"^(?:state|district|subdistrict|tehsil|taluk|block|village|ward|"
-    r"municipality|corporation|cantonment|panchayat|lgd)$"
-)
 
 NCO_CODE_HEADER = "NCO 2015 codes"
 NCO_DEF_HEADER = "NCO definition"
@@ -207,28 +194,6 @@ def _is_industry_column(name: str) -> bool:
         return True
     tokens = [t for t in re.split(r"[^a-z0-9]+", raw.lower()) if t]
     return any(t in {"industry", "industries", "activity", "activities", "nic"} for t in tokens)
-
-
-def _is_lgd_column(name: str) -> bool:
-    raw = str(name or "").strip()
-    if not raw:
-        return False
-    if _is_occupation_column(raw) or _is_industry_column(raw):
-        return False
-    if re.search(r"lgd", raw, re.IGNORECASE):
-        return True
-    underscored = re.sub(r"\s+", "_", raw)
-    if not _LGD_NAME_RE.search(raw) and not _LGD_NAME_RE.search(underscored):
-        return False
-    tokens = [t for t in re.split(r"[^a-z0-9]+", raw.lower()) if t]
-    if len(tokens) <= 2 and any(t in _LGD_ID_TOKENS for t in tokens):
-        geo = any(
-            _LGD_GEO_TOKEN_RE.match(t) or t in {"local", "body", "bodies"}
-            for t in tokens
-        )
-        if geo and any(t in _LGD_ID_TOKENS for t in tokens):
-            return False
-    return True
 
 
 def _active_classification_headers() -> tuple[str, str]:
@@ -348,7 +313,6 @@ def _is_classification_column(name: str) -> bool:
 # else the active standard.
 STANDARD_COLUMN_HEADERS: tuple[tuple[Any, str, str], ...] = (
     (_is_classification_column, NCO_CODE_HEADER, NCO_DEF_HEADER),
-    (_is_lgd_column, LGD_CODE_HEADER, LGD_DEF_HEADER),
 )
 
 
@@ -454,6 +418,17 @@ def _classified_table_cols(
     return out
 
 
+def _unmarked_lgd_from_values(codes: Any) -> bool:
+    """True when raw stored labels pass the shared LGD chip probe."""
+    try:
+        from app.services.classification.lgd_column_probe import (
+            probe_lgd_column_values,
+        )
+        return bool(probe_lgd_column_values(codes).get("lgd_matchable"))
+    except Exception:
+        return False
+
+
 def _preferred_pair_bases(
     col: str,
     *,
@@ -472,7 +447,7 @@ def _preferred_pair_bases(
 
     A stored ``suggest_standard`` marker overrides that legacy branding:
     Suggest markers keep the matching branded headers, ``manual`` uses generic
-    headers, and unmarked lists keep the current rules.
+    headers. Unmarked LGD branding uses the shared value probe, not the header.
     """
     _ = bracket_generics
     marker = _winning_suggest_standard(codes)
@@ -484,6 +459,8 @@ def _preferred_pair_bases(
     std = _standard_headers_for(col, mapping)
     if std:
         return std
+    if _unmarked_lgd_from_values(codes):
+        return LGD_CODE_HEADER, LGD_DEF_HEADER
     # Codes may belong to NIC/NCO even when the leaf is not named Industry/Occupation.
     from_codes = _classification_headers_from_codes(mapping)
     if from_codes:

@@ -8,11 +8,14 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   cloneCodeRows,
+  collapseEquivalentColumns,
   columnOffersClassificationSuggest,
   columnOffersClassifyChip,
+  columnOffersLgdSuggest,
   isIndustryColumn,
   isIndustryDisplayColumn,
   isOccupationColumn,
+  lgdFlagsFromNameHits,
   isStandardCode,
   mergeCodeLists,
   officialClassificationSource,
@@ -34,7 +37,7 @@ for (const c of fixture.cases) {
   assert.equal(isOccupationColumn(c.header), c.occupation, `occupation: ${c.header}`)
 }
 
-// isIndustryColumn (Suggest availability) is unchanged for these headers.
+// isIndustryColumn remains a header helper; Suggest availability now follows flags.
 assert.equal(isIndustryColumn('Industry'), true)
 assert.equal(isIndustryColumn('Economic activity'), true)
 assert.equal(isIndustryColumn('Activity'), true)
@@ -42,9 +45,10 @@ assert.equal(isIndustryColumn('NIC code description'), true)
 
 const codes = (...values) => values.map((value) => ({ code: '', value, definition: '' }))
 
-// Industry header with zero hits is displayed; no auto-selected standard.
+// Industry header with zero hits is hidden; no auto-selected standard.
 const industry = { name: 'Industry', codes: codes('Food', 'Paper'), matchable: false, suggest_candidates: [], best_hits: 0 }
-assert.equal(columnOffersClassifyChip(industry), true)
+assert.equal(columnOffersClassifyChip(industry), false)
+assert.equal(columnOffersClassificationSuggest(industry.name, industry), false)
 
 // Partial-hit Description column: displayed; Suggest only via partial_candidates.
 const description = {
@@ -78,9 +82,35 @@ const sex = { name: 'Sex', codes: codes('Male', 'Female'), matchable: false, sug
 const age = { name: 'Age group', codes: codes('0-4', '5-9'), matchable: false, suggest_candidates: [], best_hits: 0, partial_candidates: [] }
 assert.equal(columnOffersClassifyChip(sex), false)
 assert.equal(columnOffersClassifyChip(age), false)
-// Payloads without the new probe fields behave as before.
+// Missing flags hide the chip. Header names are not a keep shortcut.
 assert.equal(columnOffersClassifyChip({ name: 'Sex', codes: codes('M', 'F'), matchable: false, suggest_candidates: [] }), false)
-assert.equal(columnOffersClassifyChip({ name: 'Occupation', codes: codes('Clerk', 'Driver'), matchable: false, suggest_candidates: [] }), true)
+assert.equal(columnOffersClassifyChip({ name: 'Occupation', codes: codes('Clerk', 'Driver'), matchable: false, suggest_candidates: [] }), false)
+assert.equal(columnOffersClassifyChip({ name: 'Occupation', codes: codes('Clerk', 'Driver') }), false)
+assert.equal(columnOffersClassifyChip({ name: 'Territory', codes: codes('Delhi', 'Kerala') }), false)
+const territory = { name: 'Territory', codes: codes('Delhi', 'Kerala'), lgd_matchable: true, matchable: false, suggest_candidates: [], best_hits: 0 }
+assert.equal(columnOffersClassifyChip(territory), true)
+assert.equal(columnOffersLgdSuggest(territory), true)
+// In-session value replace does not drop the loaded flags.
+assert.equal(columnOffersClassifyChip({ ...territory, codes: codes('A', 'B', 'C') }), true)
+assert.equal(columnOffersLgdSuggest({ ...territory, codes: codes('A', 'B', 'C') }), true)
+assert.equal(columnOffersLgdSuggest({ name: 'Territory', codes: codes('Delhi', 'Kerala') }), false)
+assert.deepEqual(
+  lgdFlagsFromNameHits(['West', 'East', 'west'], { west: true, east: true }),
+  { lgd_matchable: true, lgd_hits: 2, lgd_hit_rate: 1 },
+)
+assert.equal(lgdFlagsFromNameHits(['West'], { west: true }).lgd_matchable, false)
+assert.equal(
+  collapseEquivalentColumns([
+    { name: 'Territory', codes: codes('Delhi', 'Kerala'), lgd_matchable: true },
+  ])[0].lgd_matchable,
+  true,
+)
+assert.equal(
+  collapseEquivalentColumns([
+    { name: 'Territory', codes: codes('Delhi', 'Kerala') },
+  ]).length,
+  0,
+)
 
 // Picker: occupation columns still get every catalogue (earlier fix).
 const usable = [

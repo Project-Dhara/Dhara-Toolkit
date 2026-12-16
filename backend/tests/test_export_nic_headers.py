@@ -172,7 +172,8 @@ def test_unmarked_legacy_lists_keep_current_branded_headers():
     dist_cols, _ = _export("District", [
         {"value": "South", "code": "07", "definition": "South Delhi"},
     ])
-    assert dist_cols == ["District", "LGD codes", "LGD definition"]
+    # One value misses the LGD keep bar. Filled-code NIC branding still applies.
+    assert dist_cols == ["District", "NIC 2008 codes", "NIC 2008 definition"]
 
 
 def test_mixed_markers_use_majority_then_suggest_tie_break():

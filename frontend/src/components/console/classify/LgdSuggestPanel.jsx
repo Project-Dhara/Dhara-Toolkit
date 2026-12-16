@@ -119,7 +119,8 @@ export default function LgdSuggestPanel({
                 </thead>
                 <tbody>
                   {displayRows.map((row) => {
-                    const m = lgdMatches[row.value]
+                    const matchKey = String(row?.value || row?.code || '').trim()
+                    const m = lgdMatches[matchKey] || lgdMatches[row.value]
                     const notFound = !m
                     const candidates = candidateList(m)
                     const multiPick = candidates.length > 1
@@ -179,7 +180,7 @@ export default function LgdSuggestPanel({
                                         ? 'border-teal bg-sage/60'
                                         : 'border-[#e6d7a8] bg-white hover:border-teal/50 hover:bg-sage/40'
                                     }`}
-                                    onClick={() => onPickCandidate?.(row.value, c)}
+                                    onClick={() => onPickCandidate?.(row.value || row.code, c)}
                                     title={picked ? 'Click again to unselect' : undefined}
                                   >
                                     <div className="flex flex-wrap items-baseline justify-between gap-2">

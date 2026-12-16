@@ -279,6 +279,23 @@ def _probe_column_values(values: list) -> dict:
         }
 
 
+def _probe_column_lgd(values: list) -> dict:
+    """Run the shared LGD name-hit probe; never raises into rebuild paths."""
+    try:
+        from app.services.classification.lgd_column_probe import (
+            lgd_probe_to_column_fields,
+            probe_lgd_column_values,
+        )
+        return lgd_probe_to_column_fields(probe_lgd_column_values(values))
+    except Exception as exc:
+        print(f"[lgd-probe] column probe failed: {exc}")
+        return {
+            "lgd_matchable": False,
+            "lgd_hits": 0,
+            "lgd_hit_rate": 0.0,
+        }
+
+
 def _is_categorical_column(
     name: str,
     values: list,
@@ -514,6 +531,7 @@ def get_metadata_group_classifications(conn, metadata_id):
     elif not classifications:
         classifications = linked
 
+    raw_classifications = classifications if isinstance(classifications, dict) else {}
     classifications = _filter_classification_dict(classifications)
 
     columns = []
@@ -521,122 +539,66 @@ def get_metadata_group_classifications(conn, metadata_id):
         norm = _normalize_classification_values(codes)
         if not norm:
             continue
-        columns.append(_enrich_column_with_probe({
-            "name": name,
-            "concept": name,
-            "note": "",
-            "codes": norm,
-        }))
+        columns.append(_enrich_column_with_probe(
+            {
+                "name": name,
+                "concept": name,
+                "note": "",
+                "codes": norm,
+            },
+            lgd_codes=_lgd_probe_source(raw_classifications, name, codes),
+        ))
     if not columns:
         # Last resort: rebuild from linked dataset rows (SQL / no workbook).
         try:
-            rebuilt = _filter_classification_dict(
-                _classifications_from_linked_datasets(conn, metadata_id) or {}
-            )
+            raw_rebuilt = _classifications_from_linked_datasets(conn, metadata_id) or {}
+            rebuilt = _filter_classification_dict(raw_rebuilt)
         except Exception as exc:
             try:
                 conn.rollback()
             except Exception:
                 pass
             print(f"[catalogue] linked-dataset rebuild failed for {metadata_id}: {exc}")
+            raw_rebuilt = {}
             rebuilt = {}
         for name, codes in rebuilt.items():
             norm = _normalize_classification_values(codes)
             if norm:
-                columns.append(_enrich_column_with_probe({
-                    "name": name,
-                    "concept": name,
-                    "note": "",
-                    "codes": norm,
-                }))
+                columns.append(_enrich_column_with_probe(
+                    {
+                        "name": name,
+                        "concept": name,
+                        "note": "",
+                        "codes": norm,
+                    },
+                    lgd_codes=_lgd_probe_source(raw_rebuilt, name, codes),
+                ))
     # Suggest-only chips: drop Sex/Age/etc. with no catalogue/LGD/occupation path.
     return _filter_columns_to_suggest_chips(columns)
 
 
-def _enrich_column_with_probe(column: dict) -> dict:
-    """Attach matchable / suggest_candidates / domain metadata from values probe."""
+def _lgd_probe_source(raw_map, name, fallback):
+    """Prefer the stored pre-normalize list so LGD never probes copied codes."""
+    if not isinstance(raw_map, dict):
+        return fallback
+    if name in raw_map:
+        return raw_map.get(name)
+    want = _normalize_col_key(name)
+    for key, codes in raw_map.items():
+        if _normalize_col_key(key) == want:
+            return codes
+    return fallback
+
+
+def _enrich_column_with_probe(column: dict, *, lgd_codes=None) -> dict:
+    """Attach NCO/NIC and LGD values-probe metadata."""
     if not isinstance(column, dict):
         return column
     codes = column.get("codes") or []
     meta = _probe_column_values(codes)
-    column = {**column, **meta}
+    lgd = _probe_column_lgd(codes if lgd_codes is None else lgd_codes)
+    column = {**column, **meta, **lgd}
     return column
-
-
-# Geography / LGD chip eligibility (mirrors frontend classifyColumns LGD heuristics).
-_LGD_ID_TOKENS = frozenset({"id", "code", "number", "no", "num", "key"})
-_LGD_NAME_RE = re.compile(
-    r"(?:^|_)(?:state|district|sub[_\s-]?districts?|tehsils?|taluks?|blocks?|"
-    r"villages?|wards?|local[_\s-]?bod(?:y|ies)|municipalit(?:y|ies)|"
-    r"corporations?|cantonments?|panchayats?|lgd)(?:_|$)",
-    re.I,
-)
-_LGD_VALUE_PHRASE_RE = re.compile(
-    r"\b(?:local\s*bod(?:y|ies)|municipal(?:ity|ities)?|corporations?|councils?|"
-    r"panchayats?|cantonments?|wards?|districts?|tehsils?|taluks?|villages?|"
-    r"sub[-\s]?districts?)\b",
-    re.I,
-)
-_LGD_VALUE_COMPACT_ABBREVS = frozenset({
-    "mcd", "ndmc", "edmc", "sdmc", "dmc", "ncmc", "mcg", "ulb",
-})
-
-
-def _is_lgd_column_name(name: str) -> bool:
-    raw = str(name or "").strip()
-    if not raw or _is_occupation_name(raw):
-        return False
-    if re.search(r"lgd", raw, re.I):
-        return True
-    underscored = raw.replace(" ", "_")
-    if not _LGD_NAME_RE.search(raw) and not _LGD_NAME_RE.search(underscored):
-        return False
-    tokens = re.findall(r"[a-z0-9]+", raw.lower())
-    if len(tokens) <= 2 and any(t in _LGD_ID_TOKENS for t in tokens):
-        geo = any(
-            re.fullmatch(
-                r"state|district|subdistrict|tehsil|taluk|block|village|ward|"
-                r"municipality|corporation|cantonment|panchayat|lgd",
-                t,
-            )
-            or t in {"local", "body", "bodies"}
-            for t in tokens
-        )
-        if geo and any(t in _LGD_ID_TOKENS for t in tokens):
-            return False
-    return True
-
-
-def _values_look_like_lgd(codes) -> bool:
-    distinct = []
-    seen = set()
-    for row in codes or []:
-        if isinstance(row, dict):
-            v = str(row.get("value") or "").strip()
-        else:
-            v = str(row or "").strip()
-        if not v:
-            continue
-        key = v.lower()
-        if key in seen:
-            continue
-        seen.add(key)
-        distinct.append(v)
-    if not distinct:
-        return False
-    hits = 0
-    for value in distinct:
-        if _LGD_VALUE_PHRASE_RE.search(value):
-            hits += 1
-            continue
-        compact = re.sub(r"[^a-z0-9]+", "", value.lower())
-        if compact and compact in _LGD_VALUE_COMPACT_ABBREVS:
-            hits += 1
-    if hits >= 2:
-        return True
-    if len(distinct) >= 3 and hits / len(distinct) >= 0.4:
-        return True
-    return False
 
 
 # Identifier headers ("Industry ID") never get the industry name shortcut.
@@ -659,26 +621,22 @@ def _is_industry_display_name(name) -> bool:
 
 def _is_classify_display_column(column: dict) -> bool:
     """Whether a column is shown in Classify. Steps 1–2 (structural and
-    value-shape exclusions) run earlier in ``_filter_classification_dict``;
-    the order here is fixed:
+    value-shape exclusions) run earlier in ``_filter_classification_dict``.
+    Display keep uses backend probe flags only:
 
-    3. Header exemptions: occupation/job, industry/NIC.
-    4. Value probe: ``matchable`` or ``suggest_candidates``; LGD geography.
-    5. Partial-hit retention: at least one probe hit.
-    6. Everything else is excluded.
+    3. NCO/NIC: ``matchable``, ``suggest_candidates``, ``best_hits >= 1``,
+       or ``partial_candidates``.
+    4. LGD: ``lgd_matchable``.
+    5. Missing flags hide the chip. Header names are not a keep shortcut.
     """
     if not isinstance(column, dict):
         return False
-    name = column.get("name") or ""
-    codes = column.get("codes") or []
-    if _is_occupation_name(name) or _is_industry_display_name(name):
-        return True
     if column.get("matchable") is True:
         return True
     cands = column.get("suggest_candidates")
     if isinstance(cands, list) and len(cands) > 0:
         return True
-    if _is_lgd_column_name(name) or _values_look_like_lgd(codes):
+    if column.get("lgd_matchable") is True:
         return True
     try:
         if int(column.get("best_hits") or 0) >= 1:

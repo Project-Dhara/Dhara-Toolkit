@@ -69,7 +69,7 @@ export default function CodeListEditor({
     (s) => selectedStandardId != null && Number(s.id) === Number(selectedStandardId),
   )
   const classificationStandardKey = String(selectedStandard?.config_key || '').trim()
-  const geography = !skipped && columnOffersLgdSuggest(column.name, codes)
+  const geography = !skipped && columnOffersLgdSuggest(column)
   const showStandardPicker = classificationEligible && pickerStandards.length > 0
   const panelKey = `${column._metadataId || ''}:${column.name}`
   const [previewOpen, setPreviewOpen] = useState(false)

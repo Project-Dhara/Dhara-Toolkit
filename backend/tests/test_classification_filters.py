@@ -342,8 +342,8 @@ def test_keeps_many_organisations_and_state_codebook():
     assert len(dims[[k for k in dims if k.lower() == "organisation"][0]]) == 40
 
 
-def test_suggest_only_chips_drop_sex_and_age_keep_occupation():
-    """Classify API filter: Sex/Age with no matchable probe → no chip; Occupation stays."""
+def test_suggest_only_chips_drop_sex_and_age_and_unmatched_occupation():
+    """Classify API filter: Sex/Age/unmatched Occupation with no value hits → no chip."""
     sex = {
         "name": "Sex",
         "codes": [
@@ -392,14 +392,16 @@ def test_suggest_only_chips_drop_sex_and_age_keep_occupation():
     }
     assert not _offers_classify_chip(sex)
     assert not _offers_classify_chip(age)
-    assert _offers_classify_chip(occupation)
+    assert not _offers_classify_chip(occupation)
     assert _offers_classify_chip(matchable_nic)
-    assert _offers_classify_chip(district)  # LGD geography header
+    assert not _offers_classify_chip(district)  # header is not a keep shortcut
+    district["lgd_matchable"] = True
+    assert _offers_classify_chip(district)
     filtered = _filter_columns_to_suggest_chips(
         [sex, age, occupation, matchable_nic, district]
     )
     names = {c["name"] for c in filtered}
-    assert names == {"OCCUPATION", "Industry", "District"}
+    assert names == {"Industry", "District"}
 
 
 # --- Part C: display rules (industry header, partial probe hits) -------------
@@ -442,9 +444,15 @@ def test_partial_hit_description_column_is_kept():
     assert description["matchable"] is False
 
 
-def test_industry_header_with_zero_hits_is_kept():
-    assert _offers_classify_chip(_col("Industry", ["Food", "Paper"]))
-    assert _offers_classify_chip(_col("NIC code description", ["Food", "Paper"]))
+def test_industry_header_with_zero_hits_is_dropped():
+    assert not _offers_classify_chip(_col("Industry", ["Food", "Paper"]))
+    assert not _offers_classify_chip(_col("NIC code description", ["Food", "Paper"]))
+
+
+def test_payload_with_no_flags_hides_the_chip():
+    assert not _offers_classify_chip({"name": "Occupation", "codes": _codes("Clerk", "Driver")})
+    assert not _offers_classify_chip({"name": "Territory", "codes": _codes("Delhi", "Kerala")})
+    assert not _offers_classify_chip({"name": "Industry", "codes": _codes("Food", "Paper")})
 
 
 def test_sex_with_no_hits_still_dropped():

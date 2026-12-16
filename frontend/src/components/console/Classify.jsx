@@ -15,6 +15,7 @@ import {
   applyStaleSuggestSelection,
   columnOffersClassificationSuggest,
   columnOffersLgdSuggest,
+  lgdFlagsFromNameHits,
   isOccupationColumn,
   isStandardCode,
   standardsForSuggestPicker,
@@ -122,6 +123,7 @@ export default function Classify({
   const [skippedColumns, setSkippedColumns] = useState(() => new Set())
   /** Place names mined from published table titles (e.g. Report — West). */
   const [titlePlaceNames, setTitlePlaceNames] = useState([])
+  const [titlePlaceNameHits, setTitlePlaceNameHits] = useState({})
   /** Per metadata group: title-place labels (for filtered District LGD fan-out). */
   const [titlePlacesByGroup, setTitlePlacesByGroup] = useState({})
   const [titlePlacesMetaId, setTitlePlacesMetaId] = useState(null)
@@ -391,22 +393,32 @@ export default function Classify({
         .then((data) => ({
           columns: (data.columns || []).map((c) => ({ ...c, _metadataId: id })),
           places: Array.isArray(data.title_place_names) ? data.title_place_names : [],
+          nameHits: data.title_place_name_hits && typeof data.title_place_name_hits === 'object'
+            ? data.title_place_name_hits
+            : {},
           metadataId: id,
         }))
         .catch((e) => {
           // One bad group should not blank the whole Classify step when others work.
           console.warn('classifications load failed for', id, e)
-          return { columns: [], places: [], metadataId: id }
+          return { columns: [], places: [], nameHits: {}, metadataId: id }
         })
     )).then((perGroup) => {
       const columns = perGroup.flatMap((g) => g.columns || [])
       const places = []
       const seen = new Set()
       const placesByGroup = {}
+      const nameHits = {}
       for (const g of perGroup) {
         const mid = g.metadataId
         const groupPlaces = []
         const groupSeen = new Set()
+        const groupHits = g.nameHits && typeof g.nameHits === 'object' ? g.nameHits : {}
+        for (const [rawKey, hit] of Object.entries(groupHits)) {
+          const key = String(rawKey || '').trim().toLowerCase()
+          if (!key) continue
+          nameHits[key] = Boolean(nameHits[key] || hit)
+        }
         for (const p of g.places || []) {
           const trimmed = String(p || '').trim()
           const key = trimmed.toLowerCase()
@@ -426,7 +438,7 @@ export default function Classify({
         || perGroup[0]?.metadataId
         || ids[0]
         || null
-      return { columns, places, placesByGroup, primaryMeta }
+      return { columns, places, placesByGroup, primaryMeta, nameHits }
     })
 
     const loadRecent = () =>
@@ -446,8 +458,10 @@ export default function Classify({
       const places = Array.isArray(payload) ? [] : (payload?.places || [])
       const placesByGroup = Array.isArray(payload) ? {} : (payload?.placesByGroup || {})
       const primaryMeta = Array.isArray(payload) ? null : (payload?.primaryMeta || null)
+      const nameHits = Array.isArray(payload) ? {} : (payload?.nameHits || {})
       const columns = collapseEquivalentColumns(raw)
       setTitlePlaceNames(places)
+      setTitlePlaceNameHits(nameHits && typeof nameHits === 'object' ? nameHits : {})
       setTitlePlacesByGroup(placesByGroup && typeof placesByGroup === 'object' ? placesByGroup : {})
       setTitlePlacesMetaId(primaryMeta)
       setTitlePlacesDismissed(false)
@@ -1534,7 +1548,9 @@ export default function Classify({
       : (candidate.name_english != null && candidate.name_english !== ''
         ? String(candidate.name_english)
         : '')
-    const currentRow = (columnCodes[targetCol] || []).find((row) => row.value === value)
+    const currentRow = (columnCodes[targetCol] || []).find((row) => (
+      String(row?.value || row?.code || '').trim() === String(value || '').trim()
+    ))
     const alreadyPicked = String(currentRow?.code || '').trim() === code
     rememberSuggestMarker(targetCol, 'lgd')
     setColumnCodes((prev) => {
@@ -1542,7 +1558,8 @@ export default function Classify({
       return {
         ...prev,
         [targetCol]: rows.map((row) => {
-          if (row.value !== value) return row
+          const rowKey = String(row?.value || row?.code || '').trim()
+          if (rowKey !== String(value || '').trim()) return row
           if (alreadyPicked) {
             return { ...row, code: '', definition: '' }
           }
@@ -1717,7 +1734,8 @@ export default function Classify({
 
   const mapLgdMatchRows = (rows, matches) => (
     (rows || []).map((row) => {
-      const m = matches[row.value]
+      const key = String(row?.value || row?.code || '').trim()
+      const m = matches[key] || matches[row.value]
       if (!m) {
         return { ...row, code: '-', definition: '-' }
       }
@@ -1752,10 +1770,10 @@ export default function Classify({
     const targetCol = selectedCol
     if (targetCol && skippedColumns.has(targetCol)) return
     const rows = (targetCol && columnCodes[targetCol]) || []
-    if (!targetCol || !columnOffersLgdSuggest(targetCol, rows)) return
+    const colMeta = classifiedColumns.find((c) => c.name === targetCol)
+    if (!targetCol || !columnOffersLgdSuggest(colMeta)) return
     const values = rows.map((r) => r.value || r.code).filter(Boolean)
     if (!values.length) return
-    const colMeta = classifiedColumns.find((c) => c.name === targetCol)
     const metaId = colMeta?._metadataId
       || colMeta?.aliases?.[0]?._metadataId
       || (Array.isArray(metadataIds) ? metadataIds[0] : metadataIds)
@@ -1831,17 +1849,23 @@ export default function Classify({
       code: '',
       definition: '',
     }))
+    const placeFlags = lgdFlagsFromNameHits(titlePlaceNames, titlePlaceNameHits)
+    if (!placeFlags.lgd_matchable) {
+      setTitlePlacesLgdError('Title place names did not match LGD.')
+      return
+    }
     const districtCol = {
       name: TITLE_PLACES_COLUMN,
       concept: TITLE_PLACES_COLUMN,
       note: 'Place names from table titles',
       codes: rows,
       _metadataId: metaId,
+      ...placeFlags,
     }
     setClassifiedColumns((prev) => {
       if (prev.some((c) => c.name === TITLE_PLACES_COLUMN)) {
         return prev.map((c) => (c.name === TITLE_PLACES_COLUMN
-          ? { ...c, codes: rows, _metadataId: c._metadataId || metaId }
+          ? { ...c, codes: rows, _metadataId: c._metadataId || metaId, ...placeFlags }
           : c))
       }
       return [districtCol, ...prev]
