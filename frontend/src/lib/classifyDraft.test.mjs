@@ -65,6 +65,24 @@ assert.equal(over.columnCodes.Occupation[0].code, '1')
 assert.equal(over.columnCodes.Sector[0].code, '9')
 assert.equal(over.ncoMatchesByCol.Occupation.x.title, 'T')
 
+const draftWithMarker = {
+  metadataIds: ['META-1'],
+  columnCodes: {
+    Occupation: [{ value: 'Physicist', code: '2111.0100', definition: 'Physicist, General', suggest_standard: 'nco_2015' }],
+  },
+  columnSuggestMarker: { Occupation: 'nco_2015' },
+}
+const markerOver = overlayClassifyDraft({
+  ...server,
+  columnCodes: {
+    Occupation: [{ value: 'Physicist', code: '', definition: '' }],
+    Sector: server.columnCodes.Sector,
+  },
+  columnSuggestMarker: {},
+}, draftWithMarker, ['META-1'])
+assert.equal(markerOver.columnCodes.Occupation[0].suggest_standard, 'nco_2015')
+assert.equal(markerOver.columnSuggestMarker.Occupation, 'nco_2015')
+
 assert.equal(overlayClassifyDraft(server, loaded, ['META-OTHER']), null)
 
 clearClassifyDraft()

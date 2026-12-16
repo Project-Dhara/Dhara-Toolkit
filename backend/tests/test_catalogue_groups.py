@@ -170,6 +170,30 @@ def test_title_place_inject_then_append_lgd():
     assert new_rows[1]["LGD codes"] == "9"
 
 
+def test_title_place_manual_district_keeps_generic_headers():
+    columns = ["Marriage Act", "Count"]
+    rows = [
+        {"Marriage Act": "Hindu", "Count": 10},
+        {"Marriage Act": "Special", "Count": 2},
+    ]
+    classifications = {
+        "District": [
+            {"value": "West", "code": "9", "definition": "West", "suggest_standard": "manual"},
+            {"value": "East", "code": "78", "definition": "East", "suggest_standard": "manual"},
+        ],
+    }
+    title = "Act Wise Marriage Registration Report — West"
+    leaf, body, _cls = inject_title_place_column(columns, rows, classifications, title)
+    assert leaf == ["Marriage Act", "Count", "District"]
+    new_cols, new_rows = append_code_definition_columns(leaf, body, classifications)
+    assert new_cols == [
+        "Marriage Act", "Count", "District",
+        "Code (District)", "Definition (District)",
+    ]
+    assert new_rows[0]["Code (District)"] == "9"
+    assert new_rows[0]["Definition (District)"] == "West"
+
+
 def test_union_sibling_district_fills_other_table_export():
     """District filled only on dataset A still enriches table B in the same folder."""
     datasets = [

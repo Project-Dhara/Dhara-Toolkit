@@ -1,5 +1,5 @@
 import { getStoredUser } from './auth'
-import { NMDS_TOPICS } from './nmdsConcepts'
+import { getNmdsMandatoryConcepts, NMDS_TOPICS } from './nmdsConcepts'
 import { SDG_CONCEPT_TEMPLATE } from './sdgConcepts'
 
 const DATASET_ID_KEY = 'dhara.datasetIdConfig'
@@ -70,6 +70,17 @@ export function buildDefaultNmdsRequiredFields(): Record<string, boolean> {
     }
   }
   return out
+}
+
+/** NMDS 2.0 mandatory concepts always stay required, including stored prefs. */
+export function withMandatoryNmdsRequiredFields(
+  fields: Record<string, boolean> | null | undefined,
+): Record<string, boolean> {
+  const next = { ...(fields && typeof fields === 'object' ? fields : {}) }
+  for (const concept of getNmdsMandatoryConcepts()) {
+    next[concept] = true
+  }
+  return next
 }
 
 export const DEFAULT_NMDS_REQUIRED_FIELDS = buildDefaultNmdsRequiredFields()
@@ -225,7 +236,7 @@ export function getNmdsRequiredSectionNos(): string[] {
 export function getNmdsRequiredFields(): Record<string, boolean> {
   const stored = readJson<Record<string, boolean> | null>(NMDS_REQUIRED_FIELDS_KEY, null)
   if (stored && typeof stored === 'object') {
-    return { ...DEFAULT_NMDS_REQUIRED_FIELDS, ...stored }
+    return withMandatoryNmdsRequiredFields({ ...DEFAULT_NMDS_REQUIRED_FIELDS, ...stored })
   }
   const sections = getNmdsRequiredSections()
   const out: Record<string, boolean> = {}
@@ -235,20 +246,20 @@ export function getNmdsRequiredFields(): Record<string, boolean> {
       if (item?.concept) out[item.concept] = sectionOn
     }
   }
-  return out
+  return withMandatoryNmdsRequiredFields(out)
 }
 
 export function setNmdsRequiredFields(fields: unknown) {
-  writeJson(NMDS_REQUIRED_FIELDS_KEY, fields)
+  const normalized = withMandatoryNmdsRequiredFields(
+    fields && typeof fields === 'object' ? (fields as Record<string, boolean>) : {},
+  )
+  writeJson(NMDS_REQUIRED_FIELDS_KEY, normalized)
   // Keep section summary in sync for older readers / workspace clear.
-  if (fields && typeof fields === 'object') {
-    const map = fields as Record<string, boolean>
-    const sections: Record<string, boolean> = {}
-    for (const topic of NMDS_TOPICS) {
-      sections[topic.item_no] = (topic.items || []).some((item) => Boolean(map[item.concept]))
-    }
-    writeJson(NMDS_REQUIRED_SECTIONS_KEY, sections)
+  const sections: Record<string, boolean> = {}
+  for (const topic of NMDS_TOPICS) {
+    sections[topic.item_no] = (topic.items || []).some((item) => Boolean(normalized[item.concept]))
   }
+  writeJson(NMDS_REQUIRED_SECTIONS_KEY, sections)
 }
 
 /** Concept names currently marked required (for NMDS completeness checks). */

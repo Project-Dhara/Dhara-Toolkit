@@ -23,6 +23,11 @@ import {
   collapseEquivalentColumns,
   flattenForHarmonise,
   clubHarmoniseEntries,
+  isSuggestCatalogueMarker,
+  normalizeSuggestStandard,
+  resolveSuggestStandardForSave,
+  stampSuggestStandard,
+  winningSuggestStandard,
 } from '../../lib/classifyColumns'
 import {
   clearClassifyDraft,
@@ -132,6 +137,7 @@ export default function Classify({
   const [classificationStandards, setClassificationStandards] = useState([])
   const [columnStandardId, setColumnStandardId] = useState({})
   const [suggestionSourceStandardId, setSuggestionSourceStandardId] = useState({})
+  const [columnSuggestMarker, setColumnSuggestMarker] = useState({})
   const [classificationStandardName, setClassificationStandardName] = useState('NCO 2015')
   const [ncoNeedsStandard, setNcoNeedsStandard] = useState(false)
 
@@ -184,6 +190,26 @@ export default function Classify({
     // Empty when unknown — callers fall back to classificationStandardName state.
     // Never return the literal "classification" (shows as a broken modal title).
     return hit?.name || ''
+  }
+
+  const standardKeyForId = (id) => {
+    const hit = (classificationStandards || []).find((s) => Number(s.id) === Number(id))
+      || usableStandards.find((s) => Number(s.id) === Number(id))
+    const fromKey = normalizeSuggestStandard(hit?.config_key)
+    if (fromKey && fromKey !== 'manual') return fromKey
+    const name = String(hit?.name || '')
+    if (/nco/i.test(name)) return 'nco_2015'
+    if (/nic\s*2025/i.test(name)) return 'nic_2025'
+    if (/nic/i.test(name)) return 'nic_2008'
+    return ''
+  }
+
+  const rememberSuggestMarker = (colName, marker) => {
+    const key = normalizeSuggestStandard(marker)
+    if (!colName || !isSuggestCatalogueMarker(key)) return
+    setColumnSuggestMarker((prev) => (
+      prev[colName] === key ? prev : { ...prev, [colName]: key }
+    ))
   }
   const [ncoStage, setNcoStage] = useState('')
   const [ncoProgress, setNcoProgress] = useState(null)
@@ -279,7 +305,14 @@ export default function Classify({
         definition: m.title != null && m.title !== '' ? String(m.title) : row.definition,
       }
     })
-    setColumnCodes((prev) => ({ ...prev, [occName]: nextRows }))
+    const suggestKey = standardKeyForId(
+      suggestionSourceStandardId[occName] ?? standardIdForColumn(occName),
+    )
+    const stampedRows = isSuggestCatalogueMarker(suggestKey)
+      ? stampSuggestStandard(nextRows, suggestKey)
+      : nextRows
+    if (isSuggestCatalogueMarker(suggestKey)) rememberSuggestMarker(occName, suggestKey)
+    setColumnCodes((prev) => ({ ...prev, [occName]: stampedRows }))
     setAliasVerified((prev) => {
       const next = { ...prev }
       delete next[`club:${occName}`]
@@ -431,6 +464,7 @@ export default function Classify({
       let nextSkipped = []
       let nextColStd = {}
       let nextSuggestSource = {}
+      let nextSuggestMarker = {}
       const nextHarm = {}
       clubHarmoniseEntries(columns).forEach((club) => {
         nextHarm[club.id] = cloneCodeRows(serverCodes[club.sourceName] || club.column?.codes)
@@ -452,6 +486,7 @@ export default function Classify({
           skippedColumns: nextSkipped,
           columnStandardId: nextColStd,
           suggestionSourceStandardId: nextSuggestSource,
+          columnSuggestMarker: nextSuggestMarker,
         }, draft, ids)
         if (over) {
           nextSelected = over.selectedCol
@@ -466,6 +501,7 @@ export default function Classify({
           nextSkipped = over.skippedColumns || []
           nextColStd = over.columnStandardId || nextColStd
           nextSuggestSource = over.suggestionSourceStandardId || nextSuggestSource
+          nextSuggestMarker = over.columnSuggestMarker || nextSuggestMarker
         }
       } else if (draft) {
         clearClassifyDraft()
@@ -507,6 +543,13 @@ export default function Classify({
       setSkippedColumns(skippedSet)
       setColumnStandardId(nextColStd)
       setSuggestionSourceStandardId(nextSuggestSource)
+      Object.entries(nextCodes || {}).forEach(([name, rows]) => {
+        const stored = winningSuggestStandard(rows)
+        if (isSuggestCatalogueMarker(stored) && !nextSuggestMarker[name]) {
+          nextSuggestMarker[name] = stored
+        }
+      })
+      setColumnSuggestMarker(nextSuggestMarker)
       setClassifyHydrated(true)
     }
 
@@ -541,11 +584,12 @@ export default function Classify({
       skippedColumns: [...skippedColumns],
       columnStandardId,
       suggestionSourceStandardId,
+      columnSuggestMarker,
     }
   }, [
     metadataIds, selectedCol, columnCodes, ncoMatchesByCol, lgdMatchesByCol,
     harmRows, harmDirty, aliasVerified, ruleState, openRule, skippedColumns,
-    columnStandardId, suggestionSourceStandardId,
+    columnStandardId, suggestionSourceStandardId, columnSuggestMarker,
   ])
 
   const flushClassifyDraft = () => {
@@ -563,7 +607,7 @@ export default function Classify({
   }, [
     classifyHydrated, loading, metadataIds, selectedCol, columnCodes,
     ncoMatchesByCol, lgdMatchesByCol, harmRows, harmDirty, aliasVerified, ruleState, openRule,
-    skippedColumns, columnStandardId, suggestionSourceStandardId,
+    skippedColumns, columnStandardId, suggestionSourceStandardId, columnSuggestMarker,
   ])
 
   useEffect(() => {
@@ -603,14 +647,21 @@ export default function Classify({
 
   const persistTargets = (targets, rows, { markSavedName } = {}) => {
     if (!targets?.length) return
-    const defaultCodes = (rows || []).map((row) => ({ ...row }))
+    const marker = resolveSuggestStandardForSave({
+      rows,
+      savedRows: markSavedName ? (savedCodes[markSavedName] || []) : [],
+      lastSuggestMarker: markSavedName ? columnSuggestMarker[markSavedName] : '',
+    })
+    const defaultCodes = stampSuggestStandard(rows, marker)
     // One PATCH per (group, names…) with optional per-target codes (title-place fan-out).
     const jobs = []
     const byKey = new Map()
     targets.forEach((t) => {
       if (!t._metadataId || !t.name) return
       if (String(t._metadataId).startsWith('pending-')) return
-      const codes = Array.isArray(t.codes) ? t.codes.map((row) => ({ ...row })) : defaultCodes
+      const codes = Array.isArray(t.codes)
+        ? stampSuggestStandard(t.codes, marker)
+        : defaultCodes
       if (!codes.length) return
       const key = `${t._metadataId}::${JSON.stringify(codes)}`
       if (!byKey.has(key)) {
@@ -1485,6 +1536,7 @@ export default function Classify({
         : '')
     const currentRow = (columnCodes[targetCol] || []).find((row) => row.value === value)
     const alreadyPicked = String(currentRow?.code || '').trim() === code
+    rememberSuggestMarker(targetCol, 'lgd')
     setColumnCodes((prev) => {
       const rows = prev[targetCol] || []
       return {
@@ -1494,7 +1546,7 @@ export default function Classify({
           if (alreadyPicked) {
             return { ...row, code: '', definition: '' }
           }
-          return { ...row, code, definition: title || row.definition }
+          return { ...row, code, definition: title || row.definition, suggest_standard: 'lgd' }
         }),
       }
     })
@@ -1599,12 +1651,18 @@ export default function Classify({
       })
     }
     if (!applied.size) return
+    rememberSuggestMarker(
+      targetCol,
+      standardKeyForId(
+        suggestionSourceStandardId[targetCol] ?? standardIdForColumn(targetCol),
+      ) || winningSuggestStandard(columnCodes[targetCol]),
+    )
 
     setColumnCodes((prev) => {
       const rows = prev[targetCol] || []
       return {
         ...prev,
-        [targetCol]: rows.map((row) => {
+        [targetCol]: stampSuggestStandard(rows.map((row) => {
           const pick = applied.get(row.value)
           if (!pick) return row
           return {
@@ -1612,7 +1670,11 @@ export default function Classify({
             code: pick.code,
             definition: pick.title || row.definition,
           }
-        }),
+        }), standardKeyForId(
+          suggestionSourceStandardId[targetCol] ?? standardIdForColumn(targetCol),
+        ) || (isSuggestCatalogueMarker(winningSuggestStandard(rows))
+          ? winningSuggestStandard(rows)
+          : '')),
       }
     })
     setNcoMatchesByCol((prev) => {
@@ -1670,16 +1732,18 @@ export default function Classify({
         definition: m.title != null && m.title !== ''
           ? String(m.title)
           : (m.name_english != null && m.name_english !== '' ? String(m.name_english) : row.definition),
+        suggest_standard: 'lgd',
       }
     })
   )
 
   const applyLgdMatchRows = (targetCol, rows, matches) => {
     setLgdMatchesByCol((prev) => ({ ...prev, [targetCol]: matches }))
-    const nextRows = mapLgdMatchRows(rows, matches)
+    const nextRows = stampSuggestStandard(mapLgdMatchRows(rows, matches), 'lgd')
+    rememberSuggestMarker(targetCol, 'lgd')
     setColumnCodes((prev) => {
       const current = prev[targetCol] || rows
-      return { ...prev, [targetCol]: mapLgdMatchRows(current, matches) }
+      return { ...prev, [targetCol]: stampSuggestStandard(mapLgdMatchRows(current, matches), 'lgd') }
     })
     return nextRows
   }

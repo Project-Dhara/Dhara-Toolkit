@@ -170,6 +170,14 @@ LGD_CODE_HEADER = "LGD codes"
 LGD_DEF_HEADER = "LGD definition"
 GENERIC_CODE_HEADER = "Code"
 GENERIC_DEF_HEADER = "Definition"
+_SUGGEST_CATALOGUE_MARKERS = frozenset({"nco_2015", "nic_2008", "nic_2025", "lgd"})
+_SUGGEST_STANDARD_MARKERS = _SUGGEST_CATALOGUE_MARKERS | {"manual"}
+_SUGGEST_MARKER_HEADERS = {
+    "nco_2015": (NCO_CODE_HEADER, NCO_DEF_HEADER),
+    "nic_2008": ("NIC 2008 codes", "NIC 2008 definition"),
+    "nic_2025": ("NIC 2025 codes", "NIC 2025 definition"),
+    "lgd": (LGD_CODE_HEADER, LGD_DEF_HEADER),
+}
 
 
 def _normalize_classif_col_key(name: str) -> str:
@@ -365,6 +373,37 @@ def _generic_bracket_headers(col: str) -> tuple[str, str]:
     return f"{GENERIC_CODE_HEADER} ({leaf})", f"{GENERIC_DEF_HEADER} ({leaf})"
 
 
+def _normalize_suggest_standard(value: Any) -> str:
+    key = str(value or "").strip().lower()
+    return key if key in _SUGGEST_STANDARD_MARKERS else ""
+
+
+def _winning_suggest_standard(codes: Any) -> str:
+    """Most common valid marker. Suggest beats manual; stored order breaks Suggest ties."""
+    counts: dict[str, int] = {}
+    first_index: dict[str, int] = {}
+    for index, entry in enumerate(_normalize_classification_values(codes)):
+        marker = _normalize_suggest_standard(
+            entry.get("suggest_standard") if isinstance(entry, dict) else ""
+        )
+        if not marker:
+            continue
+        counts[marker] = counts.get(marker, 0) + 1
+        first_index.setdefault(marker, index)
+    if not counts:
+        return ""
+    best = max(counts.values())
+    tied = [marker for marker, count in counts.items() if count == best]
+    suggest_tied = [marker for marker in tied if marker != "manual"]
+    if suggest_tied:
+        return min(suggest_tied, key=lambda marker: first_index[marker])
+    return "manual"
+
+
+def _headers_for_suggest_marker(marker: str) -> Optional[tuple[str, str]]:
+    return _SUGGEST_MARKER_HEADERS.get(marker)
+
+
 def _unique_header(base: str, taken: set[str]) -> str:
     if base not in taken:
         return base
@@ -392,6 +431,17 @@ def _lookups_by_norm(
     return out
 
 
+def _codes_by_norm(classifications: dict) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    if not isinstance(classifications, dict):
+        return out
+    for name, codes in classifications.items():
+        nk = _normalize_classif_col_key(name)
+        if nk and nk not in out:
+            out[nk] = codes
+    return out
+
+
 def _classified_table_cols(
     columns: list[str],
     lookups_by_norm: dict[str, dict[str, tuple[str, str]]],
@@ -409,6 +459,7 @@ def _preferred_pair_bases(
     *,
     bracket_generics: bool = True,
     mapping: Optional[dict[str, tuple[str, str]]] = None,
+    codes: Any = None,
 ) -> tuple[str, str]:
     """Preferred Code/Definition header bases before uniquify.
 
@@ -418,8 +469,18 @@ def _preferred_pair_bases(
 
     Column leaf names that are not Industry/Occupation (e.g. ``Description``) still
     get NIC/NCO branded headers when the filled codes match a bundled standard.
+
+    A stored ``suggest_standard`` marker overrides that legacy branding:
+    Suggest markers keep the matching branded headers, ``manual`` uses generic
+    headers, and unmarked lists keep the current rules.
     """
     _ = bracket_generics
+    marker = _winning_suggest_standard(codes)
+    if marker == "manual":
+        return _generic_bracket_headers(col)
+    marked = _headers_for_suggest_marker(marker)
+    if marked:
+        return marked
     std = _standard_headers_for(col, mapping)
     if std:
         return std
@@ -491,6 +552,7 @@ def append_code_definition_columns(
     an integrated standard; otherwise ``Code ({col})`` / ``Definition ({col})``.
     """
     lookups_by_norm = _lookups_by_norm(classifications)
+    codes_by_norm = _codes_by_norm(classifications)
     if not lookups_by_norm or not columns:
         return columns, rows
 
@@ -502,8 +564,11 @@ def append_code_definition_columns(
     planned: dict[str, tuple[str, str]] = {}
     taken = set(columns)
     for col in classified:
-        col_mapping = lookups_by_norm[_normalize_classif_col_key(col)]
-        code_base, def_base = _preferred_pair_bases(col, mapping=col_mapping)
+        col_key = _normalize_classif_col_key(col)
+        col_mapping = lookups_by_norm[col_key]
+        code_base, def_base = _preferred_pair_bases(
+            col, mapping=col_mapping, codes=codes_by_norm.get(col_key),
+        )
         if _pair_already_present(col, columns, code_base, def_base, col_mapping):
             continue
         code_name = _unique_header(code_base, taken)

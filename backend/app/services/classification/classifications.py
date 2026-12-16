@@ -423,7 +423,7 @@ def _collapse_near_duplicate_dimensions(classifications: dict) -> dict:
 
 
 # Steward / reconcile bookkeeping kept on stored code entries when present.
-ENTRY_PASSTHROUGH_KEYS = ("origin", "in_current_data", "confirmed")
+ENTRY_PASSTHROUGH_KEYS = ("origin", "in_current_data", "confirmed", "suggest_standard")
 
 
 def _normalize_code_entry(entry):

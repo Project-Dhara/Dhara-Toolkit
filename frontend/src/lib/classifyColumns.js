@@ -331,11 +331,95 @@ function sanitizeCode(code, value, definition = '') {
   return String(code ?? '')
 }
 
+const SUGGEST_CATALOGUE_MARKERS = new Set(['nco_2015', 'nic_2008', 'nic_2025', 'lgd'])
+const SUGGEST_STANDARD_MARKERS = new Set([...SUGGEST_CATALOGUE_MARKERS, 'manual'])
+
+/** Valid stored Suggest / manual marker, or '' when missing or invalid. */
+export function normalizeSuggestStandard(value) {
+  const key = String(value || '').trim().toLowerCase()
+  return SUGGEST_STANDARD_MARKERS.has(key) ? key : ''
+}
+
+export function isSuggestCatalogueMarker(value) {
+  return SUGGEST_CATALOGUE_MARKERS.has(normalizeSuggestStandard(value))
+}
+
+/**
+ * Winning valid marker for a column. Most common valid value wins.
+ * Ties prefer a Suggest marker over manual, then the first stored Suggest marker.
+ */
+export function winningSuggestStandard(rows) {
+  const counts = new Map()
+  const firstIndex = new Map()
+  ;(rows || []).forEach((row, index) => {
+    const marker = normalizeSuggestStandard(row?.suggest_standard)
+    if (!marker) return
+    counts.set(marker, (counts.get(marker) || 0) + 1)
+    if (!firstIndex.has(marker)) firstIndex.set(marker, index)
+  })
+  if (!counts.size) return ''
+  let best = 0
+  for (const count of counts.values()) best = Math.max(best, count)
+  const tied = [...counts.keys()].filter((marker) => counts.get(marker) === best)
+  const suggestTied = tied.filter((marker) => marker !== 'manual')
+  if (suggestTied.length) {
+    return suggestTied.sort((a, b) => firstIndex.get(a) - firstIndex.get(b))[0]
+  }
+  return 'manual'
+}
+
+function codeDefinitionFingerprint(rows) {
+  return JSON.stringify(
+    (rows || []).map((row) => [
+      String(row?.value ?? '').trim().toLowerCase(),
+      String(row?.code ?? '').trim(),
+      String(row?.definition ?? '').trim(),
+    ]),
+  )
+}
+
+/** Stamp every row with one valid marker, or drop the key when the marker is blank. */
+export function stampSuggestStandard(rows, marker) {
+  const key = normalizeSuggestStandard(marker)
+  return (rows || []).map((row) => {
+    const next = { ...(row || {}) }
+    if (key) next.suggest_standard = key
+    else delete next.suggest_standard
+    return next
+  })
+}
+
+/**
+ * Column marker written on Save.
+ * Last Suggest run wins. A stored Suggest marker is never downgraded to manual.
+ * Untouched unmarked legacy lists stay unmarked.
+ */
+export function resolveSuggestStandardForSave({
+  rows,
+  savedRows,
+  lastSuggestMarker,
+} = {}) {
+  const last = normalizeSuggestStandard(lastSuggestMarker)
+  if (isSuggestCatalogueMarker(last)) return last
+  const current = winningSuggestStandard(rows)
+  const saved = winningSuggestStandard(savedRows)
+  if (isSuggestCatalogueMarker(current)) return current
+  if (isSuggestCatalogueMarker(saved)) return saved
+  if (current === 'manual' || saved === 'manual') return 'manual'
+  const edited = codeDefinitionFingerprint(rows) !== codeDefinitionFingerprint(savedRows)
+  if (!edited && !(savedRows || []).some((row) => normalizeSuggestStandard(row?.suggest_standard))) {
+    return ''
+  }
+  return 'manual'
+}
+
 /** Reconcile bookkeeping carried on stored entries (origin, not-in-data flag). */
 function entryMeta(row) {
   const out = {}
   if (row && row.origin) out.origin = row.origin
   if (row && row.in_current_data === false) out.in_current_data = false
+  const marker = normalizeSuggestStandard(row?.suggest_standard)
+  if (marker) out.suggest_standard = marker
   return out
 }
 
@@ -446,6 +530,9 @@ export function mergeCodeLists(lists) {
         prev.code = sanitizeCode(row.code, prev.value || row.value, prev.definition || row.definition)
       }
       if (!String(prev.definition || '').trim() && row.definition) prev.definition = row.definition
+      if (!normalizeSuggestStandard(prev.suggest_standard) && normalizeSuggestStandard(row.suggest_standard)) {
+        prev.suggest_standard = normalizeSuggestStandard(row.suggest_standard)
+      }
     }
   }
   return [...byValue.values()]
@@ -639,4 +726,52 @@ export function clubHarmoniseEntries(columns) {
     isAlias: true,
     isClub: true,
   }))
+}
+
+const OFFICIAL_CLASSIFICATION_SOURCES = {
+  nic_2008: {
+    key: 'nic_2008',
+    label: 'NIC 2008',
+    href: 'https://www.mospi.gov.in/uploads/documents/publicDocuments/1760616645687-nic_2008_17apr09.pdf',
+  },
+  nic_2025: {
+    key: 'nic_2025',
+    label: 'NIC 2025',
+    href: 'https://www.mospi.gov.in/uploads/publications_reports/publications_reports1763457214315_c3e5d4f3-8e25-4775-85e3-ad42d571652f_NIC_2025_Final.pdf',
+  },
+  nco_2015: {
+    key: 'nco_2015',
+    label: 'NCO 2015',
+    href: 'https://dge.gov.in/sites/default/files/2024-05/National_Classification_of_Occupations_Vol_I-2015.pdf',
+  },
+  lgd: {
+    key: 'lgd',
+    label: 'LGD codes',
+    href: 'https://lgdirectory.gov.in/',
+  },
+}
+
+function officialSourceFromName(name) {
+  const n = String(name || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+  if (!n) return null
+  if (n === 'nic 2008' || n.includes('nic 2008')) return OFFICIAL_CLASSIFICATION_SOURCES.nic_2008
+  if (n === 'nic 2025' || n.includes('nic 2025')) return OFFICIAL_CLASSIFICATION_SOURCES.nic_2025
+  if (n === 'nco 2015' || n.includes('nco 2015')) return OFFICIAL_CLASSIFICATION_SOURCES.nco_2015
+  if (n === 'lgd' || n === 'lgd codes' || n.includes('lgd')) return OFFICIAL_CLASSIFICATION_SOURCES.lgd
+  return null
+}
+
+/**
+ * Official published source for a bundled classification catalogue.
+ * Prefer config_key so NIC 2008 / NIC 2025 / NCO 2015 cannot mix URLs.
+ * Unknown or custom uploaded catalogues return null.
+ */
+export function officialClassificationSource({ configKey, name } = {}) {
+  const key = String(configKey || '').trim().toLowerCase()
+  if (key) return OFFICIAL_CLASSIFICATION_SOURCES[key] || null
+  return officialSourceFromName(name)
 }

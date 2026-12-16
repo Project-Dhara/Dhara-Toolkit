@@ -3,6 +3,8 @@
 import { useEffect, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
+import OfficialSourceLink from './OfficialSourceLink'
+import { officialClassificationSource } from '../../../lib/classifyColumns'
 
 function candidateList(match) {
   if (!match) return []
@@ -79,13 +81,14 @@ export default function LgdSuggestPanel({
       <div className="flex max-h-[min(720px,88vh)] w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-surface shadow-dhara">
         <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
           <div className="min-w-0">
-            <h2 id="lgd-preview-title" className="m-0 text-[16px] font-bold text-ink">
-              LGD code suggestion
-            </h2>
+            <div className="flex min-w-0 items-center gap-2">
+              <h2 id="lgd-preview-title" className="m-0 text-[16px] font-bold text-ink">
+                LGD code suggestion
+              </h2>
+              <OfficialSourceLink source={officialClassificationSource({ configKey: 'lgd', name: 'LGD codes' })} />
+            </div>
             <p className="m-0 mt-1 max-w-[36rem] text-[13px] leading-snug text-ink-soft">
-              Fills Code and Definition from the Local Government Directory match
-              (same search as the LGD explorer). Rows with multiple LGD codes are
-              highlighted — pick one.
+              For discrepancies, kindly refer to the official source via the link above.
             </p>
           </div>
           <button

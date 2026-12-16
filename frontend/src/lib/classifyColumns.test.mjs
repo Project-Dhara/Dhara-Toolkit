@@ -14,7 +14,12 @@ import {
   isIndustryDisplayColumn,
   isOccupationColumn,
   isStandardCode,
+  mergeCodeLists,
+  officialClassificationSource,
+  resolveSuggestStandardForSave,
+  stampSuggestStandard,
   standardsForSuggestPicker,
+  winningSuggestStandard,
 } from './classifyColumns.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -105,6 +110,75 @@ assert.deepEqual(
   cloneCodeRows([{ code: '32', value: 'Other manufacturing', definition: 'x', origin: 'steward', in_current_data: false }]),
   [{ code: '32', value: 'Other manufacturing', definition: 'x', origin: 'steward', in_current_data: false }],
 )
+assert.deepEqual(
+  cloneCodeRows([{ code: '2111.0100', value: 'Physicist', definition: 'Physicist, General', suggest_standard: 'nco_2015' }]),
+  [{ code: '2111.0100', value: 'Physicist', definition: 'Physicist, General', suggest_standard: 'nco_2015' }],
+)
+assert.deepEqual(
+  cloneCodeRows([{ code: 'asd', value: 'A', definition: 'd', suggest_standard: 'not-a-standard' }]),
+  [{ code: 'asd', value: 'A', definition: 'd' }],
+)
+assert.equal(
+  mergeCodeLists([
+    [{ code: '1', value: 'A', definition: 'd' }],
+    [{ code: '1', value: 'A', definition: 'd', suggest_standard: 'nic_2008' }],
+  ])[0].suggest_standard,
+  'nic_2008',
+)
+
+const occupationRows = [{ code: '2111.0100', value: 'Physicist', definition: 'Physicist, General' }]
+assert.equal(resolveSuggestStandardForSave({
+  rows: occupationRows,
+  savedRows: occupationRows,
+  lastSuggestMarker: '',
+}), '')
+assert.equal(resolveSuggestStandardForSave({
+  rows: [{ ...occupationRows[0], code: '2111.0100' }],
+  savedRows: [{ code: '', value: 'Physicist', definition: '' }],
+  lastSuggestMarker: '',
+}), 'manual')
+assert.equal(resolveSuggestStandardForSave({
+  rows: [{ ...occupationRows[0], definition: 'Edited' }],
+  savedRows: [{ ...occupationRows[0], suggest_standard: 'nco_2015' }],
+  lastSuggestMarker: '',
+}), 'nco_2015')
+assert.equal(resolveSuggestStandardForSave({
+  rows: occupationRows,
+  savedRows: [{ ...occupationRows[0], suggest_standard: 'nic_2008' }],
+  lastSuggestMarker: 'nic_2025',
+}), 'nic_2025')
+assert.equal(resolveSuggestStandardForSave({
+  rows: [{ ...occupationRows[0], suggest_standard: 'manual' }],
+  savedRows: [{ ...occupationRows[0], suggest_standard: 'lgd' }],
+  lastSuggestMarker: '',
+}), 'lgd')
+assert.deepEqual(
+  stampSuggestStandard(
+    [
+      { code: '9', value: 'West', definition: 'West' },
+      { code: '78', value: 'East', definition: 'East' },
+    ],
+    'lgd',
+  ).map((row) => row.suggest_standard),
+  ['lgd', 'lgd'],
+)
+assert.equal(winningSuggestStandard([
+  { suggest_standard: 'manual' },
+  { suggest_standard: 'nco_2015' },
+]), 'nco_2015')
+assert.equal(winningSuggestStandard([
+  { suggest_standard: 'nic_2008' },
+  { suggest_standard: 'nic_2025' },
+]), 'nic_2008')
+assert.equal(winningSuggestStandard([
+  { suggest_standard: 'manual' },
+  { suggest_standard: 'manual' },
+  { suggest_standard: 'nco_2015' },
+]), 'manual')
+assert.equal(winningSuggestStandard([
+  { suggest_standard: 'bogus' },
+  { suggest_standard: 'manual' },
+]), 'manual')
 
 // Standard codes: every NCO shape accepted before, plus NIC subclass/section.
 for (const code of ['1', '21', '721', '7212', '7212.0100', '01111', '011101', 'A', 'U', 'V']) {
@@ -113,5 +187,18 @@ for (const code of ['1', '21', '721', '7212', '7212.0100', '01111', '011101', 'A
 for (const code of ['', '-', '—', '0111111', 'W', 'a', 'AB', '12a', 'Growing of wheat', '01111.5']) {
   assert.equal(isStandardCode(code), false, code)
 }
+
+assert.equal(
+  officialClassificationSource({ configKey: 'nic_2008' })?.href,
+  'https://www.mospi.gov.in/uploads/documents/publicDocuments/1760616645687-nic_2008_17apr09.pdf',
+)
+assert.equal(
+  officialClassificationSource({ configKey: 'nic_2025', name: 'NIC 2008' })?.href,
+  'https://www.mospi.gov.in/uploads/publications_reports/publications_reports1763457214315_c3e5d4f3-8e25-4775-85e3-ad42d571652f_NIC_2025_Final.pdf',
+)
+assert.equal(officialClassificationSource({ name: 'NCO 2015' })?.key, 'nco_2015')
+assert.equal(officialClassificationSource({ configKey: 'lgd' })?.href, 'https://lgdirectory.gov.in/')
+assert.equal(officialClassificationSource({ configKey: 'custom_list', name: 'NIC 2008' }), null)
+assert.equal(officialClassificationSource({ name: 'My uploaded list' }), null)
 
 console.log('classifyColumns.test.mjs: ok')

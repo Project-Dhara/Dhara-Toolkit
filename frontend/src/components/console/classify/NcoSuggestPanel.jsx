@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import NcoHierarchy, { classificationLevelLabel } from './NcoHierarchy'
-import { isStandardCode } from '../../../lib/classifyColumns'
+import OfficialSourceLink from './OfficialSourceLink'
+import { isStandardCode, officialClassificationSource } from '../../../lib/classifyColumns'
 
 /** Merge primary + candidates + alternatives, deduped by code. */
 function candidateList(match) {
@@ -137,9 +138,14 @@ export default function NcoSuggestPanel({
   onStopWaiting,
   showStopWaiting = false,
   classificationStandardName = '',
+  classificationStandardKey = '',
 }) {
   // Prefer the catalogue name from the Classify dropdown; avoid bare "classification".
   const standardName = String(classificationStandardName || '').trim() || 'Classification'
+  const officialSource = officialClassificationSource({
+    configKey: classificationStandardKey,
+    name: standardName,
+  })
   const [pendingByValue, setPendingByValue] = useState({})
 
   const matchesKey = useMemo(() => {
@@ -220,13 +226,16 @@ export default function NcoSuggestPanel({
       <div className="flex max-h-[min(720px,88vh)] w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-surface shadow-dhara">
         <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
           <div className="min-w-0">
-            <h2 id="nco-preview-title" className="m-0 text-[16px] font-bold text-ink">
-              {standardName} code suggestion
-            </h2>
+            <div className="flex min-w-0 items-center gap-2">
+              <h2 id="nco-preview-title" className="m-0 text-[16px] font-bold text-ink">
+                {standardName} code suggestion
+              </h2>
+              <OfficialSourceLink source={officialSource} />
+            </div>
             <p className="m-0 mt-1 max-w-[40rem] text-[13px] leading-snug text-ink-soft">
               {needsStandard
                 ? 'Matching needs a classification standard selected in Settings. Or fill definitions with AI without classification codes.'
-                : 'Select each code you want to apply (chips or Select to apply), then Confirm. Unselected rows stay blank.'}
+                : 'For discrepancies, kindly refer to the official source via the link above.'}
             </p>
           </div>
           <button

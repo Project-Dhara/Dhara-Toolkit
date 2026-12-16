@@ -65,6 +65,10 @@ export default function CodeListEditor({
   // Require an explicit pick whenever more than one catalogue is offered.
   const needsCataloguePick = pickerStandards.length > 1
   const suggestLabel = `Suggest ${classificationStandardName || 'classification'} codes`
+  const selectedStandard = (classificationStandards || []).find(
+    (s) => selectedStandardId != null && Number(s.id) === Number(selectedStandardId),
+  )
+  const classificationStandardKey = String(selectedStandard?.config_key || '').trim()
   const geography = !skipped && columnOffersLgdSuggest(column.name, codes)
   const showStandardPicker = classificationEligible && pickerStandards.length > 0
   const panelKey = `${column._metadataId || ''}:${column.name}`
@@ -421,6 +425,7 @@ export default function CodeListEditor({
           onFillAiFallback={onFillAi}
           fillAiLoading={fillAiLoading}
           classificationStandardName={classificationStandardName}
+          classificationStandardKey={classificationStandardKey}
           onConfirmPicks={(picks) => {
             // Close before parent match updates so the auto-open effect cannot reopen.
             closePreview()
