@@ -38,8 +38,10 @@ def _row(code, title, family="2512", family_title="Software Developers"):
 
 
 def _methods_from_retrieve(index, query: str) -> set[str]:
+    from app.services.classification.match_recipe import capture_match_recipe
+
     normalized = normalize_text(query)
-    ordered, *_rest = _retrieve(index, normalized, _tokens(normalized))
+    ordered, *_rest = _retrieve(index, normalized, _tokens(normalized), capture_match_recipe())
     methods: set[str] = set()
     for _idx, hits in ordered:
         for hit in hits:

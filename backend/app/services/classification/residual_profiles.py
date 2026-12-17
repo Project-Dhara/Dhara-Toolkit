@@ -38,8 +38,11 @@ _STRUCTURAL_RESIDUAL_LABELS = frozenset({
     "n e c",
 })
 
-# --- NCO occupation domain (preserved from nco_matching) ---
-_NCO_AGGREGATE_LABELS = frozenset({
+# Shared classify aggregate labels. NCO residual skip and the LGD eligible
+# sample both use this set so the two probes cannot drift. LGD also drops
+# ``India`` separately; that label is not added here, so NCO scoring stays
+# unchanged. NIC keeps an empty aggregate set.
+CLASSIFY_AGGREGATE_LABELS = frozenset({
     "all",
     "total",
     "grand total",
@@ -53,6 +56,7 @@ _NCO_AGGREGATE_LABELS = frozenset({
     "total workers",
     "total occupations",
 })
+_NCO_AGGREGATE_LABELS = CLASSIFY_AGGREGATE_LABELS
 _NCO_RESIDUAL_LABELS = frozenset({
     "other",
     "others",

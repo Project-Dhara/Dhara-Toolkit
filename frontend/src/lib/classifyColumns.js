@@ -56,12 +56,7 @@ export function partialCandidatesForColumn(column) {
 
 /** Columns eligible for Suggest under the active classification standard. */
 export function columnOffersClassificationSuggest(name, column = null) {
-  // Occupation / industry headers always get Suggest (same as backend chip filter),
-  // even when the values probe marks matchable=false — e.g. MOTHER'S_OCCUPATION
-  // with the same labels as Occupation must not lose the NCO button.
-  if (isOccupationColumn(name) || isIndustryColumn(name)) return true
-
-  // Values-based probe for other headers.
+  // Values-based probe flags only. Header names are not a Suggest shortcut.
   if (column && typeof column === 'object') {
     if (column.matchable === true) return true
     if (Array.isArray(column.suggest_candidates) && column.suggest_candidates.length > 0) {
@@ -69,35 +64,24 @@ export function columnOffersClassificationSuggest(name, column = null) {
     }
     // Weak-match standards: the steward may still choose to run Suggest.
     if (partialCandidatesForColumn(column).length > 0) return true
-    // Explicit false from probe → not Suggest-eligible (manual coding still OK).
-    if (column.matchable === false && Array.isArray(column.suggest_candidates)) {
-      return false
-    }
   }
   return false
 }
 
 /**
  * Classify display rule (mirrors backend ``_is_classify_display_column``).
- * Structural / value-shape exclusions run first (``isNonClassificationColumn``
- * and the backend filters); then header exemptions (occupation, industry/NIC),
- * value probe (matchable / suggest_candidates, LGD), partial-hit retention.
+ * Structural / value-shape exclusions run first. Display keep reads backend
+ * probe flags only. Missing flags hide the chip.
  */
 export function columnOffersClassifyChip(column) {
   if (!column || typeof column !== 'object') return false
-  const name = column.name
-  if (isOccupationColumn(name) || isIndustryDisplayColumn(name)) return true
   if (column.matchable === true) return true
   if (Array.isArray(column.suggest_candidates) && column.suggest_candidates.length > 0) {
     return true
   }
-  if (columnOffersLgdSuggest(name, column.codes)) return true
+  if (column.lgd_matchable === true) return true
   if (Number(column.best_hits) >= 1) return true
   if (partialCandidatesForColumn(column).length > 0) return true
-  // No probe metadata yet (legacy payloads): keep occupation/industry headers only.
-  if (column.matchable == null && !Array.isArray(column.suggest_candidates)) {
-    return isOccupationColumn(name) || isIndustryColumn(name)
-  }
   return false
 }
 
@@ -232,78 +216,54 @@ export function applyStaleSuggestSelection({
   }
 }
 
-const LGD_ID_TOKENS = new Set(['id', 'code', 'number', 'no', 'num', 'key'])
-const LGD_NAME_RE = /(?:^|_)(?:state|district|sub[_\s-]?districts?|tehsils?|taluks?|blocks?|villages?|wards?|local[_\s-]?bod(?:y|ies)|municipalit(?:y|ies)|corporations?|cantonments?|panchayats?|lgd)(?:_|$)/i
-
-/** Geography / admin columns are classified with LGD (explorer Directory.search). */
-export function isLgdColumn(name) {
-  const raw = String(name || '').trim()
-  if (!raw) return false
-  if (isOccupationColumn(raw)) return false
-  if (/lgd/i.test(raw)) return true
-  if (!LGD_NAME_RE.test(raw) && !LGD_NAME_RE.test(raw.replace(/\s+/g, '_'))) return false
-  const tokens = raw.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
-  // Bare id/code columns are not value lists to match against names.
-  if (tokens.length <= 2 && tokens.some((token) => LGD_ID_TOKENS.has(token))) {
-    const geo = tokens.some((t) =>
-      /^(state|district|subdistrict|tehsil|taluk|block|village|ward|municipality|corporation|cantonment|panchayat|lgd)$/.test(t)
-      || t === 'local' || t === 'body' || t === 'bodies',
-    )
-    if (geo && tokens.some((token) => LGD_ID_TOKENS.has(token))) return false
-  }
-  return true
-}
-
-/** Compact form for alias / keyword checks (M.C.D. → mcd). */
-function compactLgdToken(text) {
-  return String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, '')
-}
-
-const LGD_VALUE_PHRASE_RE = /\b(?:local\s*bod(?:y|ies)|municipal(?:ity|ities)?|corporations?|councils?|panchayats?|cantonments?|wards?|districts?|tehsils?|taluks?|villages?|sub[-\s]?districts?)\b/i
-
-const LGD_VALUE_COMPACT_ABBREVS = new Set([
-  'mcd', 'ndmc', 'edmc', 'sdmc', 'dmc', 'ncmc', 'mcg', 'ulb',
+const LGD_AGGREGATE_LABELS = new Set([
+  'all', 'total', 'grand total', 'sub total', 'subtotal', 'overall', 'sum',
+  'all occupations', 'all categories', 'all workers', 'total workers',
+  'total occupations', 'india',
 ])
+const DIGIT_INDEX_RE = /^[\s.\-_/()]*\d+[\s.\-_/()]*$/
+
+function normalizeLgdAggregate(text) {
+  return String(text || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim()
+}
+
+function isDigitOrIndexLabel(text) {
+  const raw = String(text || '').trim()
+  return !raw || DIGIT_INDEX_RE.test(raw)
+}
+
+function isLgdAggregateLabel(text) {
+  const norm = normalizeLgdAggregate(text)
+  return Boolean(norm) && LGD_AGGREGATE_LABELS.has(norm)
+}
 
 /**
- * True when code-list values look like local bodies / admin geography
- * (e.g. Table10.4 Agency: M.C.D., N.D.M.C, New Delhi Municipal Council).
- * Does not treat every "Agency" header as LGD by name alone.
+ * Title-place keep from backend per-name hits, applied to the merged injected
+ * names. Does not call the LGD directory.
  */
-export function valuesLookLikeLgd(codes) {
-  const distinct = []
+export function lgdFlagsFromNameHits(names, nameHits) {
+  const unique = []
   const seen = new Set()
-  for (const row of codes || []) {
-    const v = String(row?.value ?? '').trim()
-    if (!v) continue
-    const key = v.toLowerCase()
-    if (seen.has(key)) continue
+  for (const raw of names || []) {
+    const text = String(raw || '').trim()
+    const key = text.toLowerCase()
+    if (!text || seen.has(key)) continue
     seen.add(key)
-    distinct.push(v)
+    unique.push(text)
   }
-  if (!distinct.length) return false
-
-  let hits = 0
-  for (const value of distinct) {
-    if (LGD_VALUE_PHRASE_RE.test(value)) {
-      hits += 1
-      continue
-    }
-    const compact = compactLgdToken(value)
-    if (compact && LGD_VALUE_COMPACT_ABBREVS.has(compact)) {
-      hits += 1
-    }
+  const eligible = unique.filter((text) => !isLgdAggregateLabel(text) && !isDigitOrIndexLabel(text))
+  const hits = eligible.filter((text) => Boolean(nameHits?.[text.toLowerCase()])).length
+  const rate = eligible.length ? hits / eligible.length : 0
+  return {
+    lgd_matchable: eligible.length > 0 && hits >= 2 && rate >= 0.3,
+    lgd_hits: hits,
+    lgd_hit_rate: Number(rate.toFixed(4)),
   }
-
-  if (hits >= 2) return true
-  if (distinct.length >= 3 && hits / distinct.length >= 0.4) return true
-  return false
 }
 
-/** Show Suggest LGD when the header is geo-named or the values look like LGD entities. */
-export function columnOffersLgdSuggest(name, codes) {
-  if (isOccupationColumn(name)) return false
-  return isLgdColumn(name) || valuesLookLikeLgd(codes)
+/** Show Suggest LGD when the loaded column flags say the values hit LGD. */
+export function columnOffersLgdSuggest(column) {
+  return Boolean(column && typeof column === 'object' && column.lgd_matchable === true)
 }
 
 /**
@@ -331,11 +291,95 @@ function sanitizeCode(code, value, definition = '') {
   return String(code ?? '')
 }
 
+const SUGGEST_CATALOGUE_MARKERS = new Set(['nco_2015', 'nic_2008', 'nic_2025', 'lgd'])
+const SUGGEST_STANDARD_MARKERS = new Set([...SUGGEST_CATALOGUE_MARKERS, 'manual'])
+
+/** Valid stored Suggest / manual marker, or '' when missing or invalid. */
+export function normalizeSuggestStandard(value) {
+  const key = String(value || '').trim().toLowerCase()
+  return SUGGEST_STANDARD_MARKERS.has(key) ? key : ''
+}
+
+export function isSuggestCatalogueMarker(value) {
+  return SUGGEST_CATALOGUE_MARKERS.has(normalizeSuggestStandard(value))
+}
+
+/**
+ * Winning valid marker for a column. Most common valid value wins.
+ * Ties prefer a Suggest marker over manual, then the first stored Suggest marker.
+ */
+export function winningSuggestStandard(rows) {
+  const counts = new Map()
+  const firstIndex = new Map()
+  ;(rows || []).forEach((row, index) => {
+    const marker = normalizeSuggestStandard(row?.suggest_standard)
+    if (!marker) return
+    counts.set(marker, (counts.get(marker) || 0) + 1)
+    if (!firstIndex.has(marker)) firstIndex.set(marker, index)
+  })
+  if (!counts.size) return ''
+  let best = 0
+  for (const count of counts.values()) best = Math.max(best, count)
+  const tied = [...counts.keys()].filter((marker) => counts.get(marker) === best)
+  const suggestTied = tied.filter((marker) => marker !== 'manual')
+  if (suggestTied.length) {
+    return suggestTied.sort((a, b) => firstIndex.get(a) - firstIndex.get(b))[0]
+  }
+  return 'manual'
+}
+
+function codeDefinitionFingerprint(rows) {
+  return JSON.stringify(
+    (rows || []).map((row) => [
+      String(row?.value ?? '').trim().toLowerCase(),
+      String(row?.code ?? '').trim(),
+      String(row?.definition ?? '').trim(),
+    ]),
+  )
+}
+
+/** Stamp every row with one valid marker, or drop the key when the marker is blank. */
+export function stampSuggestStandard(rows, marker) {
+  const key = normalizeSuggestStandard(marker)
+  return (rows || []).map((row) => {
+    const next = { ...(row || {}) }
+    if (key) next.suggest_standard = key
+    else delete next.suggest_standard
+    return next
+  })
+}
+
+/**
+ * Column marker written on Save.
+ * Last Suggest run wins. A stored Suggest marker is never downgraded to manual.
+ * Untouched unmarked legacy lists stay unmarked.
+ */
+export function resolveSuggestStandardForSave({
+  rows,
+  savedRows,
+  lastSuggestMarker,
+} = {}) {
+  const last = normalizeSuggestStandard(lastSuggestMarker)
+  if (isSuggestCatalogueMarker(last)) return last
+  const current = winningSuggestStandard(rows)
+  const saved = winningSuggestStandard(savedRows)
+  if (isSuggestCatalogueMarker(current)) return current
+  if (isSuggestCatalogueMarker(saved)) return saved
+  if (current === 'manual' || saved === 'manual') return 'manual'
+  const edited = codeDefinitionFingerprint(rows) !== codeDefinitionFingerprint(savedRows)
+  if (!edited && !(savedRows || []).some((row) => normalizeSuggestStandard(row?.suggest_standard))) {
+    return ''
+  }
+  return 'manual'
+}
+
 /** Reconcile bookkeeping carried on stored entries (origin, not-in-data flag). */
 function entryMeta(row) {
   const out = {}
   if (row && row.origin) out.origin = row.origin
   if (row && row.in_current_data === false) out.in_current_data = false
+  const marker = normalizeSuggestStandard(row?.suggest_standard)
+  if (marker) out.suggest_standard = marker
   return out
 }
 
@@ -446,6 +490,9 @@ export function mergeCodeLists(lists) {
         prev.code = sanitizeCode(row.code, prev.value || row.value, prev.definition || row.definition)
       }
       if (!String(prev.definition || '').trim() && row.definition) prev.definition = row.definition
+      if (!normalizeSuggestStandard(prev.suggest_standard) && normalizeSuggestStandard(row.suggest_standard)) {
+        prev.suggest_standard = normalizeSuggestStandard(row.suggest_standard)
+      }
     }
   }
   return [...byValue.values()]
@@ -639,4 +686,52 @@ export function clubHarmoniseEntries(columns) {
     isAlias: true,
     isClub: true,
   }))
+}
+
+const OFFICIAL_CLASSIFICATION_SOURCES = {
+  nic_2008: {
+    key: 'nic_2008',
+    label: 'NIC 2008',
+    href: 'https://www.mospi.gov.in/uploads/documents/publicDocuments/1760616645687-nic_2008_17apr09.pdf',
+  },
+  nic_2025: {
+    key: 'nic_2025',
+    label: 'NIC 2025',
+    href: 'https://www.mospi.gov.in/uploads/publications_reports/publications_reports1763457214315_c3e5d4f3-8e25-4775-85e3-ad42d571652f_NIC_2025_Final.pdf',
+  },
+  nco_2015: {
+    key: 'nco_2015',
+    label: 'NCO 2015',
+    href: 'https://dge.gov.in/sites/default/files/2024-05/National_Classification_of_Occupations_Vol_I-2015.pdf',
+  },
+  lgd: {
+    key: 'lgd',
+    label: 'LGD codes',
+    href: 'https://lgdirectory.gov.in/',
+  },
+}
+
+function officialSourceFromName(name) {
+  const n = String(name || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+  if (!n) return null
+  if (n === 'nic 2008' || n.includes('nic 2008')) return OFFICIAL_CLASSIFICATION_SOURCES.nic_2008
+  if (n === 'nic 2025' || n.includes('nic 2025')) return OFFICIAL_CLASSIFICATION_SOURCES.nic_2025
+  if (n === 'nco 2015' || n.includes('nco 2015')) return OFFICIAL_CLASSIFICATION_SOURCES.nco_2015
+  if (n === 'lgd' || n === 'lgd codes' || n.includes('lgd')) return OFFICIAL_CLASSIFICATION_SOURCES.lgd
+  return null
+}
+
+/**
+ * Official published source for a bundled classification catalogue.
+ * Prefer config_key so NIC 2008 / NIC 2025 / NCO 2015 cannot mix URLs.
+ * Unknown or custom uploaded catalogues return null.
+ */
+export function officialClassificationSource({ configKey, name } = {}) {
+  const key = String(configKey || '').trim().toLowerCase()
+  if (key) return OFFICIAL_CLASSIFICATION_SOURCES[key] || null
+  return officialSourceFromName(name)
 }

@@ -664,33 +664,37 @@ def run_nco_match_payload(job: dict) -> Tuple[dict, dict]:
     t0 = time.perf_counter()
     _stage("preparing_index", done=0, total=len(values))
     job_standard_id = request.get("standard_id")
-    with session_scope() as session:
-        conn = dbapi_connection(session)
-        if job_standard_id is not None:
-            try:
-                load_classification_standard_for_matching(conn, int(job_standard_id))
-            except (TypeError, ValueError) as exc:
-                raise ValueError(str(exc) or "Invalid classification standard") from exc
-        else:
-            ensure_classification_standard_loaded(conn)
-        timings["index_prepare_sec"] = round(time.perf_counter() - t0, 3)
-        logger.info("NCO stage index_prepare took %.3fs", timings["index_prepare_sec"])
-        _stage("matching", done=0, total=len(values))
-        t_match = time.perf_counter()
-        matches = _nco.match_occupations(
-            conn,
-            values,
-            extractor=extractor,
-            context=context,
-        )
-        timings["match_occupations_sec"] = round(time.perf_counter() - t_match, 3)
-        timings["label_count"] = float(len(values))
-        logger.info(
-            "NCO stage match_occupations took %.3fs (%s labels)",
-            timings["match_occupations_sec"],
-            len(values),
-        )
-        _stage("matching", done=len(values), total=len(values))
+    from app.services.classification.nco_match_lock import MATCH_LOCK
+
+    # Same process-wide lock as Docker Suggest: load → match → persist.
+    with MATCH_LOCK:
+        with session_scope() as session:
+            conn = dbapi_connection(session)
+            if job_standard_id is not None:
+                try:
+                    load_classification_standard_for_matching(conn, int(job_standard_id))
+                except (TypeError, ValueError) as exc:
+                    raise ValueError(str(exc) or "Invalid classification standard") from exc
+            else:
+                ensure_classification_standard_loaded(conn)
+            timings["index_prepare_sec"] = round(time.perf_counter() - t0, 3)
+            logger.info("NCO stage index_prepare took %.3fs", timings["index_prepare_sec"])
+            _stage("matching", done=0, total=len(values))
+            t_match = time.perf_counter()
+            matches = _nco.match_occupations(
+                conn,
+                values,
+                extractor=extractor,
+                context=context,
+            )
+            timings["match_occupations_sec"] = round(time.perf_counter() - t_match, 3)
+            timings["label_count"] = float(len(values))
+            logger.info(
+                "NCO stage match_occupations took %.3fs (%s labels)",
+                timings["match_occupations_sec"],
+                len(values),
+            )
+            _stage("matching", done=len(values), total=len(values))
     timings["match_total_sec"] = round(time.perf_counter() - t0, 3)
     status = retrieval_status()
     result = {

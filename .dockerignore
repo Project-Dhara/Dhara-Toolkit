@@ -10,3 +10,4 @@ backend/pre_reset_backup
 *.egg-info
 .git
 .cursor
+backend/data/hf_cache

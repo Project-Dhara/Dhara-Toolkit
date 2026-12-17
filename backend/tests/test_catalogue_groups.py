@@ -140,9 +140,10 @@ def test_append_lgd_column_at_end():
         "District": [{"value": "South", "code": "07", "definition": "South Delhi"}],
     }
     new_cols, new_rows = append_code_definition_columns(columns, rows, classifications)
-    assert new_cols == ["District", "Count", "LGD codes", "LGD definition"]
-    assert new_rows[0]["LGD codes"] == "07"
-    assert new_rows[0]["LGD definition"] == "South Delhi"
+    assert "LGD codes" not in new_cols
+    assert new_cols == ["District", "Count", "NIC 2008 codes", "NIC 2008 definition"]
+    assert new_rows[0]["NIC 2008 codes"] == "07"
+    assert new_rows[0]["NIC 2008 definition"] == "South Delhi"
 
 
 def test_title_place_inject_then_append_lgd():
@@ -168,6 +169,30 @@ def test_title_place_inject_then_append_lgd():
     assert new_rows[0]["LGD codes"] == "9"
     assert new_rows[0]["LGD definition"] == "West"
     assert new_rows[1]["LGD codes"] == "9"
+
+
+def test_title_place_manual_district_keeps_generic_headers():
+    columns = ["Marriage Act", "Count"]
+    rows = [
+        {"Marriage Act": "Hindu", "Count": 10},
+        {"Marriage Act": "Special", "Count": 2},
+    ]
+    classifications = {
+        "District": [
+            {"value": "West", "code": "9", "definition": "West", "suggest_standard": "manual"},
+            {"value": "East", "code": "78", "definition": "East", "suggest_standard": "manual"},
+        ],
+    }
+    title = "Act Wise Marriage Registration Report — West"
+    leaf, body, _cls = inject_title_place_column(columns, rows, classifications, title)
+    assert leaf == ["Marriage Act", "Count", "District"]
+    new_cols, new_rows = append_code_definition_columns(leaf, body, classifications)
+    assert new_cols == [
+        "Marriage Act", "Count", "District",
+        "Code (District)", "Definition (District)",
+    ]
+    assert new_rows[0]["Code (District)"] == "9"
+    assert new_rows[0]["Definition (District)"] == "West"
 
 
 def test_union_sibling_district_fills_other_table_export():
@@ -206,9 +231,10 @@ def test_union_sibling_district_fills_other_table_export():
     assert "District" in leaf
     assert body[0]["District"] == "East"
     new_cols, new_rows = append_code_definition_columns(leaf, body, cls)
-    assert "LGD codes" in new_cols
+    assert "LGD codes" not in new_cols
+    assert "NIC 2008 codes" in new_cols
     assert "Code (Marriage Act)" in new_cols
-    assert new_rows[0]["LGD codes"] == "78"
+    assert new_rows[0]["NIC 2008 codes"] == "78"
     assert new_rows[0]["Code (Marriage Act)"] == "HMA"
 
 
@@ -227,8 +253,10 @@ def test_east_folder_title_geography_injects_lgd():
         columns, rows, classifications, "Act Wise Marriage Registration Report", group=group,
     )
     assert leaf[-1] == "District"
-    _, new_rows = append_code_definition_columns(leaf, body, cls)
-    assert new_rows[0]["LGD codes"] == "78"
+    new_cols, new_rows = append_code_definition_columns(leaf, body, cls)
+    assert "LGD codes" not in new_cols
+    assert new_cols[-2:] == ["NIC 2008 codes", "NIC 2008 definition"]
+    assert new_rows[0]["NIC 2008 codes"] == "78"
 
 
 def test_merge_classifications_keeps_filled_group_over_empty_dataset_seeds():
@@ -288,12 +316,12 @@ def test_export_both_ai_code_and_lgd_despite_empty_dataset_seeds():
     new_cols, new_rows = append_code_definition_columns(leaf, body, cls)
     assert "Code (Marriage Act)" in new_cols
     assert "Definition (Marriage Act)" in new_cols
-    assert "LGD codes" in new_cols
-    assert "LGD definition" in new_cols
+    assert "Code (District)" in new_cols
+    assert "Definition (District)" in new_cols
     assert new_rows[0]["Code (Marriage Act)"] == "HMA"
     assert new_rows[0]["Definition (Marriage Act)"] == "Hindu Marriage Act"
-    assert new_rows[0]["LGD codes"] == "9"
-    assert new_rows[0]["LGD definition"] == "West"
+    assert new_rows[0]["Code (District)"] == "9"
+    assert new_rows[0]["Definition (District)"] == "West"
 
 
 def test_title_place_inject_skips_when_district_already_present():
@@ -389,8 +417,10 @@ def test_title_place_single_district_classification_fallback():
     )
     assert leaf[-1] == "District"
     assert body[0]["District"] == "East"
-    _, new_rows = append_code_definition_columns(leaf, body, classifications)
-    assert new_rows[0]["LGD codes"] == "78"
+    new_cols, new_rows = append_code_definition_columns(leaf, body, classifications)
+    assert "LGD codes" not in new_cols
+    assert new_cols[-2:] == ["NIC 2008 codes", "NIC 2008 definition"]
+    assert new_rows[0]["NIC 2008 codes"] == "78"
 
 
 def test_title_place_no_guess_when_multiple_districts_and_generic_titles():
@@ -549,11 +579,12 @@ def test_append_lgd_and_other_column_pairs_separately():
         "Count",
         "Code (Marriage Act)",
         "Definition (Marriage Act)",
-        "LGD codes",
-        "LGD definition",
+        "NIC 2008 codes",
+        "NIC 2008 definition",
     ]
-    assert new_rows[0]["LGD codes"] == "85"
-    assert new_rows[0]["LGD definition"] == "West"
+    assert "LGD codes" not in new_cols
+    assert new_rows[0]["NIC 2008 codes"] == "85"
+    assert new_rows[0]["NIC 2008 definition"] == "West"
     assert new_rows[0]["Code (Marriage Act)"] == "HMA"
     assert new_rows[0]["Definition (Marriage Act)"] == "Hindu Marriage Act"
 
@@ -656,7 +687,7 @@ def test_export_from_schema_keeps_order_multilevel_and_blanks_placeholders():
     }
     new_leaf, new_rows = append_code_definition_columns(leaf, rows, classifications)
     assert new_leaf[:4] == leaf
-    assert new_leaf[4:] == ["LGD codes", "LGD definition"]
+    assert new_leaf[4:] == ["Code (State)", "Definition (State)"]
     assert "SkippedDim" not in "".join(new_leaf)
 
     export_columns = list(schema["columns"])
@@ -679,9 +710,9 @@ def test_export_from_schema_keeps_order_multilevel_and_blanks_placeholders():
     # Body still present under placeholder column
     assert ws.cell(3, 4).value == "x"
     # Enrichment on the right (single-level path spans header depth)
-    assert ws.cell(1, 5).value == "LGD codes"
-    assert new_rows[0]["LGD codes"] == "DL"
-    assert new_rows[0]["LGD definition"] == "Delhi"
+    assert ws.cell(1, 5).value == "Code (State)"
+    assert new_rows[0]["Code (State)"] == "DL"
+    assert new_rows[0]["Definition (State)"] == "Delhi"
 
 
 def test_dataset_export_table_uses_columns_schema(monkeypatch):

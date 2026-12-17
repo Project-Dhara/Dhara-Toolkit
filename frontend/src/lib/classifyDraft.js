@@ -76,5 +76,9 @@ export function overlayClassifyDraft(serverState, draft, metadataIds) {
       ...(serverState.suggestionSourceStandardId || {}),
       ...(draft.suggestionSourceStandardId || {}),
     },
+    columnSuggestMarker: {
+      ...(serverState.columnSuggestMarker || {}),
+      ...(draft.columnSuggestMarker || {}),
+    },
   }
 }

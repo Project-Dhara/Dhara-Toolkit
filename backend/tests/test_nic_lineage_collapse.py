@@ -332,7 +332,9 @@ def test_exact_hierarchy_gather_all_unique_deepest(monkeypatch):
     )
     index = build_index([_row_extraterritorial()])
     normalized = expand_abbreviations(normalize_text(TITLE))
-    node = _exact_hierarchy_node(index, normalized, source_value=TITLE)
+    from app.services.classification.match_recipe import capture_match_recipe
+
+    node = _exact_hierarchy_node(index, normalized, capture_match_recipe(), source_value=TITLE)
     assert node is not None
     assert str(node.get("code") or node.get("nco_code")) in ("990000",)
     # occupation leaf uses nco_code as code
@@ -352,7 +354,9 @@ def test_exact_hierarchy_section_never_primary(monkeypatch):
     # Actually classify uses occupation first. Call _exact_hierarchy_node with only hierarchy titles.
     normalized = expand_abbreviations(normalize_text(TITLE))
     # Simulate hierarchy-only eligible by using gather path: occupation still merged.
-    node = _exact_hierarchy_node(index, normalized, source_value=TITLE)
+    from app.services.classification.match_recipe import capture_match_recipe
+
+    node = _exact_hierarchy_node(index, normalized, capture_match_recipe(), source_value=TITLE)
     assert node is not None
     assert not nic_is_section_node(node)
 
@@ -371,8 +375,10 @@ def test_e2e_extraterritorial_primary_and_topn(monkeypatch):
     assert not nic_is_section_node(result)
 
     finalized = finalize_review_pick_list(result, scored_pool=None)
+    from app.services.classification.match_recipe import capture_match_recipe
+
     dump = (finalized or {}).get(_DUMP_SUGGEST_KEY) or _build_dump_suggestions(
-        result, None,
+        result, None, capture_match_recipe(),
     )
     dump_codes = {str(x.get("code") or "") for x in dump}
     for banned in ("V", "99", "990", "9900"):
@@ -390,8 +396,10 @@ def test_e2e_scored_pool_filters_section_and_ancestors(monkeypatch):
     items = _chain_items(section_score=1.0, subclass_score=0.95)
     occ = [it for it in items if it["level"] == "occupation"]
     hier = [it for it in items if it["level"] != "occupation"]
+    from app.services.classification.match_recipe import capture_match_recipe
+
     result = _decide_from_pools(
-        occ, hier, normalized=normalize_text(TITLE), source_value=TITLE,
+        occ, hier, capture_match_recipe(), normalized=normalize_text(TITLE), source_value=TITLE,
     )
     assert result is not None
     assert str(result.get("code") or "") == "990000"
@@ -415,7 +423,9 @@ def test_dump_excludes_section_letter(monkeypatch):
         "auto_fill": True,
     }
     pool = _chain_items()
-    dump = _build_dump_suggestions(result, pool)
+    from app.services.classification.match_recipe import capture_match_recipe
+
+    dump = _build_dump_suggestions(result, pool, capture_match_recipe())
     codes = [d["code"] for d in dump]
     assert "V" not in codes
     assert "990000" in codes
@@ -443,7 +453,11 @@ def test_nco_exact_hierarchy_still_shallowest(monkeypatch):
     rows[0]["family_title"] = "Shared Exact Title"
     index = build_index(rows)
     normalized = expand_abbreviations(normalize_text("Shared Exact Title"))
-    node = _exact_hierarchy_node(index, normalized, source_value="Shared Exact Title")
+    from app.services.classification.match_recipe import capture_match_recipe
+
+    node = _exact_hierarchy_node(
+        index, normalized, capture_match_recipe(), source_value="Shared Exact Title",
+    )
     # NCO shallowest unique among levels that have exactly one hit
     assert node is not None
     assert node["level"] in ("group", "family", "subdivision", "division")

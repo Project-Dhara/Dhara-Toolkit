@@ -4,7 +4,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import NcoHierarchy, { classificationLevelLabel } from './NcoHierarchy'
-import { isStandardCode } from '../../../lib/classifyColumns'
+import OfficialSourceLink from './OfficialSourceLink'
+import { isStandardCode, officialClassificationSource } from '../../../lib/classifyColumns'
+import { suggestWaitingCopy, suggestWaitingVisible } from '../../../lib/suggestReload'
 
 /** Merge primary + candidates + alternatives, deduped by code. */
 function candidateList(match) {
@@ -127,19 +129,26 @@ export default function NcoSuggestPanel({
   ncoMatches,
   ncoStage = '',
   ncoProgress = null,
-  ncoWaitingMessage = '',
+  ncoWaitingMessage: _ncoWaitingMessage = '',
   needsStandard = false,
   onGoSettings,
   onFillAiFallback,
   fillAiLoading = false,
   onConfirmPicks,
   onClearPick,
+  restoredPicks,
+  onPicksChange,
   onStopWaiting,
   showStopWaiting = false,
   classificationStandardName = '',
+  classificationStandardKey = '',
 }) {
   // Prefer the catalogue name from the Classify dropdown; avoid bare "classification".
   const standardName = String(classificationStandardName || '').trim() || 'Classification'
+  const officialSource = officialClassificationSource({
+    configKey: classificationStandardKey,
+    name: standardName,
+  })
   const [pendingByValue, setPendingByValue] = useState({})
 
   const matchesKey = useMemo(() => {
@@ -151,9 +160,25 @@ export default function NcoSuggestPanel({
     if (!open) return
     // Seed once per open / new match set. Do not re-seed on every codes edit —
     // clearing a filled row must not wipe other in-progress pending picks.
-    setPendingByValue(seedPendingFromCodes(codes, ncoMatches))
+    const seeded = seedPendingFromCodes(codes, ncoMatches)
+    const restored = restoredPicks && typeof restoredPicks === 'object' ? restoredPicks : {}
+    const next = { ...seeded }
+    Object.entries(restored).forEach(([value, pick]) => {
+      const row = (codes || []).find((item) => item?.value === value)
+      const saved = String(row?.code || '').trim()
+      const pickCode = String(pick?.code || '').trim()
+      if (!pickCode) return
+      if (!saved || saved === '-' || saved === pickCode) next[value] = pick
+    })
+    setPendingByValue(next)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: codes/ncoMatches via matchesKey/open
   }, [open, matchesKey])
+
+  useEffect(() => {
+    if (!open) return
+    onPicksChange?.(pendingByValue)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- persist in-progress picks
+  }, [open, pendingByValue])
 
   useEffect(() => {
     if (!open) return undefined
@@ -188,22 +213,8 @@ export default function NcoSuggestPanel({
     if (clearFilled) onClearPick?.(value)
   }
 
-  const stageCopy = (() => {
-    const stage = String(ncoStage || '').trim()
-    if (stage === 'loading_model') return 'Loading embedding model…'
-    if (stage === 'preparing_index') return `Preparing ${standardName} index…`
-    if (stage === 'matching') {
-      const done = ncoProgress?.done
-      const total = ncoProgress?.total
-      if (total != null && done != null) {
-        return `Matching values… (${done}/${total})`
-      }
-      return 'Matching values…'
-    }
-    if (stage === 'queued') return 'Queued — waiting for the processing service…'
-    if (ncoWaitingMessage) return ncoWaitingMessage
-    return `Matching values to ${standardName}…`
-  })()
+  const stageCopy = suggestWaitingCopy(ncoStage, ncoProgress)
+  const showWaiting = suggestWaitingVisible(ncoLoading)
 
   if (!open || typeof document === 'undefined') return null
 
@@ -220,13 +231,16 @@ export default function NcoSuggestPanel({
       <div className="flex max-h-[min(720px,88vh)] w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-surface shadow-dhara">
         <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
           <div className="min-w-0">
-            <h2 id="nco-preview-title" className="m-0 text-[16px] font-bold text-ink">
-              {standardName} code suggestion
-            </h2>
+            <div className="flex min-w-0 items-center gap-2">
+              <h2 id="nco-preview-title" className="m-0 text-[16px] font-bold text-ink">
+                {standardName} code suggestion
+              </h2>
+              <OfficialSourceLink source={officialSource} />
+            </div>
             <p className="m-0 mt-1 max-w-[40rem] text-[13px] leading-snug text-ink-soft">
               {needsStandard
                 ? 'Matching needs a classification standard selected in Settings. Or fill definitions with AI without classification codes.'
-                : 'Select each code you want to apply (chips or Select to apply), then Confirm. Unselected rows stay blank.'}
+                : 'For discrepancies, kindly refer to the official source via the link above.'}
             </p>
           </div>
           <button
@@ -264,12 +278,9 @@ export default function NcoSuggestPanel({
               )}
             </div>
           )}
-          {ncoLoading && !ncoMatches && (
+          {showWaiting && (
             <div className="text-[13px] text-ink-soft">
               <div>{stageCopy}</div>
-              <div className="mt-1 text-[12px]">
-                First run after app start can take several minutes while the embedding model loads.
-              </div>
               {showStopWaiting && onStopWaiting && (
                 <button
                   type="button"
@@ -281,7 +292,7 @@ export default function NcoSuggestPanel({
               )}
             </div>
           )}
-          {ncoMatches && (
+          {ncoMatches && !showWaiting && (
             <div className="overflow-x-auto rounded-lg border border-[#cfc6b4]">
               <table className="w-full min-w-[560px] table-fixed border-separate border-spacing-0 text-left">
                 <thead>
@@ -546,7 +557,7 @@ export default function NcoSuggestPanel({
           )}
         </div>
 
-        {ncoMatches && !needsStandard && (
+        {ncoMatches && !needsStandard && !showWaiting && (
           <div className="flex flex-none items-center justify-between gap-3 border-t border-line px-5 py-3">
             <span className="text-[12.5px] text-ink-soft">
               {pendingCount

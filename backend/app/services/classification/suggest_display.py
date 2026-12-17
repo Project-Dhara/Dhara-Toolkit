@@ -287,6 +287,7 @@ def filter_scored_for_suggest(
     *,
     primary: Mapping[str, Any] | None = None,
     existing_alts: Sequence[Any] | None = None,
+    recipe: Any = None,
 ) -> list[dict]:
     """Build NIC Suggest picks from the scored pool.
 
@@ -294,17 +295,27 @@ def filter_scored_for_suggest(
     top-10 first (primary's cluster, else any parent+descendant cluster in the
     other top-10 rows), then fill leftover slots to the cap with score-ordered
     floor-passers. Cap defaults to 5.
+
+    Match callers pass the captured recipe. Direct display tests may omit it
+    and read the active standard once for that call.
     """
-    from app.services.classification.nic_scoring import nic_matching_active
-    from app.services.classification.nco_matching import get_active_config
+    if recipe is not None:
+        if not getattr(recipe, "suggest_chip_floors", False):
+            return []
+        config = getattr(recipe, "suggest_config", None)
+        if config is None:
+            return []
+    else:
+        from app.services.classification.nic_scoring import nic_matching_active
+        from app.services.classification.nco_matching import get_active_config
 
-    if not nic_matching_active():
-        return []
+        if not nic_matching_active():
+            return []
 
-    try:
-        config = get_active_config()
-    except Exception:
-        return []
+        try:
+            config = get_active_config()
+        except Exception:
+            return []
 
     pool = [it for it in (scored_pool or []) if isinstance(it, Mapping)]
     # Prefer highest score per code when duplicates appear.

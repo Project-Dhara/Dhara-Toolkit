@@ -94,3 +94,112 @@ def test_sex_code_one_stays_generic_not_nco():
     ])
     assert columns == ["Sex", "Code (Sex)", "Definition (Sex)"]
     assert rows[0]["Code (Sex)"] == "1"
+
+
+def test_manual_typed_catalogue_codes_use_generic_headers():
+    occ_cols, occ_rows = _export("Occupation", [
+        {"value": "Physicist", "code": "2111.0100", "definition": "Physicist, General",
+         "suggest_standard": "manual"},
+    ])
+    assert occ_cols == ["Occupation", "Code (Occupation)", "Definition (Occupation)"]
+    assert occ_rows[0]["Code (Occupation)"] == "2111.0100"
+    assert occ_rows[0]["Definition (Occupation)"] == "Physicist, General"
+
+    ind_cols, ind_rows = _export("Industry", [
+        {"value": "Growing of wheat", "code": "01111", "definition": "Growing of wheat",
+         "suggest_standard": "manual"},
+    ])
+    assert ind_cols == ["Industry", "Code (Industry)", "Definition (Industry)"]
+    assert ind_rows[0]["Code (Industry)"] == "01111"
+
+    dist_cols, dist_rows = _export("District", [
+        {"value": "South", "code": "07", "definition": "South Delhi",
+         "suggest_standard": "manual"},
+    ])
+    assert dist_cols == ["District", "Code (District)", "Definition (District)"]
+    assert dist_rows[0]["Code (District)"] == "07"
+
+
+def test_suggest_markers_keep_branded_headers_after_manual_row_edits():
+    occ_cols, _ = _export("Occupation", [
+        {"value": "Physicist", "code": "2111.0100", "definition": "Physicist, General",
+         "suggest_standard": "nco_2015"},
+        {"value": "Custom", "code": "ZZ-9", "definition": "Steward edit",
+         "suggest_standard": "nco_2015"},
+    ])
+    assert occ_cols == ["Occupation", "NCO 2015 codes", "NCO definition"]
+
+    nic_cols, _ = _export("Industry", [
+        {"value": "Growing of wheat", "code": "01111", "definition": "Growing of wheat",
+         "suggest_standard": "nic_2008"},
+        {"value": "Custom mill", "code": "LOCAL-1", "definition": "Steward edit",
+         "suggest_standard": "nic_2008"},
+    ])
+    assert nic_cols == ["Industry", "NIC 2008 codes", "NIC 2008 definition"]
+
+    dist_cols, _ = _export("District", [
+        {"value": "South", "code": "07", "definition": "South Delhi",
+         "suggest_standard": "lgd"},
+        {"value": "Typed", "code": "99", "definition": "Steward edit",
+         "suggest_standard": "lgd"},
+    ])
+    assert dist_cols == ["District", "LGD codes", "LGD definition"]
+
+    later_cols, _ = _export("Industry", [
+        {"value": "Growing of wheat", "code": "011101", "definition": "Growing of wheat",
+         "suggest_standard": "nic_2025"},
+    ])
+    assert later_cols == ["Industry", "NIC 2025 codes", "NIC 2025 definition"]
+
+
+def test_empty_manual_or_suggest_lists_still_skip_headers():
+    columns, _ = _export("Occupation", [
+        {"value": "Physicist", "code": "", "definition": "", "suggest_standard": "manual"},
+        {"value": "Nurse", "code": "", "definition": "", "suggest_standard": "nco_2015"},
+    ])
+    assert columns == ["Occupation"]
+
+
+def test_unmarked_legacy_lists_keep_current_branded_headers():
+    occ_cols, _ = _export("Occupation", [
+        {"value": "Physicist", "code": "2111.0100", "definition": "Physicist, General"},
+    ])
+    assert occ_cols == ["Occupation", "NCO 2015 codes", "NCO definition"]
+    ind_cols, _ = _export("Industry", [
+        {"value": "Growing of wheat", "code": "01111", "definition": "Growing of wheat"},
+    ])
+    assert ind_cols == ["Industry", "NIC 2008 codes", "NIC 2008 definition"]
+    dist_cols, _ = _export("District", [
+        {"value": "South", "code": "07", "definition": "South Delhi"},
+    ])
+    # One value misses the LGD keep bar. Filled-code NIC branding still applies.
+    assert dist_cols == ["District", "NIC 2008 codes", "NIC 2008 definition"]
+
+
+def test_mixed_markers_use_majority_then_suggest_tie_break():
+    majority_cols, _ = _export("Occupation", [
+        {"value": "A", "code": "2111.0100", "definition": "A", "suggest_standard": "manual"},
+        {"value": "B", "code": "2111.0100", "definition": "B", "suggest_standard": "manual"},
+        {"value": "C", "code": "2111.0100", "definition": "C", "suggest_standard": "nco_2015"},
+    ])
+    assert majority_cols == ["Occupation", "Code (Occupation)", "Definition (Occupation)"]
+
+    tie_cols, _ = _export("Occupation", [
+        {"value": "A", "code": "2111.0100", "definition": "A", "suggest_standard": "manual"},
+        {"value": "B", "code": "2111.0100", "definition": "B", "suggest_standard": "nco_2015"},
+    ])
+    assert tie_cols == ["Occupation", "NCO 2015 codes", "NCO definition"]
+
+    order_cols, _ = _export("Industry", [
+        {"value": "A", "code": "01111", "definition": "A", "suggest_standard": "nic_2025"},
+        {"value": "B", "code": "01111", "definition": "B", "suggest_standard": "nic_2008"},
+    ])
+    assert order_cols == ["Industry", "NIC 2025 codes", "NIC 2025 definition"]
+
+
+def test_invalid_suggest_standard_is_ignored():
+    columns, _ = _export("Occupation", [
+        {"value": "Physicist", "code": "2111.0100", "definition": "Physicist, General",
+         "suggest_standard": "not-a-standard"},
+    ])
+    assert columns == ["Occupation", "NCO 2015 codes", "NCO definition"]

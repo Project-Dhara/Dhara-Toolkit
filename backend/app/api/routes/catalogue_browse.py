@@ -198,7 +198,14 @@ async def get_classifications(metadata_id: str, user_email: str = Depends(requir
         raise HTTPException(500, f"Failed to load classifications: {e}")
     if columns is None:
         raise HTTPException(404, f"No metadata group found for {metadata_id}")
-    return {"columns": columns, "title_place_names": title_place_names}
+    from app.services.classification.lgd_column_probe import title_place_lgd_payload
+    place_probe = title_place_lgd_payload(title_place_names)
+    return {
+        "columns": columns,
+        "title_place_names": place_probe["title_place_names"],
+        "title_place_name_hits": place_probe["title_place_name_hits"],
+        "title_place_lgd": place_probe["title_place_lgd"],
+    }
 
 
 @router.get("/api/catalogue/classifications/recent")

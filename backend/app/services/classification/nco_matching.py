@@ -1102,6 +1102,49 @@ def match_occupations(conn, occupation_texts, extractor=None, shortlist_size=16,
     )
 
     del shortlist_size  # hybrid retrieval uses a fixed shortlist
+    from app.services.classification.nco_embedder import touch_embedder_used
+    from app.services.classification.nco_match_lock import MATCH_LOCK, match_section
+
+    touch_embedder_used()
+    from app.services.classification.match_recipe import capture_match_recipe
+
+    with MATCH_LOCK:
+        with match_section():
+            # Working set is already loaded by the caller. Freeze that standard once.
+            recipe = capture_match_recipe()
+            return _match_occupations_locked(
+                conn,
+                occupation_texts,
+                extractor=extractor,
+                context=context,
+                recipe=recipe,
+                expand_abbreviations=expand_abbreviations,
+                finalize_review_pick_list=finalize_review_pick_list,
+                get_index=get_index,
+                load_enrichment_aliases=load_enrichment_aliases,
+                normalize_text=normalize_text,
+                rank_occupation=rank_occupation,
+            )
+
+
+def _match_occupations_locked(
+    conn,
+    occupation_texts,
+    extractor=None,
+    context=None,
+    recipe=None,
+    *,
+    expand_abbreviations,
+    finalize_review_pick_list,
+    get_index,
+    load_enrichment_aliases,
+    normalize_text,
+    rank_occupation,
+):
+    if recipe is None:
+        from app.services.classification.match_recipe import capture_match_recipe
+
+        recipe = capture_match_recipe()
     results = {}
     pending = []
     rows = None
@@ -1162,15 +1205,15 @@ def match_occupations(conn, occupation_texts, extractor=None, shortlist_size=16,
         if not index:
             results[text] = None
             continue
-        ranked = rank_occupation(label, index, context=context)
+        ranked = rank_occupation(label, index, context=context, recipe=recipe)
         if ranked:
             ranked = validate_and_rebuild_hierarchy(ranked, conn=conn)
             # Re-attach multi-pick after hierarchy rebuild (candidates survive,
             # but thin review rows still get primary+alternatives chips).
-            ranked = finalize_review_pick_list(ranked)
+            ranked = finalize_review_pick_list(ranked, recipe=recipe)
             # Finalize may rebuild candidates from pipeline slot names — remap
             # NIC levels at the boundary without touching scores/ranking.
-            ranked = apply_canonical_levels_to_match(ranked)
+            ranked = apply_canonical_levels_to_match(ranked, config=recipe.suggest_config)
         if ranked and ranked.pop("needs_llm", False):
             pending.append((text, ranked))
         else:
@@ -1186,11 +1229,13 @@ def match_occupations(conn, occupation_texts, extractor=None, shortlist_size=16,
             llm_budget -= 1
             confirmed = _llm_confirm(extractor, str(text), ranked, conn=conn)
             results[text] = apply_canonical_levels_to_match(
-                finalize_review_pick_list(confirmed)
+                finalize_review_pick_list(confirmed, recipe=recipe),
+                config=recipe.suggest_config,
             )
         else:
             results[text] = apply_canonical_levels_to_match(
-                finalize_review_pick_list(ranked)
+                finalize_review_pick_list(ranked, recipe=recipe),
+                config=recipe.suggest_config,
             )
     return results
 
