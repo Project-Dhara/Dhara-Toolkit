@@ -6,6 +6,6 @@ status: known_fail
 source: Team functional-testing folder (DHARA Toolkit Functional testing data)
 expect:
   min_tables: 1
-reason: No tables are extracted from this report.
+reason: 'No tables are extracted from this report (its tables have no ruling lines). Issue #160.'
 known_issues:
 - 'Team testing verdict (Dec 2026): Incorrect, no tables extracted.'

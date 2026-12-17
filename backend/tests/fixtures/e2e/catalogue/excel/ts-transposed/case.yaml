@@ -9,7 +9,6 @@ expect:
   shapes:
   - - 8
     - 7
-reason: A transposed record table (fields as rows, people as columns) is split into a 1-row and a 4-row
-  table, and rows are lost.
+reason: 'A transposed record table (fields as rows, people as columns) is split into a 1-row and a 4-row table, and rows are lost. Issue #159.'
 known_issues:
 - 'Team testing verdict (Dec 2026): structure and cell content incorrect.'

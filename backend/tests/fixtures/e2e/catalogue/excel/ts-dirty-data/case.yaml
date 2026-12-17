@@ -15,6 +15,6 @@ expect:
     - zenith.com
     - '0.2'
 reason: 'Values are shifted against their IDs: C001''s details appear on the C002 row and the C001 row
-  is blank (silent data corruption).'
+  is blank (silent data corruption). Issue #158.'
 known_issues:
 - Not in the team's testing sheet; found by this suite (Dec 2026).

@@ -21,6 +21,6 @@ known_issues:
 - 'Extraction time grows faster than the row count (local, Dec 2026: 12k rows in total
   3 s, 10.5k 17 s, 26k 74 s; the full 250k-row file had not left the ingest stage after
   15 minutes). This case keeps the first and last rows of both sheets so lost or shifted
-  rows show up.'
+  rows show up. Issue #157.'
 notes: Datetimes are written the way the catalogue displays them (Excel's h:mm:ss, no
   leading zero on the hour).

@@ -1,5 +1,5 @@
 {
-  "_about": "Ratchet for tests/test_nic_eval_metrics.py and the NIC e2e test. level_hit_min: positives that must land on the expected code AT the expected level (exact counts from the Dec 2026 sweep). known_wrong_auto_fills: positives the matcher currently auto-fills with a wrong-level or wrong code; any other wrong auto-fill fails, and fixing one of these fails too until it is removed here. Raise level_hit_min when the matcher improves; never lower it without a written reason in the PR.",
+  "_about": "Ratchet for tests/test_nic_eval_metrics.py and the NIC e2e test. level_hit_min: positives that must land on the expected code AT the expected level (exact counts from the Dec 2026 sweep). known_wrong_auto_fills: positives the matcher currently auto-fills with a wrong-level or wrong code; any other wrong auto-fill fails, and fixing one of these fails too until it is removed here. Raise level_hit_min when the matcher improves; never lower it without a written reason in the PR. The nic_2025 wrong auto-fills are tracked in issue #163.",
   "nic_2025": {
     "level_hit_min": 225,
     "known_wrong_auto_fills": [

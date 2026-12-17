@@ -7,6 +7,6 @@ source: Team functional-testing folder (DHARA Toolkit Functional testing data); 
 checks:
 - hindi_converted
 reason: 'Legacy-font .xlsx is not converted: normalize_excel_upload only handles .xls, so Chanakya/Kruti
-  Dev text reaches the catalogue as Latin-1 glyph soup.'
+  Dev text reaches the catalogue as Latin-1 glyph soup. Issue #161.'
 known_issues:
 - 'Known unsupported case named in ticket #147.'
