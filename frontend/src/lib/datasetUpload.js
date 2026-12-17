@@ -17,7 +17,7 @@ export function datasetSourceKind(name) {
 }
 
 /** True when the legacy single-PDF upload path should be used (exactly one PDF, nothing else). */
-export function useSinglePdfUpload(files) {
+export function isSinglePdfUpload(files) {
   return files?.length === 1 && /\.pdf$/i.test(files[0]?.name || '')
 }
 
