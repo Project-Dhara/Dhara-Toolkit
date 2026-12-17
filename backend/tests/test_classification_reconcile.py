@@ -237,6 +237,23 @@ def test_normalize_code_entry_passes_origin_through():
     assert plain == {"code": "1", "value": "A", "definition": None}
 
 
+def test_normalize_code_entry_passes_suggest_standard_through():
+    entry = _normalize_code_entry({
+        "code": "2111.0100",
+        "value": "Physicist",
+        "definition": "Physicist, General",
+        "suggest_standard": "nco_2015",
+    })
+    assert entry["suggest_standard"] == "nco_2015"
+    saved = carry_origin_on_save(
+        [{"code": "", "value": "Physicist", "definition": None, "origin": "table"}],
+        [{"code": "2111.0100", "value": "Physicist", "definition": "Physicist, General",
+          "suggest_standard": "nco_2015"}],
+    )
+    assert saved[0]["suggest_standard"] == "nco_2015"
+    assert saved[0]["origin"] == "table"
+
+
 def test_classify_save_carries_origin_and_tags_new_values_steward():
     stored = [{"code": "", "value": "A", "definition": None, "origin": "table"}]
     incoming = [

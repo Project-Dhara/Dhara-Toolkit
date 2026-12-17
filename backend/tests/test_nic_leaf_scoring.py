@@ -55,18 +55,24 @@ def _score_leaf(index, query: str):
     normalized = expand_abbreviations(normalize_text(query))
     qset = set(_tokens(normalized))
     shortlist = [(0, [{"method": "exact", "rank": 1, "score": 1.0}])]
+    from app.services.classification.match_recipe import capture_match_recipe
+
     return _score_pool(
-        index, normalized, qset, shortlist, {}, 0.0, {}, set(), False,
+        index, normalized, qset, shortlist, {}, 0.0, {}, set(), False, capture_match_recipe(),
     )
 
 
-def test_nic_class_weights_match_pipeline_family_numerically():
-    """Sanity: current NIC class table equals _LEVEL_WEIGHTS['family'] (can drift)."""
-    family = _LEVEL_WEIGHTS["family"]
+def test_nic_class_weights_match_nic_slot_table():
+    """NIC class weights stay on the NIC table, not the restored NCO family table."""
+    from app.services.classification.nco_pipeline import _NIC_SLOT_WEIGHTS
+
+    family = _NIC_SLOT_WEIGHTS["family"]
     for cfg in (NIC_2008, NIC_2025):
         klass = cfg.weights["class"]
         for key in ("semantic", "rerank", "lexical", "context", "hierarchy"):
             assert klass[key] == family[key]
+    assert _LEVEL_WEIGHTS["family"]["semantic"] == 0.15
+    assert _LEVEL_WEIGHTS["family"]["lexical"] == 0.35
 
 
 def test_nic_leaf_combine_weights_matches_active_class_config(monkeypatch):
@@ -100,17 +106,24 @@ def test_nic_leaf_combine_weights_none_when_class_missing(monkeypatch, caplog):
     assert "weights['class']" in caplog.text or "class" in caplog.text.lower()
 
 
-def test_combine_override_renormalizes_without_alias():
+def test_combine_override_renormalizes_without_alias(monkeypatch):
+    from app.services.classification.match_recipe import capture_match_recipe
+
+    monkeypatch.setattr(
+        "app.services.classification.nco_matching.get_active_config",
+        lambda: NIC_2025,
+    )
+    recipe = capture_match_recipe()
     signals = {
         "semantic": 0.4, "rerank": 0.5, "lexical": 0.6,
         "alias": 0.0, "context": 0.0, "hierarchy": 0.2,
     }
-    occ = _combine(signals, False, True, level="occupation")
+    occ = _combine(signals, False, True, level="occupation", recipe=recipe)
     klass = _combine(
         signals, False, True, level="family", weights=dict(NIC_2025.weights["class"]),
     )
     assert occ != klass
-    fam = _combine(signals, False, True, level="family")
+    fam = _combine(signals, False, True, level="family", recipe=recipe)
     assert abs(klass - fam) < 1e-12
 
 
@@ -234,9 +247,11 @@ def test_semantic_identity_from_leaf_index(monkeypatch):
     semantic_scores = {0: 0.77}
     normalized = expand_abbreviations(normalize_text("unique leaf embedding title xyz"))
     qset = set(_tokens(normalized))
+    from app.services.classification.match_recipe import capture_match_recipe
+
     scored = _score_pool(
         index, normalized, qset, [(0, [{"method": "tfidf", "rank": 1, "score": 0.5}])],
-        {}, 0.0, semantic_scores, set(), False,
+        {}, 0.0, semantic_scores, set(), False, capture_match_recipe(),
     )
     assert scored[0]["semantic"] == 0.77
     assert scored[0]["signals"]["semantic"] == 0.77
@@ -273,8 +288,10 @@ def test_unrelated_subclass_does_not_mirror_parent_class(monkeypatch):
         (0, [{"method": "exact", "rank": 1, "score": 1.0}]),
         (1, [{"method": "fuzzy", "rank": 2, "score": 0.2}]),
     ]
+    from app.services.classification.match_recipe import capture_match_recipe
+
     scored = _score_pool(
-        index, normalized, qset, shortlist, {}, 0.0, {}, set(), False,
+        index, normalized, qset, shortlist, {}, 0.0, {}, set(), False, capture_match_recipe(),
     )
     by_code = {item["code"]: item for item in scored}
     assert by_code["822000"]["score"] > by_code["01111"]["score"]
@@ -297,6 +314,8 @@ def test_hierarchy_class_regression_unchanged_vs_family_combine(monkeypatch):
     query = "activities of call centres"
     normalized = expand_abbreviations(normalize_text(query))
     qset = set(_tokens(normalized))
+    from app.services.classification.match_recipe import capture_match_recipe
+
     scored = _score_pool(
         hierarchy,
         normalized,
@@ -307,9 +326,10 @@ def test_hierarchy_class_regression_unchanged_vs_family_combine(monkeypatch):
         {},
         set(),
         False,
+        capture_match_recipe(),
     )
     item = scored[0]
-    expected = _combine(item["signals"], False, True, level="family")
+    expected = _combine(item["signals"], False, True, level="family", recipe=capture_match_recipe())
     title_tokens = hierarchy["docs"][idx]["title_tokens"]
     if qset and title_tokens and title_tokens <= qset:
         expected = min(1.0, expected + 0.04)
@@ -356,6 +376,8 @@ def test_call_centre_diagnostic_records_signals_no_required_delta(monkeypatch):
     )
     normalized = expand_abbreviations(normalize_text(query))
     qset = set(_tokens(normalized))
+    from app.services.classification.match_recipe import capture_match_recipe
+
     class_item = _score_pool(
         hierarchy,
         normalized,
@@ -366,8 +388,11 @@ def test_call_centre_diagnostic_records_signals_no_required_delta(monkeypatch):
         {},
         set(),
         False,
+        capture_match_recipe(),
     )[0]
-    class_expected = _combine(class_item["signals"], False, True, level="family")
+    class_expected = _combine(
+        class_item["signals"], False, True, level="family", recipe=capture_match_recipe(),
+    )
     fam_tokens = hierarchy["docs"][family_idx]["title_tokens"]
     if qset and fam_tokens and fam_tokens <= qset:
         class_expected = min(1.0, class_expected + 0.04)

@@ -106,7 +106,9 @@ def test_build_dump_suggestions_includes_signals_from_pool(monkeypatch):
             "doc": {"row": {}},
         },
     ]
-    dump = _build_dump_suggestions(result, pool)
+    from app.services.classification.match_recipe import capture_match_recipe
+
+    dump = _build_dump_suggestions(result, pool, capture_match_recipe())
     assert dump
     by_code = {d["code"]: d for d in dump}
     assert by_code["465302"]["semantic"] == 0.7

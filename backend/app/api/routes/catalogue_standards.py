@@ -361,20 +361,24 @@ async def match_nco(
     from app.services.classification.match_errors import http_exception_from_match_failure
 
     def _run():
-        with session_scope() as session:
-            conn = dbapi_connection(session)
-            if standard_id is not None:
-                load_classification_standard_for_matching(conn, int(standard_id))
-            else:
-                ensure_classification_standard_loaded(conn)
-            matches = _nco.match_occupations(
-                conn,
-                unique,
-                extractor=extractor,
-                context=context,
-            )
-            status = retrieval_status()
-            return matches, status
+        from app.services.classification.nco_match_lock import MATCH_LOCK
+
+        # Hold the shared lock from working-set load through match/persist.
+        with MATCH_LOCK:
+            with session_scope() as session:
+                conn = dbapi_connection(session)
+                if standard_id is not None:
+                    load_classification_standard_for_matching(conn, int(standard_id))
+                else:
+                    ensure_classification_standard_loaded(conn)
+                matches = _nco.match_occupations(
+                    conn,
+                    unique,
+                    extractor=extractor,
+                    context=context,
+                )
+                status = retrieval_status()
+                return matches, status
 
     try:
         matches, status = await asyncio.to_thread(_run)

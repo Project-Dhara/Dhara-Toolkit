@@ -8,13 +8,21 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   cloneCodeRows,
+  collapseEquivalentColumns,
   columnOffersClassificationSuggest,
   columnOffersClassifyChip,
+  columnOffersLgdSuggest,
   isIndustryColumn,
   isIndustryDisplayColumn,
   isOccupationColumn,
+  lgdFlagsFromNameHits,
   isStandardCode,
+  mergeCodeLists,
+  officialClassificationSource,
+  resolveSuggestStandardForSave,
+  stampSuggestStandard,
   standardsForSuggestPicker,
+  winningSuggestStandard,
 } from './classifyColumns.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -29,7 +37,7 @@ for (const c of fixture.cases) {
   assert.equal(isOccupationColumn(c.header), c.occupation, `occupation: ${c.header}`)
 }
 
-// isIndustryColumn (Suggest availability) is unchanged for these headers.
+// isIndustryColumn remains a header helper; Suggest availability now follows flags.
 assert.equal(isIndustryColumn('Industry'), true)
 assert.equal(isIndustryColumn('Economic activity'), true)
 assert.equal(isIndustryColumn('Activity'), true)
@@ -37,9 +45,10 @@ assert.equal(isIndustryColumn('NIC code description'), true)
 
 const codes = (...values) => values.map((value) => ({ code: '', value, definition: '' }))
 
-// Industry header with zero hits is displayed; no auto-selected standard.
+// Industry header with zero hits is hidden; no auto-selected standard.
 const industry = { name: 'Industry', codes: codes('Food', 'Paper'), matchable: false, suggest_candidates: [], best_hits: 0 }
-assert.equal(columnOffersClassifyChip(industry), true)
+assert.equal(columnOffersClassifyChip(industry), false)
+assert.equal(columnOffersClassificationSuggest(industry.name, industry), false)
 
 // Partial-hit Description column: displayed; Suggest only via partial_candidates.
 const description = {
@@ -73,9 +82,35 @@ const sex = { name: 'Sex', codes: codes('Male', 'Female'), matchable: false, sug
 const age = { name: 'Age group', codes: codes('0-4', '5-9'), matchable: false, suggest_candidates: [], best_hits: 0, partial_candidates: [] }
 assert.equal(columnOffersClassifyChip(sex), false)
 assert.equal(columnOffersClassifyChip(age), false)
-// Payloads without the new probe fields behave as before.
+// Missing flags hide the chip. Header names are not a keep shortcut.
 assert.equal(columnOffersClassifyChip({ name: 'Sex', codes: codes('M', 'F'), matchable: false, suggest_candidates: [] }), false)
-assert.equal(columnOffersClassifyChip({ name: 'Occupation', codes: codes('Clerk', 'Driver'), matchable: false, suggest_candidates: [] }), true)
+assert.equal(columnOffersClassifyChip({ name: 'Occupation', codes: codes('Clerk', 'Driver'), matchable: false, suggest_candidates: [] }), false)
+assert.equal(columnOffersClassifyChip({ name: 'Occupation', codes: codes('Clerk', 'Driver') }), false)
+assert.equal(columnOffersClassifyChip({ name: 'Territory', codes: codes('Delhi', 'Kerala') }), false)
+const territory = { name: 'Territory', codes: codes('Delhi', 'Kerala'), lgd_matchable: true, matchable: false, suggest_candidates: [], best_hits: 0 }
+assert.equal(columnOffersClassifyChip(territory), true)
+assert.equal(columnOffersLgdSuggest(territory), true)
+// In-session value replace does not drop the loaded flags.
+assert.equal(columnOffersClassifyChip({ ...territory, codes: codes('A', 'B', 'C') }), true)
+assert.equal(columnOffersLgdSuggest({ ...territory, codes: codes('A', 'B', 'C') }), true)
+assert.equal(columnOffersLgdSuggest({ name: 'Territory', codes: codes('Delhi', 'Kerala') }), false)
+assert.deepEqual(
+  lgdFlagsFromNameHits(['West', 'East', 'west'], { west: true, east: true }),
+  { lgd_matchable: true, lgd_hits: 2, lgd_hit_rate: 1 },
+)
+assert.equal(lgdFlagsFromNameHits(['West'], { west: true }).lgd_matchable, false)
+assert.equal(
+  collapseEquivalentColumns([
+    { name: 'Territory', codes: codes('Delhi', 'Kerala'), lgd_matchable: true },
+  ])[0].lgd_matchable,
+  true,
+)
+assert.equal(
+  collapseEquivalentColumns([
+    { name: 'Territory', codes: codes('Delhi', 'Kerala') },
+  ]).length,
+  0,
+)
 
 // Picker: occupation columns still get every catalogue (earlier fix).
 const usable = [
@@ -105,6 +140,75 @@ assert.deepEqual(
   cloneCodeRows([{ code: '32', value: 'Other manufacturing', definition: 'x', origin: 'steward', in_current_data: false }]),
   [{ code: '32', value: 'Other manufacturing', definition: 'x', origin: 'steward', in_current_data: false }],
 )
+assert.deepEqual(
+  cloneCodeRows([{ code: '2111.0100', value: 'Physicist', definition: 'Physicist, General', suggest_standard: 'nco_2015' }]),
+  [{ code: '2111.0100', value: 'Physicist', definition: 'Physicist, General', suggest_standard: 'nco_2015' }],
+)
+assert.deepEqual(
+  cloneCodeRows([{ code: 'asd', value: 'A', definition: 'd', suggest_standard: 'not-a-standard' }]),
+  [{ code: 'asd', value: 'A', definition: 'd' }],
+)
+assert.equal(
+  mergeCodeLists([
+    [{ code: '1', value: 'A', definition: 'd' }],
+    [{ code: '1', value: 'A', definition: 'd', suggest_standard: 'nic_2008' }],
+  ])[0].suggest_standard,
+  'nic_2008',
+)
+
+const occupationRows = [{ code: '2111.0100', value: 'Physicist', definition: 'Physicist, General' }]
+assert.equal(resolveSuggestStandardForSave({
+  rows: occupationRows,
+  savedRows: occupationRows,
+  lastSuggestMarker: '',
+}), '')
+assert.equal(resolveSuggestStandardForSave({
+  rows: [{ ...occupationRows[0], code: '2111.0100' }],
+  savedRows: [{ code: '', value: 'Physicist', definition: '' }],
+  lastSuggestMarker: '',
+}), 'manual')
+assert.equal(resolveSuggestStandardForSave({
+  rows: [{ ...occupationRows[0], definition: 'Edited' }],
+  savedRows: [{ ...occupationRows[0], suggest_standard: 'nco_2015' }],
+  lastSuggestMarker: '',
+}), 'nco_2015')
+assert.equal(resolveSuggestStandardForSave({
+  rows: occupationRows,
+  savedRows: [{ ...occupationRows[0], suggest_standard: 'nic_2008' }],
+  lastSuggestMarker: 'nic_2025',
+}), 'nic_2025')
+assert.equal(resolveSuggestStandardForSave({
+  rows: [{ ...occupationRows[0], suggest_standard: 'manual' }],
+  savedRows: [{ ...occupationRows[0], suggest_standard: 'lgd' }],
+  lastSuggestMarker: '',
+}), 'lgd')
+assert.deepEqual(
+  stampSuggestStandard(
+    [
+      { code: '9', value: 'West', definition: 'West' },
+      { code: '78', value: 'East', definition: 'East' },
+    ],
+    'lgd',
+  ).map((row) => row.suggest_standard),
+  ['lgd', 'lgd'],
+)
+assert.equal(winningSuggestStandard([
+  { suggest_standard: 'manual' },
+  { suggest_standard: 'nco_2015' },
+]), 'nco_2015')
+assert.equal(winningSuggestStandard([
+  { suggest_standard: 'nic_2008' },
+  { suggest_standard: 'nic_2025' },
+]), 'nic_2008')
+assert.equal(winningSuggestStandard([
+  { suggest_standard: 'manual' },
+  { suggest_standard: 'manual' },
+  { suggest_standard: 'nco_2015' },
+]), 'manual')
+assert.equal(winningSuggestStandard([
+  { suggest_standard: 'bogus' },
+  { suggest_standard: 'manual' },
+]), 'manual')
 
 // Standard codes: every NCO shape accepted before, plus NIC subclass/section.
 for (const code of ['1', '21', '721', '7212', '7212.0100', '01111', '011101', 'A', 'U', 'V']) {
@@ -113,5 +217,18 @@ for (const code of ['1', '21', '721', '7212', '7212.0100', '01111', '011101', 'A
 for (const code of ['', '-', '—', '0111111', 'W', 'a', 'AB', '12a', 'Growing of wheat', '01111.5']) {
   assert.equal(isStandardCode(code), false, code)
 }
+
+assert.equal(
+  officialClassificationSource({ configKey: 'nic_2008' })?.href,
+  'https://www.mospi.gov.in/uploads/documents/publicDocuments/1760616645687-nic_2008_17apr09.pdf',
+)
+assert.equal(
+  officialClassificationSource({ configKey: 'nic_2025', name: 'NIC 2008' })?.href,
+  'https://www.mospi.gov.in/uploads/publications_reports/publications_reports1763457214315_c3e5d4f3-8e25-4775-85e3-ad42d571652f_NIC_2025_Final.pdf',
+)
+assert.equal(officialClassificationSource({ name: 'NCO 2015' })?.key, 'nco_2015')
+assert.equal(officialClassificationSource({ configKey: 'lgd' })?.href, 'https://lgdirectory.gov.in/')
+assert.equal(officialClassificationSource({ configKey: 'custom_list', name: 'NIC 2008' }), null)
+assert.equal(officialClassificationSource({ name: 'My uploaded list' }), null)
 
 console.log('classifyColumns.test.mjs: ok')

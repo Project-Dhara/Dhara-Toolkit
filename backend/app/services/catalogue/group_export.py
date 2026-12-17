@@ -148,21 +148,8 @@ def _lookup_maps(classifications: dict) -> dict[str, dict[str, tuple[str, str]]]
     return out
 
 
-# Mirror frontend/src/lib/classifyColumns.js occupation / LGD *name* heuristics.
-# Do not treat bare "Agency" as LGD here — Suggest LGD in the UI is value-aware;
-# export still uses classic geo headers only for the "LGD codes" column title.
+# Occupation / industry header helpers still drive NCO/NIC export branding.
 _OCCUPATION_ID_TOKENS = frozenset({"id", "code", "number", "no", "num", "key"})
-_LGD_ID_TOKENS = frozenset({"id", "code", "number", "no", "num", "key"})
-_LGD_NAME_RE = re.compile(
-    r"(?:^|_)(?:state|district|sub[_\s-]?districts?|tehsils?|taluks?|blocks?|"
-    r"villages?|wards?|local[_\s-]?bod(?:y|ies)|municipalit(?:y|ies)|"
-    r"corporations?|cantonments?|panchayats?|lgd)(?:_|$)",
-    re.IGNORECASE,
-)
-_LGD_GEO_TOKEN_RE = re.compile(
-    r"^(?:state|district|subdistrict|tehsil|taluk|block|village|ward|"
-    r"municipality|corporation|cantonment|panchayat|lgd)$"
-)
 
 NCO_CODE_HEADER = "NCO 2015 codes"
 NCO_DEF_HEADER = "NCO definition"
@@ -170,6 +157,14 @@ LGD_CODE_HEADER = "LGD codes"
 LGD_DEF_HEADER = "LGD definition"
 GENERIC_CODE_HEADER = "Code"
 GENERIC_DEF_HEADER = "Definition"
+_SUGGEST_CATALOGUE_MARKERS = frozenset({"nco_2015", "nic_2008", "nic_2025", "lgd"})
+_SUGGEST_STANDARD_MARKERS = _SUGGEST_CATALOGUE_MARKERS | {"manual"}
+_SUGGEST_MARKER_HEADERS = {
+    "nco_2015": (NCO_CODE_HEADER, NCO_DEF_HEADER),
+    "nic_2008": ("NIC 2008 codes", "NIC 2008 definition"),
+    "nic_2025": ("NIC 2025 codes", "NIC 2025 definition"),
+    "lgd": (LGD_CODE_HEADER, LGD_DEF_HEADER),
+}
 
 
 def _normalize_classif_col_key(name: str) -> str:
@@ -199,28 +194,6 @@ def _is_industry_column(name: str) -> bool:
         return True
     tokens = [t for t in re.split(r"[^a-z0-9]+", raw.lower()) if t]
     return any(t in {"industry", "industries", "activity", "activities", "nic"} for t in tokens)
-
-
-def _is_lgd_column(name: str) -> bool:
-    raw = str(name or "").strip()
-    if not raw:
-        return False
-    if _is_occupation_column(raw) or _is_industry_column(raw):
-        return False
-    if re.search(r"lgd", raw, re.IGNORECASE):
-        return True
-    underscored = re.sub(r"\s+", "_", raw)
-    if not _LGD_NAME_RE.search(raw) and not _LGD_NAME_RE.search(underscored):
-        return False
-    tokens = [t for t in re.split(r"[^a-z0-9]+", raw.lower()) if t]
-    if len(tokens) <= 2 and any(t in _LGD_ID_TOKENS for t in tokens):
-        geo = any(
-            _LGD_GEO_TOKEN_RE.match(t) or t in {"local", "body", "bodies"}
-            for t in tokens
-        )
-        if geo and any(t in _LGD_ID_TOKENS for t in tokens):
-            return False
-    return True
 
 
 def _active_classification_headers() -> tuple[str, str]:
@@ -340,7 +313,6 @@ def _is_classification_column(name: str) -> bool:
 # else the active standard.
 STANDARD_COLUMN_HEADERS: tuple[tuple[Any, str, str], ...] = (
     (_is_classification_column, NCO_CODE_HEADER, NCO_DEF_HEADER),
-    (_is_lgd_column, LGD_CODE_HEADER, LGD_DEF_HEADER),
 )
 
 
@@ -363,6 +335,37 @@ def _is_standard_column(col: str) -> bool:
 def _generic_bracket_headers(col: str) -> tuple[str, str]:
     leaf = str(col or "").strip() or "column"
     return f"{GENERIC_CODE_HEADER} ({leaf})", f"{GENERIC_DEF_HEADER} ({leaf})"
+
+
+def _normalize_suggest_standard(value: Any) -> str:
+    key = str(value or "").strip().lower()
+    return key if key in _SUGGEST_STANDARD_MARKERS else ""
+
+
+def _winning_suggest_standard(codes: Any) -> str:
+    """Most common valid marker. Suggest beats manual; stored order breaks Suggest ties."""
+    counts: dict[str, int] = {}
+    first_index: dict[str, int] = {}
+    for index, entry in enumerate(_normalize_classification_values(codes)):
+        marker = _normalize_suggest_standard(
+            entry.get("suggest_standard") if isinstance(entry, dict) else ""
+        )
+        if not marker:
+            continue
+        counts[marker] = counts.get(marker, 0) + 1
+        first_index.setdefault(marker, index)
+    if not counts:
+        return ""
+    best = max(counts.values())
+    tied = [marker for marker, count in counts.items() if count == best]
+    suggest_tied = [marker for marker in tied if marker != "manual"]
+    if suggest_tied:
+        return min(suggest_tied, key=lambda marker: first_index[marker])
+    return "manual"
+
+
+def _headers_for_suggest_marker(marker: str) -> Optional[tuple[str, str]]:
+    return _SUGGEST_MARKER_HEADERS.get(marker)
 
 
 def _unique_header(base: str, taken: set[str]) -> str:
@@ -392,6 +395,17 @@ def _lookups_by_norm(
     return out
 
 
+def _codes_by_norm(classifications: dict) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    if not isinstance(classifications, dict):
+        return out
+    for name, codes in classifications.items():
+        nk = _normalize_classif_col_key(name)
+        if nk and nk not in out:
+            out[nk] = codes
+    return out
+
+
 def _classified_table_cols(
     columns: list[str],
     lookups_by_norm: dict[str, dict[str, tuple[str, str]]],
@@ -404,11 +418,23 @@ def _classified_table_cols(
     return out
 
 
+def _unmarked_lgd_from_values(codes: Any) -> bool:
+    """True when raw stored labels pass the shared LGD chip probe."""
+    try:
+        from app.services.classification.lgd_column_probe import (
+            probe_lgd_column_values,
+        )
+        return bool(probe_lgd_column_values(codes).get("lgd_matchable"))
+    except Exception:
+        return False
+
+
 def _preferred_pair_bases(
     col: str,
     *,
     bracket_generics: bool = True,
     mapping: Optional[dict[str, tuple[str, str]]] = None,
+    codes: Any = None,
 ) -> tuple[str, str]:
     """Preferred Code/Definition header bases before uniquify.
 
@@ -418,11 +444,23 @@ def _preferred_pair_bases(
 
     Column leaf names that are not Industry/Occupation (e.g. ``Description``) still
     get NIC/NCO branded headers when the filled codes match a bundled standard.
+
+    A stored ``suggest_standard`` marker overrides that legacy branding:
+    Suggest markers keep the matching branded headers, ``manual`` uses generic
+    headers. Unmarked LGD branding uses the shared value probe, not the header.
     """
     _ = bracket_generics
+    marker = _winning_suggest_standard(codes)
+    if marker == "manual":
+        return _generic_bracket_headers(col)
+    marked = _headers_for_suggest_marker(marker)
+    if marked:
+        return marked
     std = _standard_headers_for(col, mapping)
     if std:
         return std
+    if _unmarked_lgd_from_values(codes):
+        return LGD_CODE_HEADER, LGD_DEF_HEADER
     # Codes may belong to NIC/NCO even when the leaf is not named Industry/Occupation.
     from_codes = _classification_headers_from_codes(mapping)
     if from_codes:
@@ -491,6 +529,7 @@ def append_code_definition_columns(
     an integrated standard; otherwise ``Code ({col})`` / ``Definition ({col})``.
     """
     lookups_by_norm = _lookups_by_norm(classifications)
+    codes_by_norm = _codes_by_norm(classifications)
     if not lookups_by_norm or not columns:
         return columns, rows
 
@@ -502,8 +541,11 @@ def append_code_definition_columns(
     planned: dict[str, tuple[str, str]] = {}
     taken = set(columns)
     for col in classified:
-        col_mapping = lookups_by_norm[_normalize_classif_col_key(col)]
-        code_base, def_base = _preferred_pair_bases(col, mapping=col_mapping)
+        col_key = _normalize_classif_col_key(col)
+        col_mapping = lookups_by_norm[col_key]
+        code_base, def_base = _preferred_pair_bases(
+            col, mapping=col_mapping, codes=codes_by_norm.get(col_key),
+        )
         if _pair_already_present(col, columns, code_base, def_base, col_mapping):
             continue
         code_name = _unique_header(code_base, taken)

@@ -226,9 +226,12 @@ def test_conflict_highest_score_cannot_be_primary(monkeypatch):
         activity_alignment=1.0,
         token_exact=False,
     )
+    from app.services.classification.match_recipe import capture_match_recipe
+
     result = _decide_from_pools(
         [conflict],
         [match],
+        capture_match_recipe(),
         normalized=normalize_text("Cultivation of sugarcane"),
         source_value="Cultivation of sugarcane",
     )
@@ -263,12 +266,19 @@ def test_token_exact_conflict_cannot_bypass_support_gate(monkeypatch):
         activity_candidate="agriculture",
         activity_alignment=1.0,
     )
-    level, group = _supported_groups([conflict], [match], source_value="Cultivation of sugarcane")
+    from app.services.classification.match_recipe import capture_match_recipe
+
+    level, group = _supported_groups(
+        [conflict], [match], capture_match_recipe(), source_value="Cultivation of sugarcane",
+    )
     assert level == "family"
     assert group[0]["code"] == "0114"
+    from app.services.classification.match_recipe import capture_match_recipe
+
     result = _decide_from_pools(
         [conflict],
         [match],
+        capture_match_recipe(),
         normalized=normalize_text("Cultivation of sugarcane"),
         source_value="Cultivation of sugarcane",
     )
@@ -330,9 +340,12 @@ def test_conflict_in_hierarchy_fallbacks_cannot_be_primary(monkeypatch):
     match_hier["evidence"]["title_subset"] = False
     match_hier["evidence"]["recall"] = 0.1
 
+    from app.services.classification.match_recipe import capture_match_recipe
+
     result = _decide_from_pools(
         [weak_occ],
         [conflict, match_hier],
+        capture_match_recipe(),
         normalized=normalize_text("Growing of sugar cane"),
         source_value="Growing of sugar cane",
     )
@@ -373,7 +386,9 @@ def test_all_unknown_activity_identical_supported_choice(monkeypatch):
     )
     a = _scored("family", "0114", "Growing of sugar cane", score=0.80, activity_status="unknown")
     b = _scored("family", "0112", "Growing of rice", score=0.70, activity_status="unknown")
-    level, group = _supported_groups([], [a, b], source_value="sugar crop")
+    from app.services.classification.match_recipe import capture_match_recipe
+
+    level, group = _supported_groups([], [a, b], capture_match_recipe(), source_value="sugar crop")
     assert level == "family"
     assert group[0]["code"] == "0114"
 
@@ -388,7 +403,9 @@ def test_all_unknown_activity_identical_supported_choice(monkeypatch):
     ):
         a2.pop(key, None)
         b2.pop(key, None)
-    level2, group2 = _supported_groups([], [a2, b2], source_value="sugar crop")
+    from app.services.classification.match_recipe import capture_match_recipe
+
+    level2, group2 = _supported_groups([], [a2, b2], capture_match_recipe(), source_value="sugar crop")
     assert level2 == level
     assert group2[0]["code"] == group[0]["code"]
 
@@ -406,7 +423,11 @@ def test_nco_activity_feature_does_not_change_support(monkeypatch):
         activity_status="conflict",  # would block under NIC; NCO must ignore
         token_exact=True,
     )
-    level, group = _supported_groups([conflict_tagged], [], source_value="House Builder")
+    from app.services.classification.match_recipe import capture_match_recipe
+
+    level, group = _supported_groups(
+        [conflict_tagged], [], capture_match_recipe(), source_value="House Builder",
+    )
     assert level == "occupation"
     assert group[0]["code"] == "7111.0100"
 
@@ -437,8 +458,10 @@ def test_score_pool_activity_does_not_change_score(monkeypatch):
     normalized = expand_abbreviations(normalize_text(query))
     qset = set(normalized.split())
     shortlist = [(0, [{"method": "fuzzy", "rank": 1, "score": 0.7}])]
+    from app.services.classification.match_recipe import capture_match_recipe
+
     scored = _score_pool(
-        index, normalized, qset, shortlist, {}, 0.0, {0: 0.4}, set(), False,
+        index, normalized, qset, shortlist, {}, 0.0, {0: 0.4}, set(), False, capture_match_recipe(),
     )
     assert scored
     item = scored[0]
@@ -491,8 +514,10 @@ def test_score_pool_nco_omits_activity_fields(monkeypatch):
     normalized = expand_abbreviations(normalize_text("House Builder"))
     qset = set(normalized.split())
     shortlist = [(0, [{"method": "exact", "rank": 1, "score": 1.0}])]
+    from app.services.classification.match_recipe import capture_match_recipe
+
     scored = _score_pool(
-        index, normalized, qset, shortlist, {}, 0.0, {}, set(), False,
+        index, normalized, qset, shortlist, {}, 0.0, {}, set(), False, capture_match_recipe(),
     )
     assert scored
     assert "activity_status" not in scored[0]

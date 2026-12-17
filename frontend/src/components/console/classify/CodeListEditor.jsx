@@ -49,6 +49,8 @@ export default function CodeListEditor({
   onConfirmNcoPicks,
   onClearNcoPick,
   onNcoPreviewClose,
+  ncoPicks,
+  onNcoPicksChange,
   onCodeFieldChange,
   onSave,
   highlightIncomplete = false,
@@ -65,7 +67,11 @@ export default function CodeListEditor({
   // Require an explicit pick whenever more than one catalogue is offered.
   const needsCataloguePick = pickerStandards.length > 1
   const suggestLabel = `Suggest ${classificationStandardName || 'classification'} codes`
-  const geography = !skipped && columnOffersLgdSuggest(column.name, codes)
+  const selectedStandard = (classificationStandards || []).find(
+    (s) => selectedStandardId != null && Number(s.id) === Number(selectedStandardId),
+  )
+  const classificationStandardKey = String(selectedStandard?.config_key || '').trim()
+  const geography = !skipped && columnOffersLgdSuggest(column)
   const showStandardPicker = classificationEligible && pickerStandards.length > 0
   const panelKey = `${column._metadataId || ''}:${column.name}`
   const [previewOpen, setPreviewOpen] = useState(false)
@@ -102,20 +108,22 @@ export default function CodeListEditor({
       ? Boolean(lgdMatches || lgdError || lgdLoading || lgdPanelOpen)
       : false
 
-  // Open on Suggest start/finish / needs Settings — never reopen solely because
-  // Confirm updated ncoMatches while the steward already closed the modal.
+  // Open on Suggest start/finish / needs Settings. A steward close stays closed
+  // until Show results or a new Suggest, even if store sync refreshes matches.
   useEffect(() => {
     if (!classificationEligible) return
+    if (previewDismissedRef.current) {
+      wasNcoLoading.current = Boolean(ncoLoading)
+      return
+    }
     if (ncoNeedsStandard) {
-      previewDismissedRef.current = false
       setPreviewOpen(true)
       return
     }
     if (ncoLoading) {
-      previewDismissedRef.current = false
       setPreviewOpen(true)
     }
-    if (wasNcoLoading.current && !ncoLoading && (ncoMatches || ncoError) && !previewDismissedRef.current) {
+    if (wasNcoLoading.current && !ncoLoading && (ncoMatches || ncoError)) {
       setPreviewOpen(true)
     }
     wasNcoLoading.current = Boolean(ncoLoading)
@@ -123,6 +131,7 @@ export default function CodeListEditor({
 
   useEffect(() => {
     if (!geography) return
+    if (previewDismissedRef.current) return
     if ((lgdMatches && !lgdLoading) || (lgdError && !lgdLoading)) {
       setPreviewOpen(true)
     }
@@ -217,7 +226,10 @@ export default function CodeListEditor({
                     ? 'Select a catalogue first'
                     : undefined
                 }
-                onClick={onSuggestNco}
+                onClick={() => {
+                  previewDismissedRef.current = false
+                  onSuggestNco?.()
+                }}
               >
                 {ncoLoading ? 'Matching…' : suggestLabel}
               </button>
@@ -238,7 +250,10 @@ export default function CodeListEditor({
                 type="button"
                 className="h-8 rounded-md border-0 bg-teal px-3 text-[12.5px] font-semibold text-white transition-colors hover:enabled:bg-teal-dark disabled:cursor-default disabled:bg-[#ece4d6] disabled:text-[#a49c8e]"
                 disabled={lgdLoading || codes.length === 0 || !onSuggestLgd}
-                onClick={onSuggestLgd}
+                onClick={() => {
+                  previewDismissedRef.current = false
+                  onSuggestLgd?.()
+                }}
               >
                 {lgdLoading ? 'Matching…' : 'Suggest LGD codes'}
               </button>
@@ -421,6 +436,9 @@ export default function CodeListEditor({
           onFillAiFallback={onFillAi}
           fillAiLoading={fillAiLoading}
           classificationStandardName={classificationStandardName}
+          classificationStandardKey={classificationStandardKey}
+          restoredPicks={ncoPicks}
+          onPicksChange={onNcoPicksChange}
           onConfirmPicks={(picks) => {
             // Close before parent match updates so the auto-open effect cannot reopen.
             closePreview()

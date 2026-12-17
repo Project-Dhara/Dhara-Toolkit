@@ -390,14 +390,21 @@ def filter_nic_match_candidates(
     items: Sequence[Any],
     *,
     standard_id: Any = None,
+    recipe: Any = None,
 ) -> list:
     """Drop NIC Section nodes then collapse same-title lineages (NIC only).
 
     No-op when NIC matching is not active. Does not mutate ``items``.
+    A captured recipe decides the NIC branch and standard id for a match.
     """
     seq = list(items or [])
-    if not nic_matching_active():
-        return seq
-    sid = resolve_nic_standard_id(standard_id)
+    if recipe is not None:
+        if not getattr(recipe, "nic_filters", False):
+            return seq
+        sid = resolve_nic_standard_id(getattr(recipe, "config_key", None) or standard_id)
+    else:
+        if not nic_matching_active():
+            return seq
+        sid = resolve_nic_standard_id(standard_id)
     without_section = [it for it in seq if not nic_is_section_node(it)]
     return collapse_same_title_lineage(without_section, standard_id=sid)

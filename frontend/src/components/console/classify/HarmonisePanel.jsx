@@ -64,7 +64,7 @@ export default function HarmonisePanel({
   const codeReviewCount = (sourceName, matchesByCol) => {
     const matches = matchesByCol[sourceName] || {}
     const rows = columnCodes[sourceName] || []
-    return rows.filter((row) => matchNeedsReview(matches[row.value])).length
+    return rows.filter((row) => matchNeedsReview(matches[row.value || row.code])).length
   }
   const rowsFor = (club) => harmRows[club.id] || columnCodes[club.sourceName] || []
   const clubMeta = (club) => {
@@ -75,10 +75,7 @@ export default function HarmonisePanel({
     const mappedCount = rows.filter(rowMapped).length
     const fullyMapped = rows.length > 0 && mappedCount === rows.length
     const occ = isOccupationColumn(club.sourceName) || isOccupationColumn(club.name)
-    const geo = !occ && !classifySkipped && (
-      columnOffersLgdSuggest(club.sourceName, rows)
-      || columnOffersLgdSuggest(club.name, rows)
-    )
+    const geo = !occ && !classifySkipped && columnOffersLgdSuggest(club.column)
     const ncoOpen = occ && columnNeedsNcoReview(club.sourceName) && !verified
     const lgdOpen = geo && columnNeedsLgdReview(club.sourceName) && !verified
     const pendingVerify = !verified && !skipped
@@ -294,8 +291,8 @@ export default function HarmonisePanel({
                       {activeMeta.rows.map((row, i) => {
                         const m = activeMeta.occ
                           ? (ncoMatchesByCol[active.sourceName] || {})[row.value]
-                          : (activeMeta.lgdOpen || columnOffersLgdSuggest(active.sourceName, activeMeta.rows)
-                            ? (lgdMatchesByCol[active.sourceName] || {})[row.value]
+                          : (activeMeta.lgdOpen || columnOffersLgdSuggest(active.column)
+                            ? (lgdMatchesByCol[active.sourceName] || {})[row.value || row.code]
                             : null)
                         const rowReview = Boolean(
                           m && (m.needs_manual_review || m.auto_fill === false || m.confidence !== 'high'),

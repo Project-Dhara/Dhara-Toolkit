@@ -56,6 +56,9 @@ services:
       MALLOC_ARENA_MAX: "2"
       # NCO local embeddings (also readable from backend/.env).
       NCO_EMBEDDING_MODEL: ${NCO_EMBEDDING_MODEL:-google/embeddinggemma-300m}
+      # Persist Hugging Face Hub files on the bind-mounted backend tree.
+      # HF_TOKEN still comes from backend/.env; the cache does not replace it.
+      HF_HOME: /backend/data/hf_cache
       # Do not set HF_TOKEN here — empty ${HF_TOKEN:-} would blank backend/.env.
     env_file:
       - path: backend/.env
@@ -114,6 +117,7 @@ services:
       MALLOC_ARENA_MAX: "2"
       DHARA_WORKER_POLL_SECONDS: "1.5"
       NCO_EMBEDDING_MODEL: ${NCO_EMBEDDING_MODEL:-google/embeddinggemma-300m}
+      HF_HOME: /backend/data/hf_cache
       # Do not set HF_TOKEN here — empty ${HF_TOKEN:-} would blank backend/.env.
     env_file:
       - path: backend/.env
@@ -166,6 +170,7 @@ services:
     environment:
       DATABASE_URL: postgresql://dhara:dhara_local_password@postgres:5432/dhara
       ENABLE_GCS: "false"
+      HF_HOME: /app/backend/data/hf_cache
     env_file:
       - path: backend/.env
         required: false
