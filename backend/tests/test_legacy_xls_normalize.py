@@ -9,12 +9,9 @@ import pytest
 
 from app.services.ingestion.legacy_xls import LegacyXlsError, normalize_excel_upload
 
-_LABOUR = Path(
-    r"C:\Users\Sunny Rahul\Downloads\informationrequiredtransportlabourdeptt_\6.chap6c (labour).xls"
-)
-_TRANSPORT = Path(
-    r"C:\Users\Sunny Rahul\Downloads\informationrequiredtransportlabourdeptt_\10.chap10(transport).xls"
-)
+_HINDI = Path(__file__).resolve().parent / "fixtures" / "e2e" / "catalogue" / "hindi"
+_LABOUR = _HINDI / "labour-chap6c" / "6.chap6c (labour).xls"
+_TRANSPORT = _HINDI / "transport-chap10" / "10.chap10(transport).xls"
 
 
 def test_non_xls_passthrough():
@@ -37,7 +34,6 @@ def test_reject_empty_xls_name():
         normalize_excel_upload("empty.xls", b"")
 
 
-@pytest.mark.skipif(not _LABOUR.is_file(), reason="labour sample .xls not on disk")
 def test_labour_xls_converts_unicode_and_merges():
     raw = _LABOUR.read_bytes()
     name, data = normalize_excel_upload(_LABOUR.name, raw)
@@ -52,7 +48,6 @@ def test_labour_xls_converts_unicode_and_merges():
     assert any(str(r).startswith("A1:") for r in ws.merged_cells.ranges)
 
 
-@pytest.mark.skipif(not _TRANSPORT.is_file(), reason="transport sample .xls not on disk")
 def test_transport_xls_chanakya_headers():
     name, data = normalize_excel_upload(_TRANSPORT.name, _TRANSPORT.read_bytes())
     assert name.endswith(".xlsx")

@@ -1,0 +1,9 @@
+id: large-sales-250k
+scenario: excel
+input: large_sample_data_250k_rows.xlsx
+upload_type: excel
+status: smoke
+source: Team functional-testing folder (DHARA Toolkit Functional testing data); regenerated
+  by tests/e2e/generate.py (large_sales) instead of committing 18 MB
+generate: large_sales
+large: true

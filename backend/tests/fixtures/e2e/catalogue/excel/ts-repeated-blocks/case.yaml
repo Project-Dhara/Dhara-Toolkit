@@ -1,0 +1,19 @@
+id: ts-repeated-blocks
+scenario: excel
+input: TS_Repeated Blocks.xlsx
+upload_type: excel
+status: smoke
+source: Team functional-testing folder (DHARA Toolkit Functional testing data); synthetic edge case
+expect:
+  tables: 3
+  shapes:
+  - - 5
+    - 5
+  - - 5
+    - 5
+  - - 4
+    - 5
+known_issues:
+- 'Team testing verdict (Dec 2026): row/column count incorrect, values not rounded. Re-run Dec 2026 gives
+  one table per store (asserted); rounding not asserted.'
+notes: 'One table per store: item rows plus the Store Total row.'

@@ -4,12 +4,9 @@ Run: ``python -m pytest tests/test_nic_categorical_some.py -v``
 """
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 import pytest
-
-sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from app.services.classification.classifications import _classifications_from_table_data
 from app.services.classification import classifications as cls_mod

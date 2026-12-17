@@ -1,0 +1,345 @@
+value,standard,expected_code,expected_level,acceptable_alternatives,outcome_required,subset,split,note
+Growing of tea,nic_2025,012701,subclass,,code,clean,calibrate,Growing of tea
+Tea plantation and cultivation,nic_2025,012701,subclass,,code,paraphrase,calibrate,Growing of tea
+tea cultivation,nic_2025,012701,subclass,,code,abbrev,calibrate,Growing of tea
+Growing of gram,nic_2025,011104,subclass,,code,clean,holdout,Growing of gram
+Chickpea farming,nic_2025,011104,subclass,,code,paraphrase,holdout,Growing of gram
+gram cultivation,nic_2025,011104,subclass,,code,abbrev,holdout,Growing of gram
+Rearing of poultry for egg production,nic_2025,014601,subclass,,code,clean,calibrate,"Raising and breeding of poultry like chickens and capons, ducks, geese, turkeys and guinea fowls for eggs and meat"
+Poultry farming for eggs,nic_2025,014601,subclass,,code,paraphrase,calibrate,"Raising and breeding of poultry like chickens and capons, ducks, geese, turkeys and guinea fowls for eggs and meat"
+poultry egg farming,nic_2025,014601,subclass,,code,abbrev,calibrate,"Raising and breeding of poultry like chickens and capons, ducks, geese, turkeys and guinea fowls for eggs and meat"
+Fishing on a commercial basis in estuaries,nic_2025,031102,subclass,,code,clean,holdout,Fishing on a commercial basis in estuaries
+Commercial estuary fishing,nic_2025,031102,subclass,,code,paraphrase,holdout,Fishing on a commercial basis in estuaries
+estuary fishing,nic_2025,031102,subclass,,code,abbrev,holdout,Fishing on a commercial basis in estuaries
+Gathering of wild honey,nic_2025,023003,subclass,,code,clean,calibrate,Gathering of wild honey
+Wild honey collection,nic_2025,023003,subclass,,code,paraphrase,calibrate,Gathering of wild honey
+honey gathering,nic_2025,023003,subclass,,code,abbrev,calibrate,Gathering of wild honey
+Opencast mining of hard coal,nic_2025,051001,subclass,,code,clean,holdout,Opencast mining (or surface mining) of hard coal
+Open cast coal mining,nic_2025,051001,subclass,,code,paraphrase,holdout,Opencast mining (or surface mining) of hard coal
+coal mining opencast,nic_2025,051001,subclass,,code,abbrev,holdout,Opencast mining (or surface mining) of hard coal
+Mining of aluminium ore (bauxite),nic_2025,072902,subclass,,code,clean,calibrate,Mining of aluminium ore (bauxite)
+Bauxite mining,nic_2025,072902,subclass,,code,paraphrase,calibrate,Mining of aluminium ore (bauxite)
+bauxite extraction,nic_2025,072902,subclass,,code,abbrev,calibrate,Mining of aluminium ore (bauxite)
+Mining of dolomite,nic_2025,081004,subclass,,code,clean,holdout,Mining of dolomite
+Dolomite quarrying,nic_2025,081004,subclass,,code,paraphrase,holdout,Mining of dolomite
+dolomite mining,nic_2025,081004,subclass,,code,abbrev,holdout,Mining of dolomite
+Rice milling,nic_2025,106101,subclass,,code,clean,calibrate,Rice milling
+Rice mill and milling services,nic_2025,106101,subclass,,code,paraphrase,calibrate,Rice milling
+rice mill,nic_2025,106101,subclass,,code,abbrev,calibrate,Rice milling
+"Manufacture of bread including burger bun Kulcha, Pao, roti and similar products",nic_2025,107101,subclass,,code,clean,holdout,"Manufacture of bread including burger bun Kulcha, Pao, roti and similar products"
+Bakery making bread buns and roti,nic_2025,107101,subclass,,code,paraphrase,holdout,"Manufacture of bread including burger bun Kulcha, Pao, roti and similar products"
+bread manufacturing,nic_2025,107101,subclass,,code,abbrev,holdout,"Manufacture of bread including burger bun Kulcha, Pao, roti and similar products"
+Grinding and processing of spices,nic_2025,107906,subclass,,code,clean,calibrate,Grinding and processing of spices
+Spice grinding and processing,nic_2025,107906,subclass,,code,paraphrase,calibrate,Grinding and processing of spices
+masala manufacturing,nic_2025,107906,subclass,,code,abbrev,calibrate,Grinding and processing of spices
+Manufacture of mosquito net,nic_2025,139202,subclass,,code,clean,holdout,Manufacture of mosquito net
+Mosquito net manufacturing,nic_2025,139202,subclass,,code,paraphrase,holdout,Manufacture of mosquito net
+mosquito net making,nic_2025,139202,subclass,,code,abbrev,holdout,Manufacture of mosquito net
+Custom tailoring services catering to individuals/households,nic_2025,141006,subclass,,code,clean,calibrate,Custom tailoring services catering to individuals/households
+Tailoring services for individuals,nic_2025,141006,subclass,,code,paraphrase,calibrate,Custom tailoring services catering to individuals/households
+custom tailoring,nic_2025,141006,subclass,,code,abbrev,calibrate,Custom tailoring services catering to individuals/households
+Tanning activities and finishing of leather,nic_2025,151102,subclass,,code,clean,holdout,Tanning activities and finishing of leather
+Leather tanning and finishing,nic_2025,151102,subclass,,code,paraphrase,holdout,Tanning activities and finishing of leather
+leather tanning,nic_2025,151102,subclass,,code,abbrev,holdout,Tanning activities and finishing of leather
+"Sawing, planing and machining of wood",nic_2025,161001,subclass,,code,clean,calibrate,"Sawing, planing and machining of wood"
+Sawing and planing of wood,nic_2025,161001,subclass,,code,paraphrase,calibrate,"Sawing, planing and machining of wood"
+wood sawing,nic_2025,161001,subclass,,code,abbrev,calibrate,"Sawing, planing and machining of wood"
+Manufacture of newsprint,nic_2025,170102,subclass,,code,clean,holdout,Manufacture of newsprint
+Newsprint manufacturing,nic_2025,170102,subclass,,code,paraphrase,holdout,Manufacture of newsprint
+newsprint production,nic_2025,170102,subclass,,code,abbrev,holdout,Manufacture of newsprint
+Printing of newspapers,nic_2025,181101,subclass,,code,clean,calibrate,Printing of newspapers
+Newspaper printing,nic_2025,181101,subclass,,code,paraphrase,calibrate,Printing of newspapers
+newspaper printing services,nic_2025,181101,subclass,,code,abbrev,calibrate,Printing of newspapers
+Manufacture of urea,nic_2025,201201,subclass,,code,clean,holdout,Manufacture of urea
+Urea manufacturing,nic_2025,201201,subclass,,code,paraphrase,holdout,Manufacture of urea
+urea production,nic_2025,201201,subclass,,code,abbrev,holdout,Manufacture of urea
+Manufacture of vaccines,nic_2025,210007,subclass,,code,clean,calibrate,Manufacture of vaccines
+Vaccine manufacturing,nic_2025,210007,subclass,,code,paraphrase,calibrate,Manufacture of vaccines
+vaccine production,nic_2025,210007,subclass,,code,abbrev,calibrate,Manufacture of vaccines
+Manufacture of printing ink,nic_2025,202203,subclass,,code,clean,holdout,Manufacture of printing ink
+Printing ink manufacturing,nic_2025,202203,subclass,,code,paraphrase,holdout,Manufacture of printing ink
+printing ink production,nic_2025,202203,subclass,,code,abbrev,holdout,Manufacture of printing ink
+Retreading of tyres; replacing or rebuilding of tread on used pneumatic tyres,nic_2025,221103,subclass,,code,clean,calibrate,Retreading of tyres; replacing or rebuilding of tread on used pneumatic tyres
+Tyre retreading and rebuilding,nic_2025,221103,subclass,,code,paraphrase,calibrate,Retreading of tyres; replacing or rebuilding of tread on used pneumatic tyres
+tyre retreading,nic_2025,221103,subclass,,code,abbrev,calibrate,Retreading of tyres; replacing or rebuilding of tread on used pneumatic tyres
+Manufacture of bricks,nic_2025,239201,subclass,,code,clean,holdout,Manufacture of bricks
+Brick manufacturing,nic_2025,239201,subclass,,code,paraphrase,holdout,Manufacture of bricks
+brick kiln,nic_2025,239201,subclass,,code,abbrev,holdout,Manufacture of bricks
+Manufacture of asbestos cement,nic_2025,239402,subclass,,code,clean,calibrate,Manufacture of asbestos cement
+Asbestos cement products manufacturing,nic_2025,239402,subclass,,code,paraphrase,calibrate,Manufacture of asbestos cement
+asbestos cement,nic_2025,239402,subclass,,code,abbrev,calibrate,Manufacture of asbestos cement
+"Manufacture of steel in ingots or other primary forms, and other semi-finished products of steel",nic_2025,241003,subclass,,code,clean,holdout,"Manufacture of steel in ingots or other primary forms, and other semi-finished products of steel"
+Steel ingot and semi-finished steel manufacturing,nic_2025,241003,subclass,,code,paraphrase,holdout,"Manufacture of steel in ingots or other primary forms, and other semi-finished products of steel"
+steel ingot manufacturing,nic_2025,241003,subclass,,code,abbrev,holdout,"Manufacture of steel in ingots or other primary forms, and other semi-finished products of steel"
+Cast iron castings,nic_2025,243105,subclass,,code,clean,calibrate,Cast iron castings
+Cast iron casting,nic_2025,243105,subclass,,code,paraphrase,calibrate,Cast iron castings
+iron castings,nic_2025,243105,subclass,,code,abbrev,calibrate,Cast iron castings
+"Plating, anodizing, galvanizing etc. of metals",nic_2025,259201,subclass,,code,clean,holdout,"Plating, anodizing, galvanizing etc. of metals"
+Metal plating and galvanizing,nic_2025,259201,subclass,,code,paraphrase,holdout,"Plating, anodizing, galvanizing etc. of metals"
+metal plating,nic_2025,259201,subclass,,code,abbrev,holdout,"Plating, anodizing, galvanizing etc. of metals"
+Manufacture of solar cells,nic_2025,261101,subclass,,code,clean,calibrate,Manufacture of solar cells
+Solar cell manufacturing,nic_2025,261101,subclass,,code,paraphrase,calibrate,Manufacture of solar cells
+solar cell production,nic_2025,261101,subclass,,code,abbrev,calibrate,Manufacture of solar cells
+Manufacture of electrolysers,nic_2025,271004,subclass,,code,clean,holdout,Manufacture of electrolysers
+Electrolyser manufacturing,nic_2025,271004,subclass,,code,paraphrase,holdout,Manufacture of electrolysers
+electrolyser production,nic_2025,271004,subclass,,code,abbrev,holdout,Manufacture of electrolysers
+Manufacture of lifts,nic_2025,281601,subclass,,code,clean,calibrate,Manufacture of lifts
+Lift and elevator manufacturing,nic_2025,281601,subclass,,code,paraphrase,calibrate,Manufacture of lifts
+lift manufacturing,nic_2025,281601,subclass,,code,abbrev,calibrate,Manufacture of lifts
+Manufacture of 3D printing machinery,nic_2025,282904,subclass,,code,clean,holdout,Manufacture of 3D printing machinery
+3D printer manufacturing,nic_2025,282904,subclass,,code,paraphrase,holdout,Manufacture of 3D printing machinery
+3d printing machinery,nic_2025,282904,subclass,,code,abbrev,holdout,Manufacture of 3D printing machinery
+"Manufacture of bodies, including cabs for motor vehicles",nic_2025,292001,subclass,,code,clean,calibrate,"Manufacture of bodies, including cabs for motor vehicles"
+Motor vehicle body and cab manufacturing,nic_2025,292001,subclass,,code,paraphrase,calibrate,"Manufacture of bodies, including cabs for motor vehicles"
+vehicle body building,nic_2025,292001,subclass,,code,abbrev,calibrate,"Manufacture of bodies, including cabs for motor vehicles"
+Building of pleasure and sporting boats,nic_2025,301200,subclass,,code,clean,holdout,Building of pleasure and sporting boats
+Pleasure boat building,nic_2025,301200,subclass,,code,paraphrase,holdout,Building of pleasure and sporting boats
+boat building,nic_2025,301200,subclass,,code,abbrev,holdout,Building of pleasure and sporting boats
+Manufacture of mattresses and of mattress supports,nic_2025,310203,subclass,,code,clean,calibrate,Manufacture of mattresses and of mattress supports
+Mattress manufacturing,nic_2025,310203,subclass,,code,paraphrase,calibrate,Manufacture of mattresses and of mattress supports
+mattress making,nic_2025,310203,subclass,,code,abbrev,calibrate,Manufacture of mattresses and of mattress supports
+Manufacture of sports goods,nic_2025,323000,subclass,,code,clean,holdout,Manufacture of sports goods
+Sports goods manufacturing,nic_2025,323000,subclass,,code,paraphrase,holdout,Manufacture of sports goods
+sports goods,nic_2025,323000,subclass,,code,abbrev,holdout,Manufacture of sports goods
+Manufacture of electronic games,nic_2025,324005,subclass,,code,clean,calibrate,Manufacture of electronic games
+Electronic game manufacturing,nic_2025,324005,subclass,,code,paraphrase,calibrate,Manufacture of electronic games
+electronic games,nic_2025,324005,subclass,,code,abbrev,calibrate,Manufacture of electronic games
+"Manufacture of jewellery of gold, silver, and other precious or base metals, metal clad with precious metals or precious or semi-precious stones, or combinations thereof",nic_2025,321101,subclass,,code,clean,holdout,"Manufacture of jewellery of gold, silver, and other precious or base metals, metal clad with precious metals or precious or semi-precious stones, or combination"
+Gold and silver jewellery manufacturing,nic_2025,321101,subclass,,code,paraphrase,holdout,"Manufacture of jewellery of gold, silver, and other precious or base metals, metal clad with precious metals or precious or semi-precious stones, or combination"
+gold jewellery manufacturing,nic_2025,321101,subclass,,code,abbrev,holdout,"Manufacture of jewellery of gold, silver, and other precious or base metals, metal clad with precious metals or precious or semi-precious stones, or combination"
+Repair and maintenance of electrical equipment,nic_2025,331400,subclass,,code,clean,calibrate,Repair and maintenance of electrical equipment
+Electrical equipment repair and maintenance,nic_2025,331400,subclass,,code,paraphrase,calibrate,Repair and maintenance of electrical equipment
+electrical equipment repair,nic_2025,331400,subclass,,code,abbrev,calibrate,Repair and maintenance of electrical equipment
+"Installation, repair and maintenance of plumbing for water, gas, and sanitation equipment (excluding hospitals gas fittings)",nic_2025,432201,subclass,,code,clean,holdout,"Installation, repair and maintenance of plumbing for water, gas, and sanitation equipment (excluding hospitals gas fittings)"
+Plumbing installation and repair,nic_2025,432201,subclass,,code,paraphrase,holdout,"Installation, repair and maintenance of plumbing for water, gas, and sanitation equipment (excluding hospitals gas fittings)"
+plumbing services,nic_2025,4322,class,,code,abbrev,holdout,"Installation, repair and maintenance of plumbing for water, gas, and sanitation equipment (excluding hospitals gas fittings)"
+Repair of bicycles,nic_2025,952901,subclass,,code,clean,calibrate,Repair of bicycles
+Bicycle repair,nic_2025,952901,subclass,,code,paraphrase,calibrate,Repair of bicycles
+bicycle servicing,nic_2025,952901,subclass,,code,abbrev,calibrate,Repair of bicycles
+Electric power generation using solar energy,nic_2025,351202,subclass,,code,clean,holdout,Electric power generation using solar energy
+Solar power generation,nic_2025,351202,subclass,,code,paraphrase,holdout,Electric power generation using solar energy
+solar power plant,nic_2025,351202,subclass,,code,abbrev,holdout,Electric power generation using solar energy
+Distribution of water by mains,nic_2025,360005,subclass,,code,clean,calibrate,Distribution of water by mains
+Water distribution through mains,nic_2025,360005,subclass,,code,paraphrase,calibrate,Distribution of water by mains
+water supply by mains,nic_2025,360005,subclass,,code,abbrev,calibrate,Distribution of water by mains
+"Treatment of waste water or sewer water by means of physical, chemical or biological processes",nic_2025,370004,subclass,,code,clean,holdout,"Treatment of waste water or sewer water by means of physical, chemical or biological processes"
+Waste water treatment,nic_2025,370004,subclass,,code,paraphrase,holdout,"Treatment of waste water or sewer water by means of physical, chemical or biological processes"
+sewage treatment,nic_2025,370004,subclass,,code,abbrev,holdout,"Treatment of waste water or sewer water by means of physical, chemical or biological processes"
+Construction of buildings carried out on a fee or contract basis,nic_2025,410002,subclass,,code,clean,calibrate,Construction of buildings carried out on a fee or contract basis
+Building construction on contract,nic_2025,410002,subclass,,code,paraphrase,calibrate,Construction of buildings carried out on a fee or contract basis
+contract building construction,nic_2025,410002,subclass,,code,abbrev,calibrate,Construction of buildings carried out on a fee or contract basis
+Construction of solar energy plants,nic_2025,422008,subclass,,code,clean,holdout,Construction of solar energy plants
+Solar power plant construction,nic_2025,422008,subclass,,code,paraphrase,holdout,Construction of solar energy plants
+solar plant construction,nic_2025,422008,subclass,,code,abbrev,holdout,Construction of solar energy plants
+Wholesale of footwear,nic_2025,464103,subclass,,code,clean,calibrate,Wholesale of footwear
+Footwear wholesale trading,nic_2025,464103,subclass,,code,paraphrase,calibrate,Wholesale of footwear
+footwear wholesale,nic_2025,464103,subclass,,code,abbrev,calibrate,Wholesale of footwear
+Retail sale of fabric,nic_2025,475101,subclass,,code,clean,holdout,Retail sale of fabric
+Fabric retail shop,nic_2025,475101,subclass,,code,paraphrase,holdout,Retail sale of fabric
+fabric retail,nic_2025,475101,subclass,,code,abbrev,holdout,Retail sale of fabric
+Retail sale of antiques,nic_2025,477402,subclass,,code,clean,calibrate,Retail sale of antiques
+Antique retailing,nic_2025,477402,subclass,,code,paraphrase,calibrate,Retail sale of antiques
+antique shop,nic_2025,477402,subclass,,code,abbrev,calibrate,Retail sale of antiques
+Long-Distance Bus Services,nic_2025,492201,subclass,,code,clean,holdout,Long-Distance Bus Services
+Long distance bus service,nic_2025,492201,subclass,,code,paraphrase,holdout,Long-Distance Bus Services
+long distance bus transport,nic_2025,492201,subclass,,code,abbrev,holdout,Long-Distance Bus Services
+Warehousing and storage of liquids and gas,nic_2025,521003,subclass,,code,clean,calibrate,Warehousing and storage of liquids and gas
+Liquid and gas warehousing,nic_2025,521003,subclass,,code,paraphrase,calibrate,Warehousing and storage of liquids and gas
+liquid gas storage,nic_2025,521003,subclass,,code,abbrev,calibrate,Warehousing and storage of liquids and gas
+"Home delivery services, including parcels and food, conducted via private or public transport.",nic_2025,532002,subclass,,code,clean,holdout,"Home delivery services, including parcels and food, conducted via private or public transport."
+Parcel and food delivery service,nic_2025,532002,subclass,,code,paraphrase,holdout,"Home delivery services, including parcels and food, conducted via private or public transport."
+parcel delivery,nic_2025,532002,subclass,,code,abbrev,holdout,"Home delivery services, including parcels and food, conducted via private or public transport."
+"Activities of restaurants (with or without bar), cafeterias and fast-food restaurants",nic_2025,561001,subclass,,code,clean,calibrate,"Activities of restaurants (with or without bar), cafeterias and fast-food restaurants"
+Restaurant serving meals,nic_2025,561001,subclass,,code,paraphrase,calibrate,"Activities of restaurants (with or without bar), cafeterias and fast-food restaurants"
+restaurant,nic_2025,5610,class,,code,abbrev,calibrate,"Activities of restaurants (with or without bar), cafeterias and fast-food restaurants"
+Accommodation in bed and breakfast units,nic_2025,552001,subclass,,code,clean,holdout,Accommodation in bed and breakfast units
+Bed and breakfast accommodation,nic_2025,552001,subclass,,code,paraphrase,holdout,Accommodation in bed and breakfast units
+bed and breakfast,nic_2025,552001,subclass,,code,abbrev,holdout,Accommodation in bed and breakfast units
+Activities of cloud kitchens and home-based kitchens for commercial purpose,nic_2025,561005,subclass,,code,clean,calibrate,Activities of cloud kitchens and home-based kitchens for commercial purpose
+Cloud kitchen operations,nic_2025,561005,subclass,,code,paraphrase,calibrate,Activities of cloud kitchens and home-based kitchens for commercial purpose
+cloud kitchen,nic_2025,561005,subclass,,code,abbrev,calibrate,Activities of cloud kitchens and home-based kitchens for commercial purpose
+Web-page designing,nic_2025,621904,subclass,,code,clean,holdout,Web-page designing
+Web page design services,nic_2025,621904,subclass,,code,paraphrase,holdout,Web-page designing
+web designing,nic_2025,621904,subclass,,code,abbrev,holdout,Web-page designing
+Computer AI/ ML programming for third parties (clients),nic_2025,621902,subclass,,code,clean,calibrate,Computer AI/ ML programming for third parties (clients)
+AI and ML software development,nic_2025,621902,subclass,,code,paraphrase,calibrate,Computer AI/ ML programming for third parties (clients)
+ai ml programming,nic_2025,621902,subclass,,code,abbrev,calibrate,Computer AI/ ML programming for third parties (clients)
+"Data processing services and related activities such as complete processing of data supplied by clients, generation of specialized reports, blockchain/DLT data processing activities",nic_2025,631003,subclass,,code,clean,holdout,"Data processing services and related activities such as complete processing of data supplied by clients, generation of specialized reports, blockchain/DLT data "
+Data processing services,nic_2025,631003,subclass,,code,paraphrase,holdout,"Data processing services and related activities such as complete processing of data supplied by clients, generation of specialized reports, blockchain/DLT data "
+data processing,nic_2025,631003,subclass,,code,abbrev,holdout,"Data processing services and related activities such as complete processing of data supplied by clients, generation of specialized reports, blockchain/DLT data "
+"Specialized hosting activities such as web hosting, application hosting",nic_2025,631004,subclass,,code,clean,calibrate,"Specialized hosting activities such as web hosting, application hosting"
+Web hosting services,nic_2025,631004,subclass,,code,paraphrase,calibrate,"Specialized hosting activities such as web hosting, application hosting"
+web hosting,nic_2025,631004,subclass,,code,abbrev,calibrate,"Specialized hosting activities such as web hosting, application hosting"
+Production of audio-visual commercials,nic_2025,591103,subclass,,code,clean,holdout,Production of audio-visual commercials
+Advertisement film production,nic_2025,591103,subclass,,code,paraphrase,holdout,Production of audio-visual commercials
+ad film production,nic_2025,591103,subclass,,code,abbrev,holdout,Production of audio-visual commercials
+Television programming and broadcasting activities,nic_2025,602000,subclass,,code,clean,calibrate,Television programming and broadcasting activities
+TV broadcasting,nic_2025,6020,class,,code,paraphrase,calibrate,Television programming and broadcasting activities
+television broadcasting,nic_2025,602000,subclass,,code,abbrev,calibrate,Television programming and broadcasting activities
+Activities of pawnbrokers/ money lenders,nic_2025,649504,subclass,,code,clean,holdout,Activities of pawnbrokers/ money lenders
+Pawnbroking and money lending,nic_2025,649504,subclass,,code,paraphrase,holdout,Activities of pawnbrokers/ money lenders
+pawnbroking,nic_2025,649504,subclass,,code,abbrev,holdout,Activities of pawnbrokers/ money lenders
+Activities of providing medical and health insurance,nic_2025,651201,subclass,,code,clean,calibrate,Activities of providing medical and health insurance
+Health insurance services,nic_2025,651201,subclass,,code,paraphrase,calibrate,Activities of providing medical and health insurance
+health insurance,nic_2025,651201,subclass,,code,abbrev,calibrate,Activities of providing medical and health insurance
+Accounting and bookkeeping services,nic_2025,692001,subclass,,code,clean,holdout,Accounting and bookkeeping services
+Accounting and bookkeeping,nic_2025,692001,subclass,,code,paraphrase,holdout,Accounting and bookkeeping services
+accounting services,nic_2025,6920,class,,code,abbrev,holdout,Accounting and bookkeeping services
+Auditing services,nic_2025,692002,subclass,,code,clean,calibrate,Auditing services
+auditing,nic_2025,692002,subclass,,code,abbrev,calibrate,Auditing services
+"Renting and operating of office buildings, coworking spaces",nic_2025,681002,subclass,,code,clean,holdout,"Renting and operating of office buildings, coworking spaces"
+Coworking space operation,nic_2025,681002,subclass,,code,paraphrase,holdout,"Renting and operating of office buildings, coworking spaces"
+coworking space,nic_2025,681002,subclass,,code,abbrev,holdout,"Renting and operating of office buildings, coworking spaces"
+Engineering design and consulting,nic_2025,711003,subclass,,code,clean,calibrate,Engineering design and consulting
+Engineering consultancy,nic_2025,711003,subclass,,code,paraphrase,calibrate,Engineering design and consulting
+engineering consultancy,nic_2025,711003,subclass,,code,abbrev,calibrate,Engineering design and consulting
+Market Research Activities other than public opinion polling activities,nic_2025,732001,subclass,,code,clean,holdout,Market Research Activities other than public opinion polling activities
+Market research services,nic_2025,732001,subclass,,code,paraphrase,holdout,Market Research Activities other than public opinion polling activities
+market research,nic_2025,732001,subclass,,code,abbrev,holdout,Market Research Activities other than public opinion polling activities
+Industrial Design,nic_2025,741004,subclass,,code,clean,calibrate,Industrial Design
+Industrial design services,nic_2025,741004,subclass,,code,paraphrase,calibrate,Industrial Design
+industrial design,nic_2025,741004,subclass,,code,abbrev,calibrate,Industrial Design
+Activities of employment placement agencies where the agency is not the employer,nic_2025,781000,subclass,,code,clean,holdout,Activities of employment placement agencies where the agency is not the employer
+Employment placement agency,nic_2025,781000,subclass,,code,paraphrase,holdout,Activities of employment placement agencies where the agency is not the employer
+placement agency,nic_2025,781000,subclass,,code,abbrev,holdout,Activities of employment placement agencies where the agency is not the employer
+Travel agency activities,nic_2025,791100,subclass,,code,clean,calibrate,Travel agency activities
+Travel agency,nic_2025,791100,subclass,,code,paraphrase,calibrate,Travel agency activities
+travel agency,nic_2025,791100,subclass,,code,abbrev,calibrate,Travel agency activities
+Guard and security services activities,nic_2025,801102,subclass,,code,clean,holdout,Guard and security services activities
+Security guard services,nic_2025,801102,subclass,,code,paraphrase,holdout,Guard and security services activities
+security guard services,nic_2025,801102,subclass,,code,abbrev,holdout,Guard and security services activities
+General cleaning of all types of buildings,nic_2025,812100,subclass,,code,clean,calibrate,General cleaning of all types of buildings
+Building cleaning services,nic_2025,812100,subclass,,code,paraphrase,calibrate,General cleaning of all types of buildings
+building cleaning,nic_2025,812100,subclass,,code,abbrev,calibrate,General cleaning of all types of buildings
+Activities of call centres,nic_2025,822000,subclass,,code,clean,holdout,Activities of call centres
+Call centre operations,nic_2025,822000,subclass,,code,paraphrase,holdout,Activities of call centres
+call centre,nic_2025,822000,subclass,,code,abbrev,holdout,Activities of call centres
+Vocational School Education in Regular Mode,nic_2025,853201,subclass,,code,clean,calibrate,Vocational School Education in Regular Mode
+Vocational school education,nic_2025,853201,subclass,,code,paraphrase,calibrate,Vocational School Education in Regular Mode
+vocational school,nic_2025,853201,subclass,,code,abbrev,calibrate,Vocational School Education in Regular Mode
+Tertiary Medical Education,nic_2025,854003,subclass,,code,clean,holdout,Tertiary Medical Education
+Medical college education,nic_2025,854003,subclass,,code,paraphrase,holdout,Tertiary Medical Education
+medical education,nic_2025,854003,subclass,,code,abbrev,holdout,Tertiary Medical Education
+Ayurveda hospital activities,nic_2025,861009,subclass,,code,clean,calibrate,Ayurveda hospital activities
+Ayurveda hospital,nic_2025,861009,subclass,,code,paraphrase,calibrate,Ayurveda hospital activities
+ayurveda hospital,nic_2025,861009,subclass,,code,abbrev,calibrate,Ayurveda hospital activities
+Homes for older persons with nursing care,nic_2025,871001,subclass,,code,clean,holdout,Homes for older persons with nursing care
+Nursing home for elderly,nic_2025,871001,subclass,,code,paraphrase,holdout,Homes for older persons with nursing care
+elderly nursing home,nic_2025,871001,subclass,,code,abbrev,holdout,Homes for older persons with nursing care
+Activity of golf courses,nic_2025,931106,subclass,,code,clean,calibrate,Activity of golf courses
+Golf course operation,nic_2025,931106,subclass,,code,paraphrase,calibrate,Activity of golf courses
+golf course,nic_2025,931106,subclass,,code,abbrev,calibrate,Activity of golf courses
+Activities of Nail Salons,nic_2025,962202,subclass,,code,clean,holdout,Activities of Nail Salons
+Nail salon services,nic_2025,962202,subclass,,code,paraphrase,holdout,Activities of Nail Salons
+nail salon,nic_2025,962202,subclass,,code,abbrev,holdout,Activities of Nail Salons
+Hairdressing and barber activities,nic_2025,962100,subclass,,code,clean,calibrate,Hairdressing and barber activities
+Hairdressing and beauty salon,nic_2025,9621,class,,code,paraphrase,calibrate,Hairdressing and barber activities
+hair salon,nic_2025,9621,class,,code,abbrev,calibrate,Hairdressing and barber activities
+Repair and alteration of clothing,nic_2025,952902,subclass,,code,clean,holdout,Repair and alteration of clothing
+Clothing repair and alteration,nic_2025,952902,subclass,,code,paraphrase,holdout,Repair and alteration of clothing
+clothing alteration,nic_2025,952902,subclass,,code,abbrev,holdout,Repair and alteration of clothing
+Packaging activities,nic_2025,829200,subclass,,code,clean,calibrate,Packaging activities
+Packaging services,nic_2025,829200,subclass,,code,paraphrase,calibrate,Packaging activities
+packaging,nic_2025,8292,class,,code,abbrev,calibrate,Packaging activities
+Growing of wheat,nic_2008,01111,subclass,,code,clean,calibrate,Growing of wheat
+Wheat cultivation,nic_2008,01111,subclass,,code,paraphrase,calibrate,Growing of wheat
+wheat farming,nic_2008,01111,subclass,,code,abbrev,calibrate,Growing of wheat
+Growing of cotton,nic_2008,01161,subclass,,code,clean,holdout,Growing of cotton
+Cotton cultivation,nic_2008,01161,subclass,,code,paraphrase,holdout,Growing of cotton
+cotton farming,nic_2008,0116,class,,code,abbrev,holdout,Growing of cotton
+Operation of poultry hatcheries,nic_2008,01463,subclass,,code,clean,calibrate,Operation of poultry hatcheries
+Poultry hatchery operation,nic_2008,01463,subclass,,code,paraphrase,calibrate,Operation of poultry hatcheries
+poultry hatchery,nic_2008,01463,subclass,,code,abbrev,calibrate,Operation of poultry hatcheries
+Electric power generation using solar energy,nic_2008,35105,subclass,,code,clean,holdout,Electric power generation using solar energy
+Solar power generation,nic_2008,35105,subclass,,code,paraphrase,holdout,Electric power generation using solar energy
+solar power plant,nic_2008,35105,subclass,,code,abbrev,holdout,Electric power generation using solar energy
+Activities of call centres,nic_2008,82200,subclass,,code,clean,calibrate,Activities of call centres
+Call centre operations,nic_2008,82200,subclass,,code,paraphrase,calibrate,Activities of call centres
+call centre,nic_2008,82200,subclass,,code,abbrev,calibrate,Activities of call centres
+Restaurants without bars,nic_2008,56101,subclass,,code,clean,holdout,Restaurants without bars
+Restaurant without bar,nic_2008,56101,subclass,,code,paraphrase,holdout,Restaurants without bars
+restaurant,nic_2008,56101,subclass,,code,abbrev,holdout,Restaurants without bars
+"Manufacture of steel in ingots or other primary forms, and other semi- finished products of steel",nic_2008,24103,subclass,,code,clean,calibrate,"Manufacture of steel in ingots or other primary forms, and other semi- finished products of steel"
+Steel ingot manufacturing,nic_2008,24103,subclass,,code,paraphrase,calibrate,"Manufacture of steel in ingots or other primary forms, and other semi- finished products of steel"
+steel ingots,nic_2008,24103,subclass,,code,abbrev,calibrate,"Manufacture of steel in ingots or other primary forms, and other semi- finished products of steel"
+Manufacture of bread,nic_2008,10711,subclass,,code,clean,holdout,Manufacture of bread
+Bread manufacturing,nic_2008,10711,subclass,,code,paraphrase,holdout,Manufacture of bread
+bakery bread,nic_2008,10711,subclass,,code,abbrev,holdout,Manufacture of bread
+Activities of travel agents and tour operators,nic_2008,52291,subclass,,code,clean,calibrate,Activities of travel agents and tour operators
+Travel agency and tour operator,nic_2008,52291,subclass,,code,paraphrase,calibrate,Activities of travel agents and tour operators
+travel agent,nic_2008,52291,subclass,,code,abbrev,calibrate,Activities of travel agents and tour operators
+Commercial and consumer photograph production,nic_2008,74201,subclass,,code,clean,holdout,Commercial and consumer photograph production
+Commercial photography production,nic_2008,74201,subclass,,code,paraphrase,holdout,Commercial and consumer photograph production
+photo studio,nic_2008,7420,class,,code,abbrev,holdout,Commercial and consumer photograph production
+Printing of newspapers,nic_2008,18111,subclass,,code,clean,calibrate,Printing of newspapers
+Newspaper printing,nic_2008,18111,subclass,,code,paraphrase,calibrate,Printing of newspapers
+newspaper printing,nic_2008,18111,subclass,,code,abbrev,calibrate,Printing of newspapers
+"Installation of plumbing for water, gas and sanitation equipments",nic_2008,43221,subclass,,code,clean,holdout,"Installation of plumbing for water, gas and sanitation equipments"
+Plumbing installation,nic_2008,43221,subclass,,code,paraphrase,holdout,"Installation of plumbing for water, gas and sanitation equipments"
+plumbing,nic_2008,4322,class,,code,abbrev,holdout,"Installation of plumbing for water, gas and sanitation equipments"
+"Manufacture of jewellery of gold, silver and other precious or base metal",nic_2008,32111,subclass,,code,clean,calibrate,"Manufacture of jewellery of gold, silver and other precious or base metal metal clad with precious metals or precious or semi-precious stones, or of combination"
+Gold and silver jewellery manufacturing,nic_2008,32111,subclass,,code,paraphrase,calibrate,"Manufacture of jewellery of gold, silver and other precious or base metal metal clad with precious metals or precious or semi-precious stones, or of combination"
+gold jewellery,nic_2008,32111,subclass,,code,abbrev,calibrate,"Manufacture of jewellery of gold, silver and other precious or base metal metal clad with precious metals or precious or semi-precious stones, or of combination"
+Manufacture of furniture made of wood,nic_2008,31001,subclass,,code,clean,holdout,Manufacture of furniture made of wood
+Wooden furniture manufacturing,nic_2008,31001,subclass,,code,paraphrase,holdout,Manufacture of furniture made of wood
+wooden furniture,nic_2008,3100,class,,code,abbrev,holdout,Manufacture of furniture made of wood
+"Monetary intermediation of commercial banks, saving banks. postal savings bank and discount houses",nic_2008,64191,subclass,,code,clean,calibrate,"Monetary intermediation of commercial banks, saving banks. postal savings bank and discount houses"
+Commercial banking,nic_2008,64191,subclass,,code,paraphrase,calibrate,"Monetary intermediation of commercial banks, saving banks. postal savings bank and discount houses"
+bank,nic_2008,641,group,,code,abbrev,calibrate,"Monetary intermediation of commercial banks, saving banks. postal savings bank and discount houses"
+Growing of sugar cane,nic_2008,01140,subclass,,code,clean,holdout,Growing of sugar cane
+Sugarcane cultivation,nic_2008,01140,subclass,,code,paraphrase,holdout,Growing of sugar cane
+sugarcane farming,nic_2008,01140,subclass,,code,abbrev,holdout,Growing of sugar cane
+Manufacture or refining of sugar (sucrose) from sugercane,nic_2008,10721,subclass,,code,clean,calibrate,Manufacture or refining of sugar (sucrose) from sugercane
+Sugar manufacturing and refining,nic_2008,10721,subclass,,code,paraphrase,calibrate,Manufacture or refining of sugar (sucrose) from sugercane
+sugar mill,nic_2008,1072,class,,code,abbrev,calibrate,Manufacture or refining of sugar (sucrose) from sugercane
+Manufacture of pasteurised milk whether or not in bottles/ polythene packs etc. (plain or flavoured),nic_2008,10501,subclass,,code,clean,holdout,Manufacture of pasteurised milk whether or not in bottles/ polythene packs etc. (plain or flavoured)
+Pasteurised milk manufacturing,nic_2008,10501,subclass,,code,paraphrase,holdout,Manufacture of pasteurised milk whether or not in bottles/ polythene packs etc. (plain or flavoured)
+milk processing,nic_2008,1050,class,,code,abbrev,holdout,Manufacture of pasteurised milk whether or not in bottles/ polythene packs etc. (plain or flavoured)
+Manufacture of bread and biscuits,nic_2025,107101,subclass,107103,code,multi_activity,calibrate,Bakery making bread and biscuits
+Growing of wheat and gram,nic_2025,011101,subclass,011104,code,multi_activity,holdout,Growing of wheat and gram
+Manufacture of solar cells and solar panels,nic_2025,261101,subclass,261102,code,multi_activity,calibrate,Solar cells and panels manufacturing
+Plumbing installation and electrical equipment repair,nic_2025,432201,subclass,331400,code,multi_activity,holdout,Plumbing and electrical repair
+Manufacture of bread and biscuits,nic_2008,10711,subclass,10617,code,multi_activity,calibrate,Bread and flour mixes
+Manufacturing,nic_2025,C,section,,code,broad,calibrate,Manufacturing
+Manufacturing activities,nic_2025,C,section,,code,broad,holdout,Manufacturing
+Agriculture,nic_2025,A,section,,code,broad,calibrate,"Agriculture, forestry and fishing"
+Mining and quarrying,nic_2025,B,section,,code,broad,holdout,Mining and quarrying
+Construction,nic_2025,F,section,,code,broad,calibrate,Construction
+Education,nic_2025,Q,section,,code,broad,holdout,Education
+Financial and insurance activities,nic_2025,L,section,,code,broad,calibrate,Financial and insurance activities
+Transportation and storage,nic_2025,H,section,,code,broad,holdout,Transportation and storage
+Accommodation and food service activities,nic_2025,I,section,,code,broad,calibrate,Accommodation and food service activities
+Wholesale and retail trade,nic_2025,G,section,,code,broad,holdout,Wholesale and retail trade
+Human health and social work activities,nic_2025,R,section,,code,broad,calibrate,Human health and social work activities
+Wholesale trade,nic_2025,46,division,,code,broad,holdout,Wholesale trade
+Retail trade,nic_2025,47,division,,code,broad,calibrate,Retail trade
+Crop and animal production,nic_2025,01,division,,code,broad,holdout,"Crop and animal production, hunting and related service activities"
+Manufacture of food products,nic_2025,10,division,,code,broad,calibrate,Manufacture of food products
+Food processing,nic_2025,10,division,,code,broad,holdout,Manufacture of food products
+Manufacture of textiles,nic_2025,13,division,,code,broad,calibrate,Manufacture of textiles
+Textile manufacturing,nic_2025,13,division,,code,broad,holdout,Manufacture of textiles
+Manufacture of chemicals and chemical products,nic_2025,20,division,,code,broad,calibrate,Manufacture of Chemical and Chemical Products
+Construction of buildings,nic_2025,41,division,,code,broad,holdout,Construction of residential and non-residential buildings
+Civil engineering,nic_2025,42,division,,code,broad,calibrate,Civil engineering
+Land transport,nic_2025,49,division,,code,broad,holdout,Land transport and transport via pipelines
+Computer programming and consultancy,nic_2025,62,division,,code,broad,calibrate,"Computer programming, consultancy and related activities"
+Financial service activities,nic_2025,64,division,,code,broad,holdout,"Financial service activities, except insurance and pension funding"
+Education services,nic_2025,85,division,,code,broad,calibrate,Education
+Human health activities,nic_2025,86,division,,code,broad,holdout,Human health activities
+Real estate activities,nic_2025,M,section,,code,broad,calibrate,Real estate activities
+Food and beverage service activities,nic_2025,56,division,,code,broad,holdout,Food and beverage service activities
+Growing of cereals,nic_2025,0111,class,,code,broad,calibrate,"Growing of cereals (except rice), leguminous crops and oil seeds"
+Growing of fibre crops,nic_2025,0116,class,,code,broad,holdout,Growing of fibre crops
+Manufacture of basic iron and steel,nic_2025,241,group,,code,broad,calibrate,Manufacture of basic iron and steel
+Retail sale of clothing,nic_2025,4771,class,,code,broad,holdout,"Retail sale of clothing, footwear and leather articles"
+Plumbing,nic_2025,4322,class,,code,broad,calibrate,"Plumbing, heat and air-conditioning installation"
+Restaurant,nic_2025,5610,class,,code,broad,holdout,Restaurants and mobile food service activities
+Hairdressing,nic_2025,9621,class,,code,broad,calibrate,Hairdressing and barber activities
+Packaging,nic_2025,8292,class,,code,broad,holdout,Packaging Activities
+Television broadcasting,nic_2025,602,group,,code,broad,calibrate,"Television programming, broadcasting and video distribution"
+Computer programming,nic_2025,621,group,,code,broad,holdout,Computer programming activities
+Monetary intermediation,nic_2025,641,group,,code,broad,calibrate,Monetary intermediation
+Accounting services,nic_2025,6920,class,,code,broad,holdout,"Accounting, bookkeeping and auditing activities; tax consultancy"
+Business support activities,nic_2025,829,group,,code,broad,calibrate,Business support activities n.e.c
+Wholesale,nic_2025,46,division,,code,broad,holdout,Wholesale trade
+Retail,nic_2025,47,division,,code,broad,calibrate,Retail trade

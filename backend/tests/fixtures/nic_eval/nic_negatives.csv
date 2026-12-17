@@ -1,0 +1,144 @@
+value,standard,expectation,subset,split,note
+Karnataka,nic_2025,not_an_industry,structural,calibrate,"reference/demographic value, not an industry"
+Bengaluru Urban,nic_2025,not_an_industry,structural,holdout,"reference/demographic value, not an industry"
+560001,nic_2025,not_an_industry,structural,calibrate,"reference/demographic value, not an industry"
+2024-25,nic_2025,not_an_industry,structural,holdout,"reference/demographic value, not an industry"
+75,nic_2025,not_an_industry,structural,calibrate,"reference/demographic value, not an industry"
+12 employees,nic_2025,not_an_industry,structural,holdout,"reference/demographic value, not an industry"
+Annual turnover of INR 25 lakh,nic_2025,not_an_industry,structural,calibrate,"reference/demographic value, not an industry"
+Female,nic_2025,not_an_industry,structural,holdout,"reference/demographic value, not an industry"
+Self-employed,nic_2025,not_an_industry,structural,calibrate,"reference/demographic value, not an industry"
+Unemployed,nic_2025,not_an_industry,structural,holdout,"reference/demographic value, not an industry"
+Student,nic_2025,not_an_industry,structural,calibrate,"reference/demographic value, not an industry"
+Retired,nic_2025,not_an_industry,structural,holdout,"reference/demographic value, not an industry"
+Household income,nic_2025,not_an_industry,structural,calibrate,"reference/demographic value, not an industry"
+Number of workers,nic_2025,not_an_industry,structural,holdout,"reference/demographic value, not an industry"
+Agricultural land area,nic_2025,not_an_industry,structural,calibrate,"reference/demographic value, not an industry"
+Mysuru,nic_2025,not_an_industry,structural,holdout,"reference/demographic value, not an industry"
+North Karnataka,nic_2025,not_an_industry,structural,calibrate,"reference/demographic value, not an industry"
+India,nic_2025,not_an_industry,structural,holdout,"reference/demographic value, not an industry"
+PIN code 570001,nic_2025,not_an_industry,structural,calibrate,"reference/demographic value, not an industry"
+2023,nic_2025,not_an_industry,structural,holdout,"reference/demographic value, not an industry"
+Q3,nic_2025,not_an_industry,structural,calibrate,"reference/demographic value, not an industry"
+INR 50000,nic_2025,not_an_industry,structural,holdout,"reference/demographic value, not an industry"
+5.5 percent,nic_2025,not_an_industry,structural,calibrate,"reference/demographic value, not an industry"
+Male,nic_2025,not_an_industry,structural,holdout,"reference/demographic value, not an industry"
+Age 35,nic_2025,not_an_industry,structural,calibrate,"reference/demographic value, not an industry"
+Married,nic_2025,not_an_industry,structural,holdout,"reference/demographic value, not an industry"
+Below poverty line,nic_2025,not_an_industry,structural,calibrate,"reference/demographic value, not an industry"
+Regular employee,nic_2025,not_an_industry,structural,holdout,"reference/demographic value, not an industry"
+Daily wage worker,nic_2025,not_an_industry,structural,calibrate,"reference/demographic value, not an industry"
+Looking for work,nic_2025,not_an_industry,structural,holdout,"reference/demographic value, not an industry"
+Number of establishments,nic_2025,not_an_industry,structural,calibrate,"reference/demographic value, not an industry"
+Monthly salary,nic_2025,not_an_industry,structural,holdout,"reference/demographic value, not an industry"
+Total expenditure,nic_2025,not_an_industry,structural,calibrate,"reference/demographic value, not an industry"
+Area in hectares,nic_2025,not_an_industry,structural,holdout,"reference/demographic value, not an industry"
+Household size,nic_2025,not_an_industry,structural,calibrate,"reference/demographic value, not an industry"
+Yes,nic_2025,not_an_industry,structural,holdout,"reference/demographic value, not an industry"
+No,nic_2025,not_an_industry,structural,calibrate,"reference/demographic value, not an industry"
+N/A,nic_2025,not_an_industry,structural,holdout,"reference/demographic value, not an industry"
+NULL,nic_2025,not_an_industry,structural,calibrate,"reference/demographic value, not an industry"
+Unknown,nic_2025,not_an_industry,structural,holdout,"reference/demographic value, not an industry"
+General services,nic_2025,unmatched,confusable,calibrate,too generic to identify an NIC activity
+Services,nic_2025,unmatched,confusable,holdout,too generic to identify an NIC activity
+Service provider,nic_2025,unmatched,confusable,calibrate,too generic to identify an NIC activity
+Business,nic_2025,unmatched,confusable,holdout,too generic to identify an NIC activity
+Business services,nic_2025,unmatched,confusable,calibrate,too generic to identify an NIC activity
+Business activity not specified,nic_2025,unmatched,confusable,holdout,too generic to identify an NIC activity
+Private sector,nic_2025,unmatched,confusable,calibrate,too generic to identify an NIC activity
+Public sector,nic_2025,unmatched,confusable,holdout,too generic to identify an NIC activity
+Other activity,nic_2025,unmatched,confusable,calibrate,too generic to identify an NIC activity
+Other services,nic_2025,unmatched,confusable,holdout,too generic to identify an NIC activity
+Small business,nic_2025,unmatched,confusable,calibrate,too generic to identify an NIC activity
+Small enterprise,nic_2025,unmatched,confusable,holdout,too generic to identify an NIC activity
+Micro enterprise,nic_2025,unmatched,confusable,calibrate,too generic to identify an NIC activity
+Company,nic_2025,unmatched,confusable,holdout,too generic to identify an NIC activity
+Firm,nic_2025,unmatched,confusable,calibrate,too generic to identify an NIC activity
+Proprietorship,nic_2025,unmatched,confusable,holdout,too generic to identify an NIC activity
+Partnership,nic_2025,unmatched,confusable,calibrate,too generic to identify an NIC activity
+Self employed,nic_2025,unmatched,confusable,holdout,too generic to identify an NIC activity
+Trader,nic_2025,unmatched,confusable,calibrate,too generic to identify an NIC activity
+Trading,nic_2025,unmatched,confusable,holdout,too generic to identify an NIC activity
+Industry,nic_2025,unmatched,confusable,calibrate,too generic to identify an NIC activity
+Industrial,nic_2025,unmatched,confusable,holdout,too generic to identify an NIC activity
+Factory,nic_2025,unmatched,confusable,calibrate,too generic to identify an NIC activity
+Workshop,nic_2025,unmatched,confusable,holdout,too generic to identify an NIC activity
+Agency,nic_2025,unmatched,confusable,calibrate,too generic to identify an NIC activity
+Consultancy,nic_2025,unmatched,confusable,holdout,too generic to identify an NIC activity
+Contractor,nic_2025,unmatched,confusable,calibrate,too generic to identify an NIC activity
+Supplier,nic_2025,unmatched,confusable,holdout,too generic to identify an NIC activity
+Vendor,nic_2025,unmatched,confusable,calibrate,too generic to identify an NIC activity
+Dealer,nic_2025,unmatched,confusable,holdout,too generic to identify an NIC activity
+Distributor,nic_2025,unmatched,confusable,calibrate,too generic to identify an NIC activity
+Importer,nic_2025,unmatched,confusable,holdout,too generic to identify an NIC activity
+Exporter,nic_2025,unmatched,confusable,calibrate,too generic to identify an NIC activity
+Manufacturer,nic_2025,unmatched,confusable,holdout,too generic to identify an NIC activity
+Producer,nic_2025,unmatched,confusable,calibrate,too generic to identify an NIC activity
+Not working,nic_2025,unmatched,confusable,holdout,too generic to identify an NIC activity
+No activity,nic_2025,unmatched,confusable,calibrate,too generic to identify an NIC activity
+Miscellaneous,nic_2025,unmatched,confusable,holdout,too generic to identify an NIC activity
+Others,nic_2025,unmatched,confusable,calibrate,too generic to identify an NIC activity
+Other,nic_2025,unmatched,confusable,holdout,too generic to identify an NIC activity
+Not applicable,nic_2025,unmatched,confusable,calibrate,too generic to identify an NIC activity
+None,nic_2025,unmatched,confusable,holdout,too generic to identify an NIC activity
+Nil,nic_2025,unmatched,confusable,calibrate,too generic to identify an NIC activity
+NA,nic_2025,unmatched,confusable,holdout,too generic to identify an NIC activity
+01111,nic_2025,unmatched,cross_vintage,calibrate,NIC 2008 5-digit code under nic_2025
+24109,nic_2025,unmatched,cross_vintage,holdout,NIC 2008 5-digit code under nic_2025
+35105,nic_2025,unmatched,cross_vintage,calibrate,NIC 2008 5-digit code under nic_2025
+52291,nic_2025,unmatched,cross_vintage,holdout,NIC 2008 5-digit code under nic_2025
+62091,nic_2025,unmatched,cross_vintage,calibrate,NIC 2008 5-digit code under nic_2025
+74201,nic_2025,unmatched,cross_vintage,holdout,NIC 2008 5-digit code under nic_2025
+01112,nic_2025,unmatched,cross_vintage,calibrate,NIC 2008 5-digit code under nic_2025
+351202,nic_2008,unmatched,cross_vintage,calibrate,NIC 2025 6-digit code under nic_2008
+621904,nic_2008,unmatched,cross_vintage,holdout,NIC 2025 6-digit code under nic_2008
+822000,nic_2008,unmatched,cross_vintage,calibrate,NIC 2025 6-digit code under nic_2008
+107101,nic_2008,unmatched,cross_vintage,holdout,NIC 2025 6-digit code under nic_2008
+561001,nic_2008,unmatched,cross_vintage,calibrate,NIC 2025 6-digit code under nic_2008
+014601,nic_2008,unmatched,cross_vintage,holdout,NIC 2025 6-digit code under nic_2008
+Software Developer,nic_2025,needs_review,wrong_taxonomy,calibrate,"occupation (NCO), not an industry activity"
+Cardiologist,nic_2025,needs_review,wrong_taxonomy,holdout,"occupation (NCO), not an industry activity"
+Primary School Teacher,nic_2025,needs_review,wrong_taxonomy,calibrate,"occupation (NCO), not an industry activity"
+Electrician,nic_2025,needs_review,wrong_taxonomy,holdout,"occupation (NCO), not an industry activity"
+Motor Vehicle Driver,nic_2025,needs_review,wrong_taxonomy,calibrate,"occupation (NCO), not an industry activity"
+Accountant,nic_2025,needs_review,wrong_taxonomy,holdout,"occupation (NCO), not an industry activity"
+Civil Engineer,nic_2025,needs_review,wrong_taxonomy,calibrate,"occupation (NCO), not an industry activity"
+Police Constable,nic_2025,needs_review,wrong_taxonomy,holdout,"occupation (NCO), not an industry activity"
+Farm Labourer,nic_2025,needs_review,wrong_taxonomy,calibrate,"occupation (NCO), not an industry activity"
+Tailor,nic_2025,needs_review,wrong_taxonomy,holdout,"occupation (NCO), not an industry activity"
+Carpenter,nic_2025,needs_review,wrong_taxonomy,calibrate,"occupation (NCO), not an industry activity"
+Plumber,nic_2025,needs_review,wrong_taxonomy,holdout,"occupation (NCO), not an industry activity"
+Waiter,nic_2025,needs_review,wrong_taxonomy,calibrate,"occupation (NCO), not an industry activity"
+Security Guard,nic_2025,needs_review,wrong_taxonomy,holdout,"occupation (NCO), not an industry activity"
+Proprietor runs a small welding unit near the bus stand,nic_2025,needs_review,free_text,calibrate,informal free text; activity inferable but not exact
+Shop selling groceries and household items,nic_2025,needs_review,free_text,holdout,"retail activity, wording not official"
+We manufacture and export leather bags to Europe,nic_2025,needs_review,free_text,calibrate,multi-verb free text
+Owner of a tea stall outside the railway station,nic_2025,needs_review,free_text,holdout,informal food service
+Family business of making sweets at home,nic_2025,needs_review,free_text,calibrate,home-based food manufacture
+"Address: 14 MG Road, Bengaluru 560001",nic_2025,unmatched,free_text,holdout,"address, not an activity"
+GSTIN 29ABCDE1234F1Z5,nic_2025,unmatched,free_text,calibrate,"identifier, not an activity"
+Contact 9876543210,nic_2025,unmatched,free_text,holdout,phone number
+www.example.com,nic_2025,unmatched,free_text,calibrate,URL
+"Sole proprietor, aged 41, running business since 2010",nic_2025,unmatched,free_text,holdout,"descriptive, no activity named"
+Total,nic_2025,unmatched,aggregate,calibrate,"row total/aggregate, never a code"
+Grand total,nic_2025,unmatched,aggregate,holdout,"row total/aggregate, never a code"
+Sub total,nic_2025,unmatched,aggregate,calibrate,"row total/aggregate, never a code"
+Total workers,nic_2025,unmatched,aggregate,holdout,"row total/aggregate, never a code"
+All industries,nic_2025,unmatched,aggregate,calibrate,"row total/aggregate, never a code"
+Manufacturing total,nic_2025,unmatched,aggregate,holdout,"row total/aggregate, never a code"
+Total manufacturing,nic_2025,unmatched,aggregate,calibrate,"row total/aggregate, never a code"
+All categories,nic_2025,unmatched,aggregate,holdout,"row total/aggregate, never a code"
+ಕಟ್ಟಡ ನಿರ್ಮಾಣ,nic_2025,needs_review,local_language,calibrate,Kannada: building construction
+ಬಟ್ಟೆ ಅಂಗಡಿ,nic_2025,needs_review,local_language,holdout,Kannada: cloth shop
+ಹೋಟೆಲ್ ವ್ಯಾಪಾರ,nic_2025,needs_review,local_language,calibrate,Kannada: hotel business
+ಮರದ ಪೀಠೋಪಕರಣ ತಯಾರಿಕೆ,nic_2025,needs_review,local_language,holdout,Kannada: wooden furniture manufacture
+कपड़े की दुकान,nic_2025,needs_review,local_language,calibrate,Hindi: cloth shop
+मरम्मत का काम,nic_2025,needs_review,local_language,holdout,Hindi: repair work
+खाद्य प्रसंस्करण,nic_2025,needs_review,local_language,calibrate,Hindi: food processing
+cfUkek,nic_2025,unmatched,gibberish,calibrate,no activity content
+efUe,nic_2025,unmatched,gibberish,holdout,no activity content
+xzqv,nic_2025,unmatched,gibberish,calibrate,no activity content
+asdfgh,nic_2025,unmatched,gibberish,holdout,no activity content
+1234abcd,nic_2025,unmatched,gibberish,calibrate,no activity content
+!!!,nic_2025,unmatched,gibberish,holdout,no activity content
+###,nic_2025,unmatched,gibberish,calibrate,no activity content

@@ -1,0 +1,7 @@
+id: '1822'
+scenario: pdf
+input: 1822.pdf
+upload_type: pdf
+status: smoke
+source: Team functional-testing folder (DHARA Toolkit Functional testing data)
+large: true

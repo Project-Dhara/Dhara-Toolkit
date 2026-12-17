@@ -57,12 +57,12 @@ def pg_engine(pg_url):
     engine.dispose()
 
 
-@pytest.fixture(scope="module")
-def catalog_steward_api(pg_url, tmp_path_factory):
-    """TestClient + steward JWT with inline jobs and LLM keys cleared.
+@pytest.fixture(scope="session")
+def e2e_api(pg_url, tmp_path_factory):
+    """TestClient + a data-steward JWT for the file → catalogue e2e tests.
 
-    Used by catalogue golden tests. The edit-matrix fixture stays local so
-    that 80-case suite keeps its own temp dir name and user email prefix.
+    Inline jobs, LLM keys cleared (so runs are deterministic), and a private
+    data dir. ``tests.e2e.flow.use_channel`` switches web/desktop per test.
     """
     from fastapi.testclient import TestClient
     from sqlalchemy import create_engine
@@ -74,11 +74,12 @@ def catalog_steward_api(pg_url, tmp_path_factory):
     from app.db.session import session_scope
     from app.main import app
     from app.services.classification import column_match_probe
-    from tests.catalog_golden.steward_flow import LLM_ENV_KEYS
+    from tests.e2e.flow import LLM_ENV_KEYS
 
-    data_dir = tmp_path_factory.mktemp("catalog_golden_data")
+    data_dir = tmp_path_factory.mktemp("e2e_data")
     mp = pytest.MonkeyPatch()
     mp.setenv("DHARA_INLINE_JOBS", "1")
+    mp.delenv("DHARA_DESKTOP", raising=False)
     mp.setenv("UPLOAD_ARCHIVE_PATH", str(data_dir))
     mp.setenv("DHARA_DATA_DIR", str(data_dir))
     mp.setenv("STORAGE_LOCAL_PATH", str(data_dir / "object_store"))
@@ -86,17 +87,17 @@ def catalog_steward_api(pg_url, tmp_path_factory):
     for key in LLM_ENV_KEYS:
         mp.delenv(key, raising=False)
     clear_settings_cache()
-    email = f"catalog-golden-{uuid.uuid4().hex[:8]}@example.gov.in"
+    email = f"e2e-{uuid.uuid4().hex[:8]}@example.gov.in"
     with session_scope() as session:
         user = user_repo.create_user(
-            session, email, _auth.hash_password("catalog-golden-pass-123"), "CatalogGolden", "DES"
+            session, email, _auth.hash_password("e2e-steward-pass-123"), "E2E Steward", "DES"
         )
         org_repo.ensure_membership(session, user, role="data_steward")
         uid = user.id
     headers = {"Authorization": f"Bearer {_auth.create_token(uid, email=email)}"}
     engine = create_engine(pg_url, pool_pre_ping=True)
     with TestClient(app) as client:
-        yield client, headers, engine, data_dir
+        yield client, headers, engine
     engine.dispose()
     mp.undo()
     clear_settings_cache()

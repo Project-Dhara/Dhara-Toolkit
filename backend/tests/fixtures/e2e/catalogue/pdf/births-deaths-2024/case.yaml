@@ -1,0 +1,7 @@
+id: births-deaths-2024
+scenario: pdf
+input: births_death_report_2024.pdf
+upload_type: pdf
+status: smoke
+source: Team functional-testing folder (DHARA Toolkit Functional testing data)
+large: true

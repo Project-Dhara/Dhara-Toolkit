@@ -1,0 +1,7 @@
+id: kerala-vital-statistics
+scenario: pdf
+input: 1796-Kerala Vital Statistics.pdf
+upload_type: pdf
+status: smoke
+source: Team functional-testing folder (DHARA Toolkit Functional testing data)
+large: true

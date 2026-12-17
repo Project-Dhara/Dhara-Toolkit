@@ -1,22 +1,21 @@
 """Shared helpers for NIC categorical pipeline tests.
 
-Fixtures live in ``tests/fixtures/nic_categorical/``.
+Inputs are the e2e CSV cases in ``tests/fixtures/e2e/catalogue/csv/`` (one copy
+of each file, byte for byte as the team supplied it).
 """
 from __future__ import annotations
 
 import csv
 from pathlib import Path
 
-import pytest
-
 from app.services.ingestion import csv as ingest_csv
 from app.services.ingestion.spreadsheet_pipeline import run_spreadsheet_upload_pipeline
 
-FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures" / "nic_categorical"
+CSV_CASES = Path(__file__).resolve().parent / "fixtures" / "e2e" / "catalogue" / "csv"
 
-ALL_CAT_CSV = FIXTURES_DIR / "NIC_Test_All_Categorical_Variables.csv"
-NO_CAT_CSV = FIXTURES_DIR / "NIC_Test_No_Categorical_Variables.csv"
-SOME_CAT_CSV = FIXTURES_DIR / "NIC_Test_Some_Categorical_Variables.csv"
+ALL_CAT_CSV = CSV_CASES / "nic-all-categorical" / "NIC_Test_All_Categorical_Variables.csv"
+NO_CAT_CSV = CSV_CASES / "nic-no-categorical" / "NIC_Test_No_Categorical_Variables.csv"
+SOME_CAT_CSV = CSV_CASES / "nic-some-categorical" / "NIC_Test_Some_Categorical_Variables.csv"
 
 ALL_SHORT_CATEGORICAL = frozenset({
     "Broad_Business_Type",
@@ -48,8 +47,8 @@ EXPECTED_ROW_COUNT = 100
 
 
 def require_fixture(path: Path) -> Path:
-    if not path.is_file():
-        pytest.skip(f"missing fixture {path}")
+    # Fail, never skip: a missing fixture must not turn into a silent green.
+    assert path.is_file(), f"missing fixture {path}"
     return path
 
 

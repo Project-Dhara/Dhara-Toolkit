@@ -74,6 +74,11 @@ Thumbs.db
 !backend/tests/fixtures/edit_matrix/edit_matrix.xls
 # Chap10 transport layout / title regression fixture
 !backend/tests/fixtures/chap10_transport.xlsx
+# E2E case inputs (tests/fixtures/e2e/README.md): every spreadsheet there is a fixture
+!backend/tests/fixtures/e2e/**/*.xlsx
+!backend/tests/fixtures/e2e/**/*.xls
+# Observed catalogue output from the e2e suite (CI uploads it as an artifact)
+backend/.e2e-observed/
 backend/pre_reset_backup/
 SDA_India_2026.pdf
 SDA_INDIA_0.pdf

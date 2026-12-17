@@ -1,0 +1,10 @@
+id: "12"
+scenario: pdf
+input: 12.pdf
+upload_type: pdf
+status: snapshot
+source: Team functional-testing folder (DHARA Toolkit Functional testing data); Delhi CRS annual report 2012
+expected: expected.zip
+known_issues:
+  - expected.zip was recorded from the app without an LLM key (Dec 2026; source cells and merges identical to the PR #154 recording). Not yet reviewed by a person.
+  - "Distribution of Vital Events By Type: Male/Female cells look shifted (Deaths row shows 25404 under both Male and Female). Needs a person to check against page and correct expected.zip."

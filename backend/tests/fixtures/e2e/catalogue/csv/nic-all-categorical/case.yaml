@@ -1,0 +1,10 @@
+id: nic-all-categorical
+scenario: csv
+input: NIC_Test_All_Categorical_Variables.csv
+upload_type: csv
+status: snapshot
+source: Team functional-testing folder (DHARA Toolkit Functional testing data)
+expected: expected.zip
+checks: [csv_fidelity]
+known_issues:
+  - expected.zip was recorded from the app without an LLM key (Dec 2026; source cells and merges identical to the PR #154 recording). Not yet reviewed by a person. Its NIC Code/Definition columns are not compared; NIC accuracy is graded by tests/test_nic_eval_metrics.py.

@@ -1,0 +1,8 @@
+id: '13'
+scenario: pdf
+input: 13.pdf
+upload_type: pdf
+status: smoke
+source: Team functional-testing folder (DHARA Toolkit Functional testing data)
+large: true
+notes: About 40 s to extract; runs in the weekly large job.

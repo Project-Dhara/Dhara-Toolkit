@@ -1,0 +1,14 @@
+id: ts-financial-statements
+scenario: excel
+input: TS_Financial Statements.xlsx
+upload_type: excel
+status: smoke
+source: Team functional-testing folder (DHARA Toolkit Functional testing data); synthetic edge case
+expect:
+  tables: 1
+  shapes:
+  - - 15
+    - 4
+known_issues:
+- 'Team testing verdict (Dec 2026): structure and cell content incorrect (formula rows, section headings).
+  Shape asserted; formula values not asserted.'

@@ -1,0 +1,20 @@
+id: ts-dirty-data
+scenario: excel
+input: TS_Dirty Data.xlsx
+upload_type: excel
+status: known_fail
+source: Team functional-testing folder (DHARA Toolkit Functional testing data); synthetic edge case
+expect:
+  tables: 1
+  rows_contain:
+  - - C001
+    - Zenith Corp
+    - info@zenith.com
+    - '500000'
+    - '2025-09-01 00:00:00'
+    - zenith.com
+    - '0.2'
+reason: 'Values are shifted against their IDs: C001''s details appear on the C002 row and the C001 row
+  is blank (silent data corruption).'
+known_issues:
+- Not in the team's testing sheet; found by this suite (Dec 2026).
