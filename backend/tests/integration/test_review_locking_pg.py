@@ -178,7 +178,7 @@ def test_row_lock_serialises_two_processes(pg_url, pg_engine, pg_user):
 
 
 def test_commit_failure_rolls_back(pg_engine, pg_user, monkeypatch):
-    from tests import review_fakes as rf
+    from tests.support import review_fakes as rf
 
     job_id = _seed(pg_user)
     with pg_engine.begin() as conn:

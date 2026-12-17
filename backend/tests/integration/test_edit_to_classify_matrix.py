@@ -20,14 +20,14 @@ from __future__ import annotations
 
 import json
 import time
-from pathlib import Path
 
 import pytest
 from sqlalchemy import text
+from tests.support.paths import EDIT_MATRIX_DIR
 
 pytestmark = [pytest.mark.postgres, pytest.mark.slow]
 
-FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "edit_matrix"
+FIXTURES = EDIT_MATRIX_DIR
 FORMATS = {
     "pdf": ("edit_matrix.pdf", "pdf"),
     "xls": ("edit_matrix.xls", "excel"),

@@ -73,10 +73,10 @@ Thumbs.db
 !backend/tests/fixtures/edit_matrix/edit_matrix.xlsx
 !backend/tests/fixtures/edit_matrix/edit_matrix.xls
 # Chap10 transport layout / title regression fixture
-!backend/tests/fixtures/chap10_transport.xlsx
-# E2E case inputs (tests/fixtures/e2e/README.md): every spreadsheet there is a fixture
-!backend/tests/fixtures/e2e/**/*.xlsx
-!backend/tests/fixtures/e2e/**/*.xls
+!backend/tests/fixtures/excel/chap10_transport.xlsx
+# E2E case inputs (backend/tests/e2e/README.md): every spreadsheet there is a fixture
+!backend/tests/e2e/cases/**/*.xlsx
+!backend/tests/e2e/cases/**/*.xls
 # Observed catalogue output from the e2e suite (CI uploads it as an artifact)
 backend/.e2e-observed/
 backend/pre_reset_backup/
