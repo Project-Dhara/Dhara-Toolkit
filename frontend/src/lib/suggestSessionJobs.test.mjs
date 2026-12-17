@@ -185,3 +185,60 @@ reset()
 
 reset()
 console.log('suggestSessionJobs.test.mjs ok')
+
+reset()
+
+// Desktop Suggest: the first poll carries the same bearer token as the POST.
+{
+  const calls = []
+  const fetchImpl = async (url, init = {}) => {
+    calls.push({ url, init })
+    if ((init.method || 'GET') === 'POST') {
+      return jsonResponse({ job_id: 'job-auth', attach_token: 't', status: 'queued', max_wait_sec: 600 })
+    }
+    return jsonResponse({ status: 'done', matches: { wheat: { code: '01111' } } })
+  }
+  const capture = beginSuggest({ metadataIds: ['A'], column: 'Industry', standard })
+  await startDockerSuggest(capture, {
+    url: '/api/catalogue/match-nco',
+    init: { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer abc' } },
+  }, { fetchImpl })
+  await new Promise((r) => setTimeout(r, 50))
+  const polls = calls.filter((c) => c.url.startsWith('/api/catalogue/match-nco/job-auth'))
+  assert.ok(polls.length >= 1)
+  assert.equal(polls[0].init.headers.Authorization, 'Bearer abc')
+  assert.equal(polls[0].init.method, undefined)
+  assert.equal(getSuggestSnapshot(['A']).columns.Industry.matches.wheat.code, '01111')
+}
+
+reset()
+
+// Unclaimed job: polling stops after the wait window and the queued job is cancelled.
+{
+  const calls = []
+  const fetchImpl = async (url, init = {}) => {
+    calls.push({ url, method: init.method || 'GET', init })
+    return jsonResponse({ status: 'queued', worker_message: "processing service isn't running" })
+  }
+  const capture = beginSuggest({ metadataIds: ['A'], column: 'Industry', standard })
+  ensurePoll('job-orphan', capture, {
+    fetchImpl,
+    attachToken: 'tok',
+    authInit: { headers: { Authorization: 'Bearer abc' } },
+    unclaimedWaitSec: 0.08,
+  })
+  await new Promise((r) => setTimeout(r, 250))
+  assert.equal(getPoller('job-orphan'), null)
+  const col = getSuggestSnapshot(['A']).columns.Industry
+  assert.equal(col.loading, false)
+  assert.match(col.error, /No processing service picked up/)
+  const del = calls.find((c) => c.method === 'DELETE')
+  assert.ok(del, 'queued job is cancelled')
+  assert.match(del.url, /attach_token=tok/)
+  assert.equal(del.init.headers.Authorization, 'Bearer abc')
+  const pollsAtStop = calls.filter((c) => c.method === 'GET').length
+  await new Promise((r) => setTimeout(r, 100))
+  assert.equal(calls.filter((c) => c.method === 'GET').length, pollsAtStop)
+}
+
+reset()

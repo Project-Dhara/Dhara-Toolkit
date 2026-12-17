@@ -9,6 +9,7 @@ import {
   clearSuggestPicks,
   clearSuggestWorkspace,
   completeSuggest,
+  discardSuggestColumn,
   dropStaleCatalogueMatches,
   setSuggestMatches,
   updateSuggestProgress,
@@ -167,5 +168,37 @@ assert.equal(getSuggestSnapshot(['A']).columns.Industry.matches.wheat.code, '011
 
 clearSuggestPicks(['A'], 'Industry')
 assert.equal(catalogueIdentityFromStandard(nic2008).contentHash, 'aaa')
+
+// Mount before the standards list loads: restored results and picks survive.
+reset()
+{
+  const cap = beginSuggest({ metadataIds: ['M'], column: 'Industry', standard: nic2008 })
+  completeSuggest(cap, { matches: { wheat: { code: '01111' } } })
+  setSuggestPicks(['M'], 'Industry', { wheat: { code: '01111' } })
+  const early = overlaySuggestSession({
+    ncoMatchesByCol: {},
+    columnCodes: {},
+    columnStandardId: { Industry: nic2008.id },
+  }, ['M'], null)
+  assert.equal(early.ncoMatchesByCol.Industry.wheat.code, '01111')
+  assert.equal(early.picksByCol.Industry.wheat.code, '01111')
+  assert.equal(early.modalOpen, true)
+  // Once standards load, the identity check still runs.
+  dropStaleCatalogueMatches(['M'], [{ ...nic2008, content_hash: 'changed' }], { Industry: nic2008.id })
+  assert.equal(getSuggestSnapshot(['M']).columns.Industry.matches, null)
+}
+
+// Switching a column's catalogue discards its run; a late result is ignored.
+reset()
+{
+  const cap = beginSuggest({ metadataIds: ['S'], column: 'Industry', standard: nic2008 })
+  assert.equal(discardSuggestColumn(['S'], 'Industry', { fetchImpl: async () => ({}) }), true)
+  const col = getSuggestSnapshot(['S']).columns.Industry
+  assert.equal(col.matches, null)
+  assert.equal(col.loading, false)
+  assert.equal(getSuggestSnapshot(['S']).modalOpen, false)
+  assert.equal(completeSuggest(cap, { matches: { wheat: { code: 'stale' } } }), false)
+  assert.equal(getSuggestSnapshot(['S']).columns.Industry.matches, null)
+}
 
 console.log('suggestSession.test.mjs ok')

@@ -40,6 +40,7 @@ import {
 import {
   beginSuggest,
   clearSuggestPicks,
+  discardSuggestColumn,
   dropStaleCatalogueMatches,
   getSuggestEpoch,
   getSuggestSnapshot,
@@ -154,6 +155,9 @@ export default function Classify({
   const [ncoPanelOpen, setNcoPanelOpen] = useState(false)
   const [ncoStandardReady, setNcoStandardReady] = useState(false)
   const [classificationStandards, setClassificationStandards] = useState([])
+  // null until the standards list has loaded; hydration must not judge
+  // restored Suggest results against an empty placeholder list.
+  const loadedStandardsRef = useRef(null)
   const [columnStandardId, setColumnStandardId] = useState({})
   const [suggestionSourceStandardId, setSuggestionSourceStandardId] = useState({})
   const [columnSuggestMarker, setColumnSuggestMarker] = useState({})
@@ -393,6 +397,7 @@ export default function Classify({
       })
       .then((standards) => {
         if (cancelled) return
+        loadedStandardsRef.current = standards
         setClassificationStandards(standards)
         const usable = standards.filter((s) => !s.activation_blocked)
         setNcoStandardReady(usable.length > 0)
@@ -565,13 +570,14 @@ export default function Classify({
         ncoMatchesByCol: nextNco,
         columnCodes: nextCodes,
         columnStandardId: nextColStd,
-      }, ids, classificationStandards || [])
+      }, ids, loadedStandardsRef.current)
       nextNco = sessionOver.ncoMatchesByCol || nextNco
 
       // Stale probe selection: clear suggestion pick + unconfirmed matches only.
-      // Confirmed codes/definitions in nextCodes are preserved.
-      const usableNow = (classificationStandards || []).filter((s) => !s.activation_blocked)
-      columns.forEach((col) => {
+      // Confirmed codes/definitions in nextCodes are preserved. Skipped until the
+      // standards list has loaded; the standards-readiness effect runs it then.
+      const usableNow = (loadedStandardsRef.current || []).filter((s) => !s.activation_blocked)
+      if (loadedStandardsRef.current) columns.forEach((col) => {
         const adj = applyStaleSuggestSelection({
           column: col,
           columnStandardId: nextColStd,
@@ -1547,6 +1553,7 @@ export default function Classify({
         ),
       }, {
         fetchImpl: fetch,
+        authInit: withAuthHeaders(),
       }).then((result) => {
         if (!result?.done || !result.data) return
         const current = getSuggestSnapshot(ids).columns?.[occName]
@@ -2222,7 +2229,12 @@ export default function Classify({
                   setClassificationStandardName(standardNameForId(raw))
                 }
                 // Selection change invalidates prior suggestion run for this column
-                // (not confirmed codes/definitions).
+                // (not confirmed codes/definitions). Clear the store too, or the
+                // next store notify re-adds the old catalogue's matches.
+                discardSuggestColumn(metadataIdList(), activeColumn.name, {
+                  fetchImpl: fetch,
+                  authInit: withAuthHeaders(),
+                })
                 setSuggestionSourceStandardId((prev) => {
                   const next = { ...prev }
                   delete next[activeColumn.name]

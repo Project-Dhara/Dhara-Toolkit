@@ -278,6 +278,43 @@ export function clearSuggestPicks(metadataIds, column) {
   setSuggestPicks(metadataIds, column, {})
 }
 
+/**
+ * The user changed a column's catalogue: forget its Suggest run.
+ * Bumps the generation so an in-flight POST or poll for the old catalogue is
+ * ignored when it lands, stops the poller and cancels the queued server job.
+ */
+export function discardSuggestColumn(metadataIds, column, { fetchImpl = fetch, authInit = {} } = {}) {
+  const session = sessionFor(metadataIds, false)
+  const col = columnFor(session, column, false)
+  if (!col) return false
+  const jobId = col.jobId || ''
+  const token = col.attachToken || ''
+  if (jobId) stopPoller(jobId)
+  col.generation = Number(col.generation || 0) + 1
+  col.matches = null
+  col.picks = {}
+  col.error = ''
+  col.loading = false
+  col.stage = ''
+  col.progress = null
+  col.waitingMessage = ''
+  col.jobId = ''
+  col.attachToken = ''
+  if (session.targetColumn === column) session.modalOpen = false
+  persist()
+  notify()
+  if (jobId && token) {
+    fetchImpl(
+      `/api/catalogue/match-nco/${encodeURIComponent(jobId)}?attach_token=${encodeURIComponent(token)}`,
+      { ...authInit, method: 'DELETE' },
+    ).catch(() => {})
+  }
+  try {
+    if (jobId && canUseSession()) sessionStorage.removeItem(`${NCO_JOB_PREFIX}${column || ''}`)
+  } catch { /* ignore */ }
+  return true
+}
+
 export function setDesktopJob(capture, jobId, attachToken) {
   return updateSuggestProgress(capture, {
     jobId: String(jobId || ''),
@@ -286,9 +323,16 @@ export function setDesktopJob(capture, jobId, attachToken) {
   })
 }
 
+/**
+ * Clear matches/picks whose catalogue no longer matches.
+ * ``standards == null`` means the standards list has not loaded yet: only the
+ * per-column catalogue switch is checked, never the identity (which would
+ * otherwise wipe every restored result on mount).
+ */
 export function dropStaleCatalogueMatches(metadataIds, standards, columnStandardId = {}) {
   const session = sessionFor(metadataIds, false)
   if (!session) return false
+  const standardsKnown = Array.isArray(standards)
   const byId = new Map((standards || []).map((s) => [Number(s.id), s]))
   let changed = false
   Object.entries(session.columns || {}).forEach(([column, col]) => {
@@ -308,7 +352,7 @@ export function dropStaleCatalogueMatches(metadataIds, standards, columnStandard
       rowCount: col.rowCount,
     }
     if (!col.matches && !Object.keys(col.picks || {}).length) return
-    if (!catalogueIdentityMatches(stored, standard)) {
+    if (standardsKnown && !catalogueIdentityMatches(stored, standard)) {
       col.matches = null
       col.picks = {}
       col.error = ''
@@ -328,7 +372,7 @@ export function dropStaleCatalogueMatches(metadataIds, standards, columnStandard
  * server classifications, draft/session overlay, stale cleanup, identity drop.
  * Saved column codes win over stale session picks.
  */
-export function overlaySuggestSession(serverState, metadataIds, standards = []) {
+export function overlaySuggestSession(serverState, metadataIds, standards = null) {
   const session = getSuggestSnapshot(metadataIds)
   const nextMatches = { ...(serverState.ncoMatchesByCol || {}) }
   const nextPicks = {}
@@ -433,7 +477,14 @@ export function stopAllSuggestJobs() {
   Array.from(pollers.keys()).forEach((jobId) => stopPoller(jobId))
 }
 
-export function startDockerSuggest(capture, request, { fetchImpl = fetch, onSettled } = {}) {
+// GET/DELETE init for job polling: only the Authorization header from the POST.
+function pollAuthInit(request, authInit) {
+  if (authInit) return authInit
+  const auth = request?.init?.headers?.Authorization
+  return auth ? { headers: { Authorization: auth } } : {}
+}
+
+export function startDockerSuggest(capture, request, { fetchImpl = fetch, onSettled, authInit } = {}) {
   const key = inflightKey(capture)
   const existing = dockerInflight.get(key)
   if (existing) return existing
@@ -468,6 +519,7 @@ export function startDockerSuggest(capture, request, { fetchImpl = fetch, onSett
         }
         ensurePoll(String(data.job_id), capture, {
           fetchImpl,
+          authInit: pollAuthInit(request, authInit),
           attachToken: data.attach_token,
           standardName: request.standardName,
           maxWaitSec: data.max_wait_sec,
@@ -555,13 +607,37 @@ export function ensurePoll(jobId, capture, options = {}) {
           poller.claimed = true
           poller.startedAt = Date.now()
         }
+        const finished = status === 'done' || status === 'error' || status === 'cancelled'
         if (poller.claimed) {
           const elapsed = (Date.now() - poller.startedAt) / 1000
-          if (elapsed > maxWait && status !== 'done' && status !== 'error') {
+          if (elapsed > maxWait && !finished) {
             completeSuggest(capture, {
               error: `Timed out waiting for ${options.standardName || 'classification'} match. You can Suggest again — a finished job may still be cached briefly.`,
             })
             stopPoller(key)
+            return
+          }
+        } else if (!finished) {
+          // No worker has claimed the job. Polling keeps the server from expiring
+          // a queued job, so without this the client would poll forever.
+          const unclaimedWait = Number(options.unclaimedWaitSec) || maxWait
+          const queued = (Date.now() - poller.startedAt) / 1000
+          if (queued > unclaimedWait) {
+            const reason = data.worker_message ? ` (${data.worker_message})` : ''
+            completeSuggest(capture, {
+              error: `No processing service picked up the ${options.standardName || 'classification'} match within ${Math.round(unclaimedWait / 60) || 1} min${reason}. Start the app's processing service and Suggest again.`,
+            })
+            stopPoller(key)
+            try {
+              if (canUseSession()) sessionStorage.removeItem(`${NCO_JOB_PREFIX}${capture.column || ''}`)
+            } catch { /* ignore */ }
+            const token = options.attachToken || ''
+            if (token) {
+              fetchImpl(
+                `/api/catalogue/match-nco/${encodeURIComponent(key)}?attach_token=${encodeURIComponent(token)}`,
+                { ...(options.authInit || {}), method: 'DELETE' },
+              ).catch(() => {})
+            }
             return
           }
         }
@@ -634,6 +710,6 @@ export function resumeDesktopJobs(metadataIds, options = {}) {
       generation: col.generation,
       standardId: col.standardId,
     }
-    ensurePoll(col.jobId, capture, options)
+    ensurePoll(col.jobId, capture, { attachToken: col.attachToken, ...options })
   })
 }
