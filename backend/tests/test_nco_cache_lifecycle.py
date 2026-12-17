@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import threading
 import time
+
+import pytest
 
 from app.services.classification import nco_embedder
 from app.services.classification import nco_matching
@@ -12,6 +15,17 @@ from app.services.classification.nco_match_lock import MATCH_LOCK, match_section
 
 class _FakeModel:
     pass
+
+
+@pytest.fixture(autouse=True)
+def _no_leftover_idle_timer():
+    """Cancel any idle-unload timer a test started and drop the fake model.
+
+    ``_fire`` reschedules a real ``threading.Timer`` while a match is in
+    progress; left running it would unload the embedder in a later test.
+    """
+    yield
+    nco_embedder.clear_embedder()
 
 
 def _install_warm_embedder(monkeypatch):
@@ -50,6 +64,9 @@ def test_idle_unload_skips_while_match_in_progress(monkeypatch):
         timer.cancel()
         timer.function()
         assert nco_embedder._EMBEDDER is warm
+        # _fire rescheduled a real timer because a match is in progress.
+        rescheduled = nco_embedder._IDLE_TIMER
+        assert isinstance(rescheduled, threading.Timer) and rescheduled is not timer
 
 
 def test_idle_unload_skips_when_recently_used(monkeypatch):
