@@ -22,7 +22,7 @@ UPLOAD_TYPES = ("csv", "excel", "pdf")
 CHECKS = ("csv_fidelity", "hindi_converted", "hindi_glyphs")
 _KEYS = {
     "id", "scenario", "input", "upload_type", "status", "source", "expected",
-    "large", "checks", "known_failing_checks", "expect", "known_issues", "reason",
+    "checks", "known_failing_checks", "expect", "known_issues", "reason",
     "notes", "generate",
 }
 _EXPECT_KEYS = {"tables", "shapes", "min_tables", "rows_contain", "devanagari_cells_min"}
@@ -38,7 +38,6 @@ class Case:
     status: str
     source: str
     expected: Optional[str] = None
-    large: bool = False
     checks: tuple[str, ...] = ()
     known_failing_checks: tuple[str, ...] = ()
     generate: str = ""
@@ -120,7 +119,6 @@ def load_case(folder: Path) -> Case:
         status=raw["status"],
         source=raw["source"],
         expected=raw.get("expected"),
-        large=bool(raw.get("large")),
         checks=checks,
         known_failing_checks=failing,
         generate=raw.get("generate") or "",
@@ -147,12 +145,10 @@ def case_by_id(case_id: str) -> Case:
 
 
 def case_params(cases: list[Case]) -> list:
-    """pytest params with ``large`` and strict-xfail marks applied."""
+    """pytest params with strict-xfail marks applied to known failures."""
     params = []
     for case in cases:
         marks = []
-        if case.large:
-            marks.append(pytest.mark.large)
         if case.status == "known_fail":
             marks.append(pytest.mark.xfail(strict=True, reason=case.reason))
         params.append(pytest.param(case, id=case.id, marks=marks))

@@ -10,6 +10,9 @@ from tests.e2e.cases import CATALOGUE, all_cases
 from tests.e2e.classify import AUTO_FILLED, NEEDS_REVIEW, NOT_CODED, is_standard_code, suggest_outcome
 from tests.e2e.workbooks import mask_ids
 
+# Every case runs on every PR, so inputs stay small: trim a big source file to
+# representative pages or rows (see tests/fixtures/e2e/README.md).
+MAX_INPUT_BYTES = 2 * 1024 * 1024
 LFS_POINTER = b"version https://git-lfs.github.com/spec/v1"
 
 
@@ -33,12 +36,15 @@ def test_no_orphan_files_in_case_folders():
     assert not orphans, f"files no case.yaml points at: {orphans}"
 
 
-def test_small_inputs_are_real_files_not_lfs_pointers():
+def test_inputs_are_small_real_files():
     for case in all_cases():
-        if case.large or case.generate:
+        if case.generate:
             continue
-        head = case.input_path.read_bytes()[:64]
-        assert not head.startswith(LFS_POINTER), f"{case.id}: per-PR input must not be in Git LFS"
+        data = case.input_path.read_bytes()
+        assert not data.startswith(LFS_POINTER), f"{case.id}: inputs must not be in Git LFS"
+        assert len(data) <= MAX_INPUT_BYTES, (
+            f"{case.id}: {len(data)} bytes; trim the input to representative pages or rows"
+        )
 
 
 def test_classify_port_matches_the_frontend_rules():

@@ -205,12 +205,11 @@ jobs:
             && test -f tests/fixtures/edit_matrix/edit_matrix.xls \
             || python tests/fixtures/edit_matrix/make_fixtures.py
 
-      # Includes the file → catalogue e2e cases (tests/fixtures/e2e). Cases
-      # marked `large` run in e2e-weekly.yml instead.
+      # Includes the file → catalogue e2e cases (tests/fixtures/e2e).
       - name: Pytest (PostgreSQL integration)
         env:
           DHARA_E2E_OBSERVED_DIR: ${{ runner.temp }}/e2e-observed
-        run: python -m pytest -q -m "postgres and not large" tests/integration
+        run: python -m pytest -q -m postgres tests/integration
 
       - name: Upload observed e2e catalogue output
         if: always()

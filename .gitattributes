@@ -14,7 +14,3 @@ backend/tests/fixtures/**/*.pdf binary
 backend/tests/fixtures/**/*.xls binary
 backend/tests/fixtures/**/*.xlsx binary
 backend/tests/fixtures/**/*.zip binary
-# E2E inputs too big for every clone and every PR (cases marked large; weekly job)
-backend/tests/fixtures/e2e/catalogue/pdf/1822/*.pdf filter=lfs diff=lfs merge=lfs -text
-backend/tests/fixtures/e2e/catalogue/pdf/kerala-vital-statistics/*.pdf filter=lfs diff=lfs merge=lfs -text
-backend/tests/fixtures/e2e/catalogue/pdf/births-deaths-2024/*.pdf filter=lfs diff=lfs merge=lfs -text

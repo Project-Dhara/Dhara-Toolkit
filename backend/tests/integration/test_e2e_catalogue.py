@@ -19,7 +19,7 @@ committing.
 
 Run from ``backend/`` with a migrated Postgres::
 
-    pytest -m "postgres and e2e and not large" tests/integration
+    pytest -m "postgres and e2e" tests/integration
 """
 from __future__ import annotations
 
@@ -84,7 +84,6 @@ KNOWN_FAILING = [
                 strict=True,
                 reason=next(i for i in case.known_issues if check in i),
             ),
-            *([pytest.mark.large] if case.large else []),
         ],
     )
     for case in CASES

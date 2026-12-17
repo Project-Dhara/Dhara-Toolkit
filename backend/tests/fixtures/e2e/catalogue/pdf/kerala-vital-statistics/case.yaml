@@ -1,7 +1,12 @@
-id: kerala-vital-statistics
+id: 'kerala-vital-statistics'
 scenario: pdf
-input: 1796-Kerala Vital Statistics.pdf
+input: 1796-Kerala-Vital-Statistics-pages.pdf
 upload_type: pdf
 status: smoke
-source: Team functional-testing folder (DHARA Toolkit Functional testing data)
-large: true
+source: "Team functional-testing folder (DHARA Toolkit Functional testing data): pages 1, 9, 11, 12, 13, 14, 22, 24, 33, 65, 66, 105, 113
+  of 1796-Kerala Vital Statistics.pdf"
+notes: >-
+  Kerala vital statistics (227 pages), trimmed to one or two pages per layout found in the full file: pages with no
+  table, scanned pages, narrow/wide/extra-wide tables, two or three tables on a page,
+  rotated pages, long tables, and consecutive pages where a table may continue. The
+  full file took minutes to extract; this one takes seconds.

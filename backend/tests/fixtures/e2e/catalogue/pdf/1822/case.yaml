@@ -1,7 +1,12 @@
 id: '1822'
 scenario: pdf
-input: 1822.pdf
+input: 1822-pages.pdf
 upload_type: pdf
 status: smoke
-source: Team functional-testing folder (DHARA Toolkit Functional testing data)
-large: true
+source: "Team functional-testing folder (DHARA Toolkit Functional testing data): pages 2, 6, 12, 13, 19, 27, 59, 60, 124, 125, 207, 213, 232
+  of 1822.pdf"
+notes: >-
+  356-page statistical report, trimmed to one or two pages per layout found in the full file: pages with no
+  table, scanned pages, narrow/wide/extra-wide tables, two or three tables on a page,
+  rotated pages, long tables, and consecutive pages where a table may continue. The
+  full file took minutes to extract; this one takes seconds.

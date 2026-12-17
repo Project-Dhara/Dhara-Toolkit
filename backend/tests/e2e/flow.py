@@ -28,6 +28,9 @@ LLM_ENV_KEYS = (
 CHANNELS = ("web", "desktop")
 _DONE = frozenset({"done", "completed_with_errors"})
 _FAILED = frozenset({"error", "failed", "cancelled"})
+# Every case must extract well inside this. A case that needs longer is too
+# big for the suite: trim its input (tests/fixtures/e2e/README.md).
+EXTRACTION_TIMEOUT_S = 180
 
 
 @contextmanager
@@ -104,7 +107,7 @@ class Steward:
         )
         return self._ok(response, "upload")["job_id"]
 
-    def wait_for_extraction(self, job_id: str, timeout: float = 900) -> dict:
+    def wait_for_extraction(self, job_id: str, timeout: float = EXTRACTION_TIMEOUT_S) -> dict:
         deadline = time.time() + timeout
         while True:
             self.drain()
@@ -269,7 +272,7 @@ class Steward:
                 return int(row["id"])
         raise AssertionError(f"classification standard {config_key!r} is not registered")
 
-    def match(self, values: list[str], standard_id: int, timeout: float = 600) -> dict:
+    def match(self, values: list[str], standard_id: int, timeout: float = EXTRACTION_TIMEOUT_S) -> dict:
         """Suggest codes. Web answers inline; desktop queues a worker job."""
         body = self._ok(
             self.client.post(

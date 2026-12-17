@@ -34,12 +34,11 @@ in `../nic_eval/`; they have no folder of their own.
 ```yaml
 id: ts-dirty-data            # = folder name
 scenario: excel              # = parent folder
-input: TS_Dirty Data.xlsx    # file in this folder (or `generate:` for big synthetic inputs)
+input: TS_Dirty Data.xlsx    # file in this folder (or `generate:` for synthetic inputs)
 upload_type: excel           # csv | excel | pdf (legacy .xls uploads as excel)
 status: known_fail           # verified | snapshot | smoke | known_fail
 source: Team functional-testing folder (DHARA Toolkit Functional testing data)
 expected: expected.zip       # verified / snapshot only
-large: true                  # optional: weekly job instead of every PR
 checks: [csv_fidelity]       # optional: csv_fidelity, hindi_converted, hindi_glyphs
 known_failing_checks: [hindi_glyphs]  # optional: run under strict xfail
 expect:                      # optional facts a PERSON read off the input file
@@ -78,8 +77,7 @@ so everything compared is deterministic.
 From `backend/`, with a migrated Postgres (`DATABASE_URL`):
 
 ```bash
-pytest -m "postgres and e2e and not large" tests/integration     # every PR
-pytest -m "postgres and e2e and large" tests/integration         # weekly (needs `git lfs pull`)
+pytest -m "postgres and e2e" tests/integration                   # what CI runs
 pytest -k "ts-dirty-data" tests/integration/test_e2e_catalogue.py
 ```
 
@@ -101,16 +99,37 @@ DHARA_E2E_RECORD=1 pytest -k "<case_id>" tests/integration/test_e2e_catalogue.py
 3. If the app gets it wrong, use `status: known_fail` with a `reason`.
 4. Run it. `tests/test_e2e_cases.py` (no database) checks the folder is valid.
 
-Files over ~2.5 MB go in Git LFS (see `.gitattributes`) and get `large: true`.
-Inputs we can regenerate (`large_sales`, 250k rows) are built by
-`tests/e2e/generate.py` instead of being committed.
+### Keep every case fast
+
+Every case runs on every PR. An input may be at most 2 MB (checked by
+`tests/test_e2e_cases.py`), and its extraction must finish within 3 minutes
+(`EXTRACTION_TIMEOUT_S` in `tests/e2e/flow.py`); in practice aim for under a
+minute. A big source file is trimmed, not skipped, and the trimmed version
+must still cover everything the full file exercises:
+
+- **PDFs:** keep one or two pages of each layout in the file: a page with no
+  table, a scanned page, narrow, wide and very wide tables, pages with two or
+  three tables, rotated pages, long tables, and a few consecutive pages where a
+  table may continue. List the kept pages in `source`. With PyMuPDF:
+
+  ```python
+  import fitz
+  doc = fitz.open("full.pdf"); doc.select([p - 1 for p in (1, 4, 12, 23)])
+  doc.save("full-pages.pdf", garbage=4, deflate=True)
+  ```
+
+- **Big spreadsheets:** keep every sheet and column, cut the rows, and assert
+  the exact `shapes` plus the first and last row of each sheet in
+  `rows_contain`, so dropped or shifted rows still fail. Synthetic ones are
+  built by `tests/e2e/generate.py` (`sales`: 500 + 10,000 rows).
 
 ## Not in the repo
 
 From the team's functional-testing folder: `DHARA Testing Results.xlsx` (holds
 tester names; its verdicts are quoted in `known_issues`), the testing
 guidelines `.docx`, the 18 MB `large_sample_data_250k_rows.xlsx` (regenerated
-instead), and `Copy of Infant & Mother Death D12-D18-Final.xlsx` (same sheets as
+at 10,000 rows as `excel/sales-10k`), the full versions of the five trimmed PDFs
+(`pdf/13`, `14`, `1822`, `births-deaths-2024`, `kerala-vital-statistics`), and `Copy of Infant & Mother Death D12-D18-Final.xlsx` (same sheets as
 `excel/d12-d18`). Files the sheet mentions but we do not have yet:
 `TS_Survey Response.xlsx`, `TS_Mixed.xlsx`, `PayMatrix.pdf`,
 `Final S&C 2024-25 …pdf`, `UP SLBC Credit …xls`.

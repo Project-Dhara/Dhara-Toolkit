@@ -1,9 +1,10 @@
-"""Inputs too large to commit, rebuilt the same way every time.
+"""Inputs rebuilt the same way every time instead of being committed.
 
-``large_sales`` mirrors ``large_sample_data_250k_rows.xlsx`` from the team's
-functional-testing folder: a Customers sheet (10,000 rows × 9 columns) and a
-Transactions sheet (250,000 rows × 12 columns). A fixed seed makes the bytes'
-content identical across runs, so it can be compared like a committed file.
+``sales`` has the columns of ``large_sample_data_250k_rows.xlsx`` from the
+team's functional-testing folder: a Customers sheet (9 columns) and a
+Transactions sheet (12 columns), by default 500 and 10,000 rows. The full
+250k-row size is far too slow to extract in a test run. A fixed seed makes the
+content identical across runs.
 """
 from __future__ import annotations
 
@@ -13,7 +14,7 @@ import tempfile
 from datetime import datetime, timedelta
 from pathlib import Path
 
-_VERSION = 1
+_VERSION = 2
 _CITIES = {
     "Chennai": "South", "Bengaluru": "South", "Hyderabad": "South", "Kochi": "South",
     "Mumbai": "West", "Pune": "West", "Ahmedabad": "West",
@@ -28,7 +29,7 @@ _PAYMENTS = ("UPI", "Cash", "Debit Card", "Credit Card", "Net Banking")
 _STATUSES = ("Delivered", "Delivered", "Delivered", "Returned", "Cancelled")
 
 
-def _large_sales(path: Path, customers: int = 10_000, transactions: int = 250_000) -> None:
+def _sales(path: Path, customers: int = 500, transactions: int = 10_000) -> None:
     from openpyxl import Workbook
 
     rng = random.Random(20250101)
@@ -64,7 +65,7 @@ def _large_sales(path: Path, customers: int = 10_000, transactions: int = 250_00
     wb.save(path)
 
 
-GENERATORS = {"large_sales": _large_sales}
+GENERATORS = {"sales": _sales}
 
 
 def generated_input(name: str, filename: str) -> Path:
