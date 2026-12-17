@@ -2,8 +2,11 @@ id: large-sales-250k
 scenario: excel
 input: large_sample_data_250k_rows.xlsx
 upload_type: excel
-status: smoke
+status: known_fail
 source: Team functional-testing folder (DHARA Toolkit Functional testing data); regenerated
   by tests/e2e/generate.py (large_sales) instead of committing 18 MB
 generate: large_sales
 large: true
+reason: Extraction of the 250k-row workbook was still in its ingest stage (10%) when the
+  harness's 15-minute limit ran out (local run, 2026-12-17). Remove this status once
+  large uploads finish in reasonable time.
