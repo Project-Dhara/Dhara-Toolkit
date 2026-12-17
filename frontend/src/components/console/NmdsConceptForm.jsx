@@ -60,7 +60,7 @@ export default function NmdsConceptForm({
             {parsing && <div className="mt-0.5 text-[11px] text-ink-soft">Reading concept metadata from {file.name}…</div>}
             {parseError && (
               <div className="mt-0.5 text-[11px] text-[#c0392b]">
-                Couldn't auto-fill from {file.name}: {parseError}. You can still fill the fields in manually.
+                Couldn&apos;t auto-fill from {file.name}: {parseError}. You can still fill the fields in manually.
               </div>
             )}
             {!parsing && !parseError && fileMismatch && (

@@ -1,0 +1,12 @@
+# Static checks run in CI (`ruff check .` from backend/).
+# Start with correctness-only rules that pass today; widen the selection
+# (e.g. F401 unused imports, then E/W style) in separate cleanup PRs.
+target-version = "py311"
+
+[lint]
+select = [
+  "E9",   # syntax / IO errors
+  "F63",  # invalid comparisons
+  "F7",   # statement errors (break outside loop, etc.)
+  "F82",  # undefined names
+]

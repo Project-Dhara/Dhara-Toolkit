@@ -4,7 +4,7 @@ import { useRef, useState } from 'react'
 import { ArrowRight, Plus, X } from 'lucide-react'
 import Button from '../ui/Button'
 import ErrorBanner from '../ui/ErrorBanner'
-import { isDatasetFile, useSinglePdfUpload } from '../../lib/datasetUpload'
+import { isDatasetFile, isSinglePdfUpload } from '../../lib/datasetUpload'
 import { namesFromPreviewDatasets } from '../../lib/existingDatasetNames'
 
 export function stepInfoFor(step) {
@@ -141,7 +141,7 @@ export function UploadChoice({
 
   const fileTab = choice !== 'sql'
   const hasDatasetFiles = datasetFiles.length > 0
-  const singlePdfQueued = useSinglePdfUpload(datasetFiles)
+  const singlePdfQueued = isSinglePdfUpload(datasetFiles)
   const uploadsBlocked = disabled || processing || pdfUploading
   const showStartProcessing = fileTab && hasDatasetFiles && onStartProcessing
   const alreadyExtractedNames = namesFromPreviewDatasets(existingDatasetNames)

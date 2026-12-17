@@ -1907,7 +1907,7 @@ export default function Classify({
       )}
 
       {!loading && loadError && (
-        <div className={`${cardClass} p-[18px]`}>Couldn't load classifications: {loadError}</div>
+        <div className={`${cardClass} p-[18px]`}>Couldn&apos;t load classifications: {loadError}</div>
       )}
 
       {!loading && !loadError && classifiedColumns.length === 0 && !showTitlePlacesBanner && (

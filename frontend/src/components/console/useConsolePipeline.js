@@ -25,7 +25,7 @@ import {
   appendDatasetBatch,
   isDatasetFile,
   uploadDatasetBatch,
-  useSinglePdfUpload,
+  isSinglePdfUpload,
 } from '../../lib/datasetUpload'
 import {
   clearAppendFilesMode,
@@ -546,7 +546,7 @@ export function useConsolePipeline() {
           setRetainedDatasetNames([])
         }
       }
-      if (useSinglePdfUpload(files)) {
+      if (isSinglePdfUpload(files)) {
         await handlePdfFile(files[0])
         return
       }
