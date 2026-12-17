@@ -600,8 +600,19 @@ def delete_standard(conn, standard_id: int) -> dict:
 
 
 def _delete_standard_locked(conn, standard_id: int) -> dict:
-    next_id = None
-    was_selected = False
+    """Delete a standard and keep exactly one selected, loaded catalogue.
+
+    * Deleted standard was **selected**: select the newest usable standard
+      (clearing every other flag first) and load it.
+    * Deleted standard was only **loaded** for Suggest: leave the user's
+      selection alone and reload the standard that is already selected.
+    """
+    from app.services.classification.nco_working_set import (
+        clear_working_set_identity,
+        read_working_set_identity,
+    )
+
+    reload_id = None
     with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
         cur.execute(
             "SELECT id, name, is_selected FROM classification_standards WHERE id = %s",
@@ -612,16 +623,11 @@ def _delete_standard_locked(conn, standard_id: int) -> dict:
             raise ValueError("Classification standard not found")
         was_selected = bool(row["is_selected"])
         cur.execute("DELETE FROM classification_standards WHERE id = %s", (standard_id,))
-        from app.services.classification.nco_working_set import (
-            clear_working_set_identity,
-            read_working_set_identity,
-        )
 
         identity = read_working_set_identity(conn)
         loaded_this = bool(identity and int(identity.get("standard_id") or 0) == int(standard_id))
-        if was_selected or loaded_this:
-            clear_working_set_identity(conn)
-            cur.execute("DELETE FROM nco_2015_codes")
+
+        if was_selected:
             cur.execute(
                 """
                 SELECT id FROM classification_standards
@@ -632,28 +638,36 @@ def _delete_standard_locked(conn, standard_id: int) -> dict:
             )
             nxt = cur.fetchone()
             if nxt:
-                next_id = nxt["id"]
+                reload_id = nxt["id"]
+                # No DB constraint enforces a single selected row; keep it single here.
+                cur.execute("UPDATE classification_standards SET is_selected = FALSE")
                 cur.execute(
                     "UPDATE classification_standards SET is_selected = TRUE WHERE id = %s",
-                    (next_id,),
+                    (reload_id,),
                 )
-    if next_id is not None:
-        _reload_active_into_nco_table(conn, next_id)
+        elif loaded_this:
+            cur.execute(
+                """
+                SELECT id FROM classification_standards
+                 WHERE is_selected = TRUE
+                   AND COALESCE(activation_blocked, FALSE) = FALSE
+                 ORDER BY id
+                 LIMIT 1
+                """
+            )
+            selected = cur.fetchone()
+            if selected:
+                reload_id = selected["id"]
+
+        if (was_selected or loaded_this) and reload_id is None:
+            # Nothing left to load: drop the deleted standard's working set.
+            clear_working_set_identity(conn)
+            cur.execute("DELETE FROM nco_2015_codes")
+
+    if reload_id is not None:
+        _reload_active_into_nco_table(conn, reload_id)
     elif was_selected or loaded_this:
         _clear_matching_cache()
-        if loaded_this and not was_selected:
-            with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
-                cur.execute(
-                    """
-                    SELECT id FROM classification_standards
-                     WHERE is_selected = TRUE
-                       AND COALESCE(activation_blocked, FALSE) = FALSE
-                     LIMIT 1
-                    """
-                )
-                selected = cur.fetchone()
-            if selected:
-                _reload_active_into_nco_table(conn, selected["id"])
     conn.commit()
     return {"deleted": standard_id, "name": row["name"]}
 
