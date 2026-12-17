@@ -1,0 +1,50 @@
+name: Feature
+description: A new capability or a change to how the toolkit works for users.
+type: Feature
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What the user is trying to do and what gets in the way today. Describe the problem, not only the solution.
+    validations:
+      required: true
+  - type: dropdown
+    id: who
+    attributes:
+      label: Who is it for?
+      multiple: true
+      options:
+        - Data steward
+        - Admin
+        - Data consumer (catalogue / API / MCP)
+        - Our team (testing, operations)
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: What should change. Rough is fine; mock-ups and screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: How we'll know it works, as a short checklist.
+      placeholder: |
+        - [ ] A new user can ...
+        - [ ] ...
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives and trade-offs
+      description: Optional. Other ways to solve it, and what each one costs.
+  - type: input
+    id: source
+    attributes:
+      label: Source
+      description: Where the request came from, for example a workshop, user feedback or internal testing.
