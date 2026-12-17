@@ -191,6 +191,9 @@ export function beginSuggest({
   col.waitingMessage = ''
   col.jobId = ''
   col.attachToken = ''
+  col.matches = null
+  col.picks = {}
+  col.retrievalMode = ''
   session.modalOpen = true
   session.targetColumn = column
   persist()
@@ -244,13 +247,15 @@ export function completeSuggest(capture, result = {}) {
   return true
 }
 
-export function setSuggestMatches(metadataIds, column, matches, retrievalMode = '') {
+export function setSuggestMatches(metadataIds, column, matches, retrievalMode = '', generation = null) {
   const session = sessionFor(metadataIds, true)
   const col = columnFor(session, column, true)
+  if (generation != null && Number(col.generation) !== Number(generation)) return false
   col.matches = matches || null
   if (retrievalMode) col.retrievalMode = retrievalMode
   persist()
   notify()
+  return true
 }
 
 export function setSuggestModal(metadataIds, { open, targetColumn } = {}) {

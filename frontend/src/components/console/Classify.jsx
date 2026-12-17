@@ -53,6 +53,7 @@ import {
   stopWaitingSuggest,
   subscribeSuggestSession,
 } from '../../lib/suggestSession'
+import { suggestCaptureIsCurrent, syncColumnMatches } from '../../lib/suggestReload'
 import Button from '../ui/Button'
 import ColumnChipGrid from './classify/ColumnChipGrid'
 import CodeListEditor from './classify/CodeListEditor'
@@ -239,6 +240,9 @@ export default function Classify({
   const ncoBudgetRef = useRef({ startedAt: 0, maxWaitSec: 600, claimed: false })
   const draftFlushRef = useRef({})
   const appliedSuggestRef = useRef({})
+  // True from Suggest click until beginSuggest. Session sync must not restore
+  // the previous result or clear loading during that gap.
+  const suggestStartRef = useRef(false)
 
   const ncoSessionKey = (col) => `dhara:nco-job:${col || ''}`
 
@@ -253,11 +257,21 @@ export default function Classify({
     Array.isArray(metadataIds) ? metadataIds.filter(Boolean) : [metadataIds].filter(Boolean)
   )
 
+  const restoreStartingMatches = (colName) => {
+    suggestStartRef.current = false
+    const ids = metadataIdList()
+    const state = colName ? getSuggestSnapshot(ids).columns?.[colName] : null
+    if (colName && state?.matches) {
+      setNcoMatchesByCol((prev) => syncColumnMatches(prev, colName, state))
+    }
+  }
+
   const stopWaitingNco = () => {
     const ids = metadataIdList()
     const snap = getSuggestSnapshot(ids)
     const colName = selectedCol
     const col = colName ? snap.columns?.[colName] : null
+    suggestStartRef.current = false
     clearNcoPoll()
     stopWaitingSuggest({
       metadataIds: ids,
@@ -274,14 +288,15 @@ export default function Classify({
     setNcoAttachToken('')
   }
 
-  const applyNcoMatches = (occName, data) => {
+  const applyNcoMatches = (occName, data, generation = null) => {
     const matches = data.matches || {}
     // Keep mode internal for any future use; never surface keyword/semantic to users.
     const mode = data.retrieval_mode === 'semantic' ? 'semantic' : 'keyword-only'
+    const ids = Array.isArray(metadataIds) ? metadataIds.filter(Boolean) : [metadataIds].filter(Boolean)
+    if (generation != null && !setSuggestMatches(ids, occName, matches, mode, generation)) return
     setNcoRetrievalMode(mode)
     setNcoMatchesByCol((prev) => ({ ...prev, [occName]: matches }))
-    const ids = Array.isArray(metadataIds) ? metadataIds.filter(Boolean) : [metadataIds].filter(Boolean)
-    setSuggestMatches(ids, occName, matches, mode)
+    if (generation == null) setSuggestMatches(ids, occName, matches, mode)
     const col = columnByName(occName)
     if (!columnOffersClassificationSuggest(occName, col)) return
     const rows = columnCodes[occName] || []
@@ -702,7 +717,11 @@ export default function Classify({
       const snap = getSuggestSnapshot(ids)
       const colName = selectedCol
       const state = colName ? snap.columns?.[colName] : null
-      if (state) {
+      if (suggestStartRef.current && colName) {
+        setNcoLoading(true)
+        setNcoPanelOpen(true)
+        setNcoMatchesByCol((prev) => syncColumnMatches(prev, colName, { loading: true, matches: null }))
+      } else if (state) {
         setNcoLoading(Boolean(state.loading))
         setNcoError(state.error || '')
         setNcoRetrievalMode(state.retrievalMode || '')
@@ -711,23 +730,15 @@ export default function Classify({
         setNcoWaitingMessage(state.waitingMessage || '')
         setNcoJobId(state.jobId || '')
         setNcoAttachToken(state.attachToken || '')
+        setNcoMatchesByCol((prev) => syncColumnMatches(prev, colName, state))
         if (state.matches) {
-          setNcoMatchesByCol((prev) => {
-            const current = prev[colName]
-            if (current === state.matches) return prev
-            // Store snapshots are cloned on every read. Keep the existing object
-            // when the match payload is unchanged so close/Confirm do not look
-            // like a new Suggest result.
-            if (current && JSON.stringify(current) === JSON.stringify(state.matches)) return prev
-            return { ...prev, [colName]: state.matches }
-          })
           const appliedKey = `${colName}:${state.generation}`
           if (!state.loading && appliedSuggestRef.current[appliedKey] !== true) {
             appliedSuggestRef.current[appliedKey] = true
             applyNcoMatches(colName, {
               matches: state.matches,
               retrieval_mode: state.retrievalMode,
-            })
+            }, state.generation)
           }
         }
       }
@@ -1471,6 +1482,15 @@ export default function Classify({
     const activeColMeta = columnByName(selectedCol)
     if (selectedCol && !columnOffersClassificationSuggest(selectedCol, activeColMeta)) return
     setNcoPanelOpen(true)
+    suggestStartRef.current = true
+    setNcoLoading(true)
+    setNcoStage('queued')
+    setNcoProgress(null)
+    setNcoWaitingMessage('')
+    setNcoError('')
+    if (selectedCol) {
+      setNcoMatchesByCol((prev) => syncColumnMatches(prev, selectedCol, { loading: true, matches: null }))
+    }
     // Local retrieval does not require an LLM key (DHARA_NCO_LLM defaults off).
     // Fill with AI still requires a key elsewhere.
 
@@ -1488,6 +1508,7 @@ export default function Classify({
       ncoBudgetRef.current = { startedAt: Date.now(), maxWaitSec: 600, claimed: false }
       const chosenStandardId = standardIdForColumn(occName)
       if (chosenStandardId == null) {
+        restoreStartingMatches(occName)
         setNcoError('Pick a classification catalogue for this column before Suggest.')
         setNcoLoading(false)
         return
@@ -1508,6 +1529,7 @@ export default function Classify({
         standard: chosenStandard,
         suggestionSourceId: chosenStandardId,
       })
+      suggestStartRef.current = false
       startDockerSuggest(capture, {
         url: '/api/catalogue/match-nco',
         init: withAuthHeaders(withLlmKeyHeaders({
@@ -1526,7 +1548,10 @@ export default function Classify({
       }, {
         fetchImpl: fetch,
       }).then((result) => {
-        if (result?.done && result.data) applyNcoMatches(occName, result.data)
+        if (!result?.done || !result.data) return
+        const current = getSuggestSnapshot(ids).columns?.[occName]
+        if (!suggestCaptureIsCurrent(capture, current)) return
+        applyNcoMatches(occName, result.data, capture.generation)
       })
     }
 
@@ -1547,6 +1572,7 @@ export default function Classify({
         const selected = standards.find((s) => s.is_selected) || usable[0]
         if (selected?.name) setClassificationStandardName(selected.name)
         if (!ready) {
+          restoreStartingMatches(selectedCol)
           setNcoLoading(false)
           setNcoNeedsStandard(true)
           setNcoError('No classification standard available. Check Settings, or fill definitions with AI instead.')
@@ -1559,6 +1585,7 @@ export default function Classify({
           runMatch()
           return
         }
+        restoreStartingMatches(selectedCol)
         setNcoLoading(false)
         setNcoNeedsStandard(true)
         setNcoError('No classification standard available. Check Settings, or fill definitions with AI instead.')

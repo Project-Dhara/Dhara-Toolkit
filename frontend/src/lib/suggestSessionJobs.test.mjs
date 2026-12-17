@@ -158,4 +158,30 @@ reset()
 }
 
 reset()
+
+// A newer Suggest ignores the previous Docker completion, including stage and error.
+{
+  let resolveFirst
+  const first = beginSuggest({ metadataIds: ['A'], column: 'Industry', standard })
+  const pending = startDockerSuggest(first, {
+    url: '/api/catalogue/match-nco',
+    init: { method: 'POST' },
+  }, {
+    fetchImpl: () => new Promise((resolve) => { resolveFirst = resolve }),
+  })
+  const newer = beginSuggest({ metadataIds: ['A'], column: 'Industry', standard })
+  await Promise.resolve()
+  resolveFirst(jsonResponse({ matches: { wheat: { code: 'OLD' } }, retrieval_mode: 'semantic' }))
+  const late = await pending
+  assert.equal(late.ok, true)
+  const col = getSuggestSnapshot(['A']).columns.Industry
+  assert.equal(newer.generation, first.generation + 1)
+  assert.equal(col.generation, newer.generation)
+  assert.equal(col.loading, true)
+  assert.equal(col.stage, 'queued')
+  assert.equal(col.error, '')
+  assert.equal(col.matches, null)
+}
+
+reset()
 console.log('suggestSessionJobs.test.mjs ok')

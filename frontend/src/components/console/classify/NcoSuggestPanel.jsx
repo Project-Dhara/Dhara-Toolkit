@@ -6,6 +6,7 @@ import { X } from 'lucide-react'
 import NcoHierarchy, { classificationLevelLabel } from './NcoHierarchy'
 import OfficialSourceLink from './OfficialSourceLink'
 import { isStandardCode, officialClassificationSource } from '../../../lib/classifyColumns'
+import { suggestWaitingCopy, suggestWaitingVisible } from '../../../lib/suggestReload'
 
 /** Merge primary + candidates + alternatives, deduped by code. */
 function candidateList(match) {
@@ -128,7 +129,7 @@ export default function NcoSuggestPanel({
   ncoMatches,
   ncoStage = '',
   ncoProgress = null,
-  ncoWaitingMessage = '',
+  ncoWaitingMessage: _ncoWaitingMessage = '',
   needsStandard = false,
   onGoSettings,
   onFillAiFallback,
@@ -212,22 +213,8 @@ export default function NcoSuggestPanel({
     if (clearFilled) onClearPick?.(value)
   }
 
-  const stageCopy = (() => {
-    const stage = String(ncoStage || '').trim()
-    if (stage === 'loading_model') return 'Loading embedding model…'
-    if (stage === 'preparing_index') return `Preparing ${standardName} index…`
-    if (stage === 'matching') {
-      const done = ncoProgress?.done
-      const total = ncoProgress?.total
-      if (total != null && done != null) {
-        return `Matching values… (${done}/${total})`
-      }
-      return 'Matching values…'
-    }
-    if (stage === 'queued') return 'Queued — waiting for the processing service…'
-    if (ncoWaitingMessage) return ncoWaitingMessage
-    return `Matching values to ${standardName}…`
-  })()
+  const stageCopy = suggestWaitingCopy(ncoStage, ncoProgress)
+  const showWaiting = suggestWaitingVisible(ncoLoading)
 
   if (!open || typeof document === 'undefined') return null
 
@@ -291,12 +278,9 @@ export default function NcoSuggestPanel({
               )}
             </div>
           )}
-          {ncoLoading && !ncoMatches && (
+          {showWaiting && (
             <div className="text-[13px] text-ink-soft">
               <div>{stageCopy}</div>
-              <div className="mt-1 text-[12px]">
-                First run after app start can take several minutes while the embedding model loads.
-              </div>
               {showStopWaiting && onStopWaiting && (
                 <button
                   type="button"
@@ -308,7 +292,7 @@ export default function NcoSuggestPanel({
               )}
             </div>
           )}
-          {ncoMatches && (
+          {ncoMatches && !showWaiting && (
             <div className="overflow-x-auto rounded-lg border border-[#cfc6b4]">
               <table className="w-full min-w-[560px] table-fixed border-separate border-spacing-0 text-left">
                 <thead>
@@ -573,7 +557,7 @@ export default function NcoSuggestPanel({
           )}
         </div>
 
-        {ncoMatches && !needsStandard && (
+        {ncoMatches && !needsStandard && !showWaiting && (
           <div className="flex flex-none items-center justify-between gap-3 border-t border-line px-5 py-3">
             <span className="text-[12.5px] text-ink-soft">
               {pendingCount

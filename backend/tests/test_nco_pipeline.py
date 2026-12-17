@@ -194,8 +194,10 @@ def test_semantic_fill_does_not_rescore_the_registry():
 
     assert seen
     # Occupation top-k stays small; hierarchy review may request a wider neighbour set.
-    assert max(seen) <= max(pipe._SEMANTIC_K, pipe._REVIEW_HIERARCHY_K)
-    assert pipe._SEMANTIC_K < 100
+    assert pipe._NCO_SEMANTIC_K == 10
+    assert pipe._REVIEW_HIERARCHY_K == 20
+    assert max(seen) <= max(pipe._NCO_SEMANTIC_K, pipe._REVIEW_HIERARCHY_K)
+    assert pipe._NCO_SEMANTIC_K in seen
 
 
 def test_phrase_alignment_requires_ordered_tokens():

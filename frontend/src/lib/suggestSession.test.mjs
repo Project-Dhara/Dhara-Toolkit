@@ -10,6 +10,8 @@ import {
   clearSuggestWorkspace,
   completeSuggest,
   dropStaleCatalogueMatches,
+  setSuggestMatches,
+  updateSuggestProgress,
   getSuggestEpoch,
   getSuggestSnapshot,
   overlaySuggestSession,
@@ -76,12 +78,37 @@ assert.equal(completeSuggest(first, { matches: { wheat: { code: '01111' } } }), 
 assert.deepEqual(getSuggestSnapshot(['A']).columns.Industry.matches, { wheat: { code: '01111' } })
 assert.equal(getSuggestSnapshot(['A']).columns.Occupation.generation, secondOther.generation)
 
+setSuggestPicks(['A'], 'Industry', { wheat: { code: '01111', title: 'Wheat' } })
+assert.equal(completeSuggest(secondOther, { matches: { nurse: { code: '2221' } } }), true)
+setSuggestPicks(['A'], 'Occupation', { nurse: { code: '2221' } })
+
 const newer = beginSuggest({
   metadataIds: ['A'],
   column: 'Industry',
   standard: nic2008,
 })
+const reloading = getSuggestSnapshot(['A']).columns.Industry
+assert.equal(newer.generation, first.generation + 1)
+assert.equal(reloading.generation, newer.generation)
+assert.equal(reloading.loading, true)
+assert.equal(reloading.stage, 'queued')
+assert.equal(reloading.matches, null)
+assert.deepEqual(reloading.picks, {})
+assert.equal(reloading.retrievalMode, '')
+assert.equal(getSuggestSnapshot(['A']).columns.Occupation.matches.nurse.code, '2221')
+assert.equal(getSuggestSnapshot(['A']).columns.Occupation.picks.nurse.code, '2221')
+
+assert.equal(updateSuggestProgress(first, { stage: 'matching', loading: true }), false)
+assert.equal(updateSuggestProgress(first, { stage: 'loading_model' }), false)
+assert.equal(completeSuggest(first, { error: 'old failure' }), false)
 assert.equal(completeSuggest(first, { matches: { wheat: { code: 'OLD' } } }), false)
+assert.equal(setSuggestMatches(['A'], 'Industry', { wheat: { code: 'OLD' } }, 'semantic', first.generation), false)
+const stillReloading = getSuggestSnapshot(['A']).columns.Industry
+assert.equal(stillReloading.loading, true)
+assert.equal(stillReloading.stage, 'queued')
+assert.equal(stillReloading.error, '')
+assert.equal(stillReloading.matches, null)
+
 assert.equal(completeSuggest(newer, { matches: { wheat: { code: '01111' } } }), true)
 assert.equal(getSuggestSnapshot(['A']).columns.Industry.matches.wheat.code, '01111')
 

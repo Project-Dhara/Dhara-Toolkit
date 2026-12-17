@@ -123,15 +123,22 @@ High-level path for one activity string (e.g. a table cell or calibration `input
 
 ### 6.2 Hybrid retrieval (`_retrieve`)
 
-When fast paths fail, multiple retrievers each produce their own ranked lists; **reciprocal rank fusion (RRF)** merges them into a deduped shortlist (cap **`_SHORTLIST = 50`** per index).
+When fast paths fail, multiple retrievers each produce their own ranked lists; **reciprocal rank fusion (RRF)** merges them into a deduped shortlist. NIC 2008 and NIC 2025 use the NIC-only cap **`_SHORTLIST = 50`** per index.
 
 | Method | Role |
 |--------|------|
 | Exact / alias | Already in fusion if present |
-| Fuzzy | `SequenceMatcher` over normalized titles (`_FUZZY_K = 25`) |
-| BM25 | Unigram title index (`_BM25_K = 25`) |
-| Phrase BM25 | Multi-word phrases (**hybrid only**) |
-| Semantic | Local embedding or TF-IDF fallback (`_SEMANTIC_K = 25`) |
+| Fuzzy | `SequenceMatcher` over normalized titles (NIC-only `_FUZZY_K = 25`) |
+| BM25 | Unigram title index (NIC-only `_BM25_K = 25`) |
+| Phrase BM25 | Multi-word phrases (**hybrid only**; NIC-only `_PHRASE_K = 25`) |
+| Semantic | Local embedding or TF-IDF fallback (NIC-only `_SEMANTIC_K = 25`) |
+
+NCO 2015 keeps the earlier retrieve recipe: `K = 10` for fuzzy, BM25, phrase, and semantic retrieval, and shortlist `25`.
+
+| Standard | Fuzzy K | BM25 K | Phrase K | Semantic K | Shortlist |
+|----------|---------|--------|----------|------------|-----------|
+| NCO 2015 | 10 | 10 | 10 | 10 | 25 |
+| NIC 2008 / NIC 2025 | 25 | 25 | 25 | 25 | 50 |
 
 **NIC ablation** (`DHARA_NIC_RETRIEVAL_ABLATION`): for active `nic_2008` / `nic_2025` only, modes `fuzzy_only`, `bm25_only`, `fuzzy_bm25`, `embedding_only`, or default `hybrid`. Lexical-only modes skip embedding fill for missing shortlist rows.
 
@@ -147,6 +154,15 @@ Each shortlist document gets signal scores, then a weighted **`_combine`**:
 - **hierarchy** — consistency vs ancestor title tokens  
 
 **NIC-specific:** for leaf documents (`level == occupation`) when NIC is active, combine uses **`weights["class"]`** from `NIC_*` config (not occupation/NCO weights) — see `nic_leaf_combine_weights()` in `nic_scoring.py`.
+
+NIC family/group storage slots keep semantic `0.08`, rerank `0.35`, and lexical `0.42`. NIC subdivision/division slots keep `0.10 / 0.40 / 0.40`.
+
+NCO 2015 family/group weights are semantic `0.15`, rerank `0.35`, and lexical `0.35`.
+
+| Standard | Level | Semantic | Rerank | Lexical |
+|----------|-------|----------|--------|---------|
+| NCO 2015 | family / group | 0.15 | 0.35 | 0.35 |
+| NIC 2008 / NIC 2025 | family / group | 0.08 | 0.35 | 0.42 |
 
 Per-level weight tables live in **`standard_config._NIC_WEIGHTS`** (sub-class row exists but leaf scoring intentionally uses the **class** row).
 
