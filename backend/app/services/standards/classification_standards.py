@@ -58,6 +58,15 @@ _LEAF_TITLE_COLUMNS = (
     "Title",
 )
 
+# Writer audit (skip-reload). Production writers of nco_2015_codes and
+# classification_standard_codes all live in this module:
+# - _reload_active_into_nco_table: DELETE/INSERT nco_2015_codes, then identity
+# - create_standard: INSERT classification_standard_codes; reload if selected
+# - replace_standard_content: DELETE/INSERT classification_standard_codes
+# - delete_standard: DELETE FROM nco_2015_codes when the selected standard is removed
+# - _ensure_one_bundled: replace_standard_content or create_standard
+# app.db.repositories.standards is unused by API routes. Enrichment-alias tables
+# are not working-set rows; keep their current invalidation behavior.
 BUNDLED_NCO_STANDARD_NAME = "NCO 2015"
 _BACKEND_DIR = os.path.dirname(
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -259,7 +268,7 @@ def _standard_select_columns() -> str:
     return """
         id, name, description, original_filename, row_count,
         is_selected, uploaded_by, created_at,
-        config_key, validation_report, activation_blocked
+        config_key, validation_report, activation_blocked, content_hash
     """
 
 
@@ -274,7 +283,11 @@ def list_standards(conn) -> list[dict]:
                 """
             )
         except Exception:
-            # Pre-migration fallback.
+            # Pre-migration fallback. Roll back the aborted statement first.
+            try:
+                conn.rollback()
+            except Exception:
+                pass
             cur.execute(
                 """
                 SELECT id, name, description, original_filename, row_count,
@@ -298,47 +311,111 @@ def list_standards(conn) -> list[dict]:
         return out
 
 
+def _config_key_for_standard(meta: dict | None) -> str:
+    if not meta:
+        return ""
+    key = meta.get("config_key") or config_for_standard_name(meta.get("name"))
+    if hasattr(key, "id"):
+        key = key.id
+    return str(key or "")
+
+
 def _reload_active_into_nco_table(conn, standard_id: int) -> int:
     """Replace nco_2015_codes with rows for the given standard."""
-    with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
-        cur.execute(
-            "SELECT config_key, name FROM classification_standards WHERE id = %s",
-            (standard_id,),
-        )
-        meta = cur.fetchone() or {}
-        cur.execute("DELETE FROM nco_2015_codes")
-        cur.execute(
-            """
-            INSERT INTO nco_2015_codes (
-                nco_code, occupation_title,
-                division_code, division_title,
-                subdivision_code, subdivision_title,
-                group_code, group_title,
-                family_code, family_title,
-                qp_nos_reference
+    from app.services.classification.nco_working_set import (
+        clear_working_set_identity,
+        matching_content_hash,
+        read_loaded_matching_rows,
+        write_working_set_identity,
+    )
+
+    try:
+        with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+            cur.execute(
+                "SELECT config_key, name FROM classification_standards WHERE id = %s",
+                (standard_id,),
             )
-            SELECT nco_code, occupation_title,
-                   division_code, division_title,
-                   subdivision_code, subdivision_title,
-                   group_code, group_title,
-                   family_code, family_title,
-                   qp_nos_reference
-              FROM classification_standard_codes
-             WHERE standard_id = %s
-            ON CONFLICT (nco_code) DO NOTHING
-            """,
-            (standard_id,),
+            meta = cur.fetchone() or {}
+            # Clear identity before the copy so a crash cannot leave a claimed hash.
+            clear_working_set_identity(conn)
+            cur.execute("DELETE FROM nco_2015_codes")
+            cur.execute(
+                """
+                INSERT INTO nco_2015_codes (
+                    nco_code, occupation_title,
+                    division_code, division_title,
+                    subdivision_code, subdivision_title,
+                    group_code, group_title,
+                    family_code, family_title,
+                    qp_nos_reference
+                )
+                SELECT nco_code, occupation_title,
+                       division_code, division_title,
+                       subdivision_code, subdivision_title,
+                       group_code, group_title,
+                       family_code, family_title,
+                       qp_nos_reference
+                  FROM classification_standard_codes
+                 WHERE standard_id = %s
+                ON CONFLICT (nco_code) DO NOTHING
+                """,
+                (standard_id,),
+            )
+            # RealDictCursor → mapping; use an alias so we never index [0].
+            cur.execute("SELECT COUNT(*) AS n FROM nco_2015_codes")
+            count_row = cur.fetchone() or {}
+            count = count_row.get("n", 0)
+        loaded_rows = read_loaded_matching_rows(conn)
+        content_hash = matching_content_hash(loaded_rows)
+        write_working_set_identity(
+            conn,
+            standard_id=int(standard_id),
+            content_hash=content_hash,
+            config_key=_config_key_for_standard(dict(meta) if meta else None),
+            row_count=int(count),
         )
-        # RealDictCursor → mapping; use an alias so we never index [0].
-        cur.execute("SELECT COUNT(*) AS n FROM nco_2015_codes")
-        count_row = cur.fetchone() or {}
-        count = count_row.get("n", 0)
+    except Exception:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        raise
     _set_active_config_from_standard(dict(meta) if meta else None)
     _clear_matching_cache()
     return int(count)
 
 
 def create_standard(
+    conn,
+    *,
+    name: str,
+    csv_bytes: bytes,
+    original_filename: str | None = None,
+    description: str | None = None,
+    uploaded_by: str | None = None,
+    select: bool = True,
+    config_key: str | None = None,
+    hierarchy_nodes: list[HierarchyNode] | None = None,
+    validation_report: dict | None = None,
+) -> dict:
+    from app.services.classification.nco_match_lock import MATCH_LOCK
+
+    with MATCH_LOCK:
+        return _create_standard_locked(
+            conn,
+            name=name,
+            csv_bytes=csv_bytes,
+            original_filename=original_filename,
+            description=description,
+            uploaded_by=uploaded_by,
+            select=select,
+            config_key=config_key,
+            hierarchy_nodes=hierarchy_nodes,
+            validation_report=validation_report,
+        )
+
+
+def _create_standard_locked(
     conn,
     *,
     name: str,
@@ -469,6 +546,13 @@ def create_standard(
 
 
 def select_standard(conn, standard_id: int) -> dict:
+    from app.services.classification.nco_match_lock import MATCH_LOCK
+
+    with MATCH_LOCK:
+        return _select_standard_locked(conn, standard_id)
+
+
+def _select_standard_locked(conn, standard_id: int) -> dict:
     with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
         try:
             cur.execute(
@@ -509,6 +593,13 @@ def select_standard(conn, standard_id: int) -> dict:
 
 
 def delete_standard(conn, standard_id: int) -> dict:
+    from app.services.classification.nco_match_lock import MATCH_LOCK
+
+    with MATCH_LOCK:
+        return _delete_standard_locked(conn, standard_id)
+
+
+def _delete_standard_locked(conn, standard_id: int) -> dict:
     next_id = None
     was_selected = False
     with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
@@ -521,7 +612,15 @@ def delete_standard(conn, standard_id: int) -> dict:
             raise ValueError("Classification standard not found")
         was_selected = bool(row["is_selected"])
         cur.execute("DELETE FROM classification_standards WHERE id = %s", (standard_id,))
-        if was_selected:
+        from app.services.classification.nco_working_set import (
+            clear_working_set_identity,
+            read_working_set_identity,
+        )
+
+        identity = read_working_set_identity(conn)
+        loaded_this = bool(identity and int(identity.get("standard_id") or 0) == int(standard_id))
+        if was_selected or loaded_this:
+            clear_working_set_identity(conn)
             cur.execute("DELETE FROM nco_2015_codes")
             cur.execute(
                 """
@@ -540,37 +639,55 @@ def delete_standard(conn, standard_id: int) -> dict:
                 )
     if next_id is not None:
         _reload_active_into_nco_table(conn, next_id)
-    elif was_selected:
+    elif was_selected or loaded_this:
         _clear_matching_cache()
+        if loaded_this and not was_selected:
+            with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+                cur.execute(
+                    """
+                    SELECT id FROM classification_standards
+                     WHERE is_selected = TRUE
+                       AND COALESCE(activation_blocked, FALSE) = FALSE
+                     LIMIT 1
+                    """
+                )
+                selected = cur.fetchone()
+            if selected:
+                _reload_active_into_nco_table(conn, selected["id"])
     conn.commit()
     return {"deleted": standard_id, "name": row["name"]}
 
 
 def ensure_selected_loaded(conn) -> int:
-    """If a standard is selected but nco_2015_codes is empty, reload it."""
+    """Reload the selected standard unless the DB working set already matches it."""
+    from app.services.classification.nco_match_lock import MATCH_LOCK
+    from app.services.classification.nco_working_set import working_set_matches
+
+    with MATCH_LOCK:
+        return _ensure_selected_loaded_locked(conn)
+
+
+def _ensure_selected_loaded_locked(conn) -> int:
+    from app.services.classification.nco_working_set import working_set_matches
+
+
     with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
-        cur.execute("SELECT COUNT(*) AS n FROM nco_2015_codes")
-        n = cur.fetchone()["n"]
-        if n > 0:
-            cur.execute(
-                """
-                SELECT config_key, name FROM classification_standards
-                 WHERE is_selected = TRUE LIMIT 1
-                """
-            )
-            meta = cur.fetchone()
-            _set_active_config_from_standard(dict(meta) if meta else None)
-            return 0
         cur.execute(
             """
-            SELECT id FROM classification_standards
+            SELECT id, config_key, name, activation_blocked
+              FROM classification_standards
              WHERE is_selected = TRUE
-               AND COALESCE(activation_blocked, FALSE) = FALSE
              LIMIT 1
             """
         )
         row = cur.fetchone()
         if not row:
+            return 0
+        if row.get("activation_blocked"):
+            return 0
+        config_key = _config_key_for_standard(dict(row))
+        if working_set_matches(conn, standard_id=int(row["id"]), config_key=config_key):
+            _set_active_config_from_standard(dict(row))
             return 0
     count = _reload_active_into_nco_table(conn, row["id"])
     conn.commit()
@@ -583,6 +700,13 @@ def load_standard_for_matching(conn, standard_id: int) -> int:
     Does not change Settings ``is_selected`` flags — Classify picks the standard
     per column. Rejects activation-blocked standards.
     """
+    from app.services.classification.nco_match_lock import MATCH_LOCK
+
+    with MATCH_LOCK:
+        return _load_standard_for_matching_body(conn, standard_id)
+
+
+def _load_standard_for_matching_body(conn, standard_id: int) -> int:
     with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
         try:
             cur.execute(
@@ -605,9 +729,30 @@ def load_standard_for_matching(conn, standard_id: int) -> int:
                 "This classification standard failed structural validation and "
                 "cannot be used for matching."
             )
-    count = _reload_active_into_nco_table(conn, int(standard_id))
-    conn.commit()
-    return count
+    from app.services.classification.nco_working_set import working_set_matches
+
+    return _load_standard_for_matching_locked(conn, standard_id, row, working_set_matches)
+
+
+def _load_standard_for_matching_locked(conn, standard_id, row, working_set_matches) -> int:
+    config_key = _config_key_for_standard(dict(row))
+    if working_set_matches(conn, standard_id=int(standard_id), config_key=config_key):
+        _set_active_config_from_standard(dict(row))
+        with conn.cursor() as cur:
+            cur.execute("SELECT COUNT(*) FROM nco_2015_codes")
+            count_row = cur.fetchone()
+            count = count_row[0] if not isinstance(count_row, dict) else list(count_row.values())[0]
+        return int(count or 0)
+    try:
+        count = _reload_active_into_nco_table(conn, int(standard_id))
+        conn.commit()
+        return count
+    except Exception:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        raise
 
 
 def resolve_concordance_csv_path(csv_path: str | None = None) -> str | None:
@@ -640,6 +785,30 @@ def replace_standard_content(
     Idempotent: DELETE codes / nodes then INSERT. If the standard is selected,
     reloads the matching working set. No duplicate or stale leaf rows remain.
     """
+    from app.services.classification.nco_match_lock import MATCH_LOCK
+
+    with MATCH_LOCK:
+        return _replace_standard_content_locked(
+            conn,
+            standard_id,
+            csv_bytes=csv_bytes,
+            config_key=config_key,
+            hierarchy_nodes=hierarchy_nodes,
+            validation_report=validation_report,
+            original_filename=original_filename,
+        )
+
+
+def _replace_standard_content_locked(
+    conn,
+    standard_id: int,
+    *,
+    csv_bytes: bytes,
+    config_key: str | None = None,
+    hierarchy_nodes: list[HierarchyNode] | None = None,
+    validation_report: dict | None = None,
+    original_filename: str | None = None,
+) -> dict:
     rows = parse_concordance_csv(csv_bytes)
     row_dicts = _row_dicts_from_tuples(rows)
     content_hash = _concordance_content_hash(csv_bytes)
@@ -755,9 +924,18 @@ def replace_standard_content(
     except Exception:
         pass
 
-    if standard.get("is_selected") and not activation_blocked:
+    from app.services.classification.nco_working_set import (
+        clear_working_set_identity,
+        read_working_set_identity,
+    )
+
+    identity = read_working_set_identity(conn)
+    loaded_this = bool(identity and int(identity.get("standard_id") or 0) == int(standard_id))
+    if (standard.get("is_selected") or loaded_this) and not activation_blocked:
         _reload_active_into_nco_table(conn, standard_id)
     else:
+        if loaded_this:
+            clear_working_set_identity(conn)
         _clear_matching_cache()
     conn.commit()
 

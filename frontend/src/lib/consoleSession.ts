@@ -1,4 +1,5 @@
 import { clearKydsSavedThisSession, resetMineKyds } from './kydsFilled'
+import { clearSuggestWorkspace } from './suggestSession'
 
 const CONSOLE_RETURN_PATH_KEY = 'dhara_console_return_path'
 const APPEND_FILES_KEY = 'dhara_console_append_files_v1'
@@ -89,6 +90,11 @@ export function hasWorkspaceBrowserData(): boolean {
   }
   if (sessionHasPrefix(PDF_PIPELINE_PREFIX)) return true
   if (sessionHasPrefix(NCO_JOB_PREFIX)) return true
+  try {
+    if (sessionStorage.getItem('dhara_suggest_session_v1')) return true
+  } catch {
+    // best-effort
+  }
   if (sessionHasPrefix(CONSOLE_TABLE_EDIT_PREFIX)) return true
   try {
     for (const key of WORKSPACE_LOCAL_KEYS) {
@@ -113,6 +119,7 @@ export function clearUserWorkspaceBrowserState() {
   clearAllPdfPipelineState()
   clearAppendFilesMode()
   removeSessionKeysByPrefix(NCO_JOB_PREFIX)
+  clearSuggestWorkspace()
   removeSessionKeysByPrefix(CONSOLE_TABLE_EDIT_PREFIX)
   clearKydsSavedThisSession()
   try {

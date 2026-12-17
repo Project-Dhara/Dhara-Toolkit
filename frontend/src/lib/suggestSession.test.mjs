@@ -1,0 +1,144 @@
+/**
+ * Node-runnable Suggest session store checks.
+ * Run: node src/lib/suggestSession.test.mjs  (from frontend/)
+ */
+import assert from 'node:assert/strict'
+import {
+  beginSuggest,
+  catalogueIdentityFromStandard,
+  clearSuggestPicks,
+  clearSuggestWorkspace,
+  completeSuggest,
+  dropStaleCatalogueMatches,
+  getSuggestEpoch,
+  getSuggestSnapshot,
+  overlaySuggestSession,
+  resetSuggestSessionMemory,
+  restoreSuggestSessionFromStorage,
+  scopeKey,
+  setLiveSuggestScope,
+  setSuggestModal,
+  setSuggestPicks,
+  SUGGEST_SESSION_KEY,
+} from './suggestSession.js'
+
+const mem = new Map()
+let quotaFail = false
+globalThis.window = globalThis
+globalThis.sessionStorage = {
+  getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+  setItem: (k, v) => {
+    if (quotaFail) throw new Error('quota')
+    mem.set(k, String(v))
+  },
+  removeItem: (k) => { mem.delete(k) },
+  key: (i) => Array.from(mem.keys())[i] || null,
+  get length() { return mem.size },
+}
+
+const nic2008 = {
+  id: 4,
+  config_key: 'nic_2008',
+  content_hash: 'aaa',
+  row_count: 1301,
+  activation_blocked: false,
+}
+const nic2025 = {
+  id: 5,
+  config_key: 'nic_2025',
+  content_hash: 'bbb',
+  row_count: 1886,
+  activation_blocked: false,
+}
+
+function reset() {
+  quotaFail = false
+  mem.clear()
+  clearSuggestWorkspace()
+  resetSuggestSessionMemory()
+  mem.clear()
+}
+
+reset()
+assert.equal(scopeKey(['b', 'a']), scopeKey(['a', 'b']))
+
+const first = beginSuggest({
+  metadataIds: ['A'],
+  column: 'Industry',
+  standard: nic2008,
+})
+const secondOther = beginSuggest({
+  metadataIds: ['A'],
+  column: 'Occupation',
+  standard: nic2008,
+})
+assert.equal(completeSuggest(first, { matches: { wheat: { code: '01111' } } }), true)
+assert.deepEqual(getSuggestSnapshot(['A']).columns.Industry.matches, { wheat: { code: '01111' } })
+assert.equal(getSuggestSnapshot(['A']).columns.Occupation.generation, secondOther.generation)
+
+const newer = beginSuggest({
+  metadataIds: ['A'],
+  column: 'Industry',
+  standard: nic2008,
+})
+assert.equal(completeSuggest(first, { matches: { wheat: { code: 'OLD' } } }), false)
+assert.equal(completeSuggest(newer, { matches: { wheat: { code: '01111' } } }), true)
+assert.equal(getSuggestSnapshot(['A']).columns.Industry.matches.wheat.code, '01111')
+
+setSuggestModal(['A'], { open: true, targetColumn: 'Industry' })
+setSuggestPicks(['A'], 'Industry', { wheat: { code: '01111', title: 'Wheat' } })
+const persisted = sessionStorage.getItem(SUGGEST_SESSION_KEY)
+assert.ok(persisted)
+resetSuggestSessionMemory()
+restoreSuggestSessionFromStorage()
+const restored = getSuggestSnapshot(['A'])
+assert.equal(restored.modalOpen, true)
+assert.equal(restored.targetColumn, 'Industry')
+assert.equal(restored.columns.Industry.matches.wheat.code, '01111')
+assert.equal(restored.columns.Industry.picks.wheat.code, '01111')
+
+const captureA = beginSuggest({
+  metadataIds: ['dataset-a'],
+  column: 'Industry',
+  standard: nic2008,
+})
+setLiveSuggestScope(['dataset-b'])
+assert.equal(completeSuggest(captureA, { matches: { rice: { code: '0112' } } }), true)
+assert.equal(getSuggestSnapshot(['dataset-a']).columns.Industry.matches.rice.code, '0112')
+assert.equal(getSuggestSnapshot(['dataset-b']).columns.Industry, undefined)
+
+beginSuggest({ metadataIds: ['A'], column: 'Industry', standard: nic2008 })
+completeSuggest(
+  { ...getSuggestSnapshot(['A']).columns.Industry, epoch: getSuggestEpoch(), metadataIds: ['A'], column: 'Industry', generation: getSuggestSnapshot(['A']).columns.Industry.generation },
+  { matches: { wheat: { code: '01111' } } },
+)
+setSuggestPicks(['A'], 'Industry', { wheat: { code: '01111' } })
+dropStaleCatalogueMatches(['A'], [{ ...nic2008, content_hash: 'changed' }], { Industry: 4 })
+assert.equal(getSuggestSnapshot(['A']).columns.Industry.matches, null)
+assert.deepEqual(getSuggestSnapshot(['A']).columns.Industry.picks, {})
+
+const overlay = overlaySuggestSession({
+  ncoMatchesByCol: {},
+  columnCodes: { Industry: [{ value: 'wheat', code: '01111' }] },
+  columnStandardId: { Industry: 4 },
+}, ['A'], [nic2008])
+assert.equal(overlay.picksByCol.Industry?.wheat, undefined)
+
+const late = beginSuggest({ metadataIds: ['A'], column: 'Industry', standard: nic2025 })
+const beforeEpoch = getSuggestEpoch()
+clearSuggestWorkspace()
+assert.ok(getSuggestEpoch() > beforeEpoch)
+assert.equal(sessionStorage.getItem(SUGGEST_SESSION_KEY), null)
+assert.equal(completeSuggest(late, { matches: { wheat: { code: 'late' } } }), false)
+assert.equal(getSuggestSnapshot(['A']).columns.Industry, undefined)
+
+reset()
+quotaFail = true
+const quotaCapture = beginSuggest({ metadataIds: ['A'], column: 'Industry', standard: nic2008 })
+assert.equal(completeSuggest(quotaCapture, { matches: { wheat: { code: '01111' } } }), true)
+assert.equal(getSuggestSnapshot(['A']).columns.Industry.matches.wheat.code, '01111')
+
+clearSuggestPicks(['A'], 'Industry')
+assert.equal(catalogueIdentityFromStandard(nic2008).contentHash, 'aaa')
+
+console.log('suggestSession.test.mjs ok')

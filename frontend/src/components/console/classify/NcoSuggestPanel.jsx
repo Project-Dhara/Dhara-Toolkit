@@ -135,6 +135,8 @@ export default function NcoSuggestPanel({
   fillAiLoading = false,
   onConfirmPicks,
   onClearPick,
+  restoredPicks,
+  onPicksChange,
   onStopWaiting,
   showStopWaiting = false,
   classificationStandardName = '',
@@ -157,9 +159,25 @@ export default function NcoSuggestPanel({
     if (!open) return
     // Seed once per open / new match set. Do not re-seed on every codes edit —
     // clearing a filled row must not wipe other in-progress pending picks.
-    setPendingByValue(seedPendingFromCodes(codes, ncoMatches))
+    const seeded = seedPendingFromCodes(codes, ncoMatches)
+    const restored = restoredPicks && typeof restoredPicks === 'object' ? restoredPicks : {}
+    const next = { ...seeded }
+    Object.entries(restored).forEach(([value, pick]) => {
+      const row = (codes || []).find((item) => item?.value === value)
+      const saved = String(row?.code || '').trim()
+      const pickCode = String(pick?.code || '').trim()
+      if (!pickCode) return
+      if (!saved || saved === '-' || saved === pickCode) next[value] = pick
+    })
+    setPendingByValue(next)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: codes/ncoMatches via matchesKey/open
   }, [open, matchesKey])
+
+  useEffect(() => {
+    if (!open) return
+    onPicksChange?.(pendingByValue)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- persist in-progress picks
+  }, [open, pendingByValue])
 
   useEffect(() => {
     if (!open) return undefined

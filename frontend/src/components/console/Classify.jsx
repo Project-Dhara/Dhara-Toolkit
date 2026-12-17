@@ -37,6 +37,22 @@ import {
   overlayClassifyDraft,
   saveClassifyDraft,
 } from '../../lib/classifyDraft'
+import {
+  beginSuggest,
+  clearSuggestPicks,
+  dropStaleCatalogueMatches,
+  getSuggestEpoch,
+  getSuggestSnapshot,
+  overlaySuggestSession,
+  resumeDesktopJobs,
+  setLiveSuggestScope,
+  setSuggestMatches,
+  setSuggestModal,
+  setSuggestPicks,
+  startDockerSuggest,
+  stopWaitingSuggest,
+  subscribeSuggestSession,
+} from '../../lib/suggestSession'
 import Button from '../ui/Button'
 import ColumnChipGrid from './classify/ColumnChipGrid'
 import CodeListEditor from './classify/CodeListEditor'
@@ -222,6 +238,7 @@ export default function Classify({
   const ncoPollRef = useRef(null)
   const ncoBudgetRef = useRef({ startedAt: 0, maxWaitSec: 600, claimed: false })
   const draftFlushRef = useRef({})
+  const appliedSuggestRef = useRef({})
 
   const ncoSessionKey = (col) => `dhara:nco-job:${col || ''}`
 
@@ -232,23 +249,27 @@ export default function Classify({
     }
   }
 
+  const metadataIdList = () => (
+    Array.isArray(metadataIds) ? metadataIds.filter(Boolean) : [metadataIds].filter(Boolean)
+  )
+
   const stopWaitingNco = () => {
-    const jobId = ncoJobId
-    const token = ncoAttachToken
-    const col = selectedCol
+    const ids = metadataIdList()
+    const snap = getSuggestSnapshot(ids)
+    const colName = selectedCol
+    const col = colName ? snap.columns?.[colName] : null
     clearNcoPoll()
+    stopWaitingSuggest({
+      metadataIds: ids,
+      column: colName,
+      generation: col?.generation || 0,
+      epoch: getSuggestEpoch(),
+    }, {
+      authInit: withAuthHeaders(),
+    })
     setNcoLoading(false)
     setNcoStage('')
     setNcoWaitingMessage('')
-    if (jobId && token) {
-      fetch(
-        `/api/catalogue/match-nco/${encodeURIComponent(jobId)}?attach_token=${encodeURIComponent(token)}`,
-        withAuthHeaders({ method: 'DELETE' }),
-      ).catch(() => {})
-    }
-    if (col) {
-      try { sessionStorage.removeItem(ncoSessionKey(col)) } catch { /* ignore */ }
-    }
     setNcoJobId('')
     setNcoAttachToken('')
   }
@@ -259,6 +280,8 @@ export default function Classify({
     const mode = data.retrieval_mode === 'semantic' ? 'semantic' : 'keyword-only'
     setNcoRetrievalMode(mode)
     setNcoMatchesByCol((prev) => ({ ...prev, [occName]: matches }))
+    const ids = Array.isArray(metadataIds) ? metadataIds.filter(Boolean) : [metadataIds].filter(Boolean)
+    setSuggestMatches(ids, occName, matches, mode)
     const col = columnByName(occName)
     if (!columnOffersClassificationSuggest(occName, col)) return
     const rows = columnCodes[occName] || []
@@ -521,6 +544,15 @@ export default function Classify({
         clearClassifyDraft()
       }
 
+      // Suggest session overlay after the classify draft, before stale cleanup.
+      setLiveSuggestScope(ids)
+      const sessionOver = overlaySuggestSession({
+        ncoMatchesByCol: nextNco,
+        columnCodes: nextCodes,
+        columnStandardId: nextColStd,
+      }, ids, classificationStandards || [])
+      nextNco = sessionOver.ncoMatchesByCol || nextNco
+
       // Stale probe selection: clear suggestion pick + unconfirmed matches only.
       // Confirmed codes/definitions in nextCodes are preserved.
       const usableNow = (classificationStandards || []).filter((s) => !s.activation_blocked)
@@ -536,6 +568,11 @@ export default function Classify({
         nextSuggestSource = adj.suggestionSourceStandardId || nextSuggestSource
         nextNco = adj.ncoMatchesByCol || nextNco
       })
+
+      const restored = getSuggestSnapshot(ids)
+      if (restored.targetColumn && columns.some((col) => col.name === restored.targetColumn)) {
+        nextSelected = restored.targetColumn
+      }
 
       const skippedSet = new Set(nextSkipped)
       // Carry classification skips into harmonise ruleState so clubs show as Skipped.
@@ -645,11 +682,63 @@ export default function Classify({
   const columnDirty = JSON.stringify(columnCodes[selectedCol]) !== JSON.stringify(savedCodes[selectedCol])
 
   useEffect(() => {
-    setNcoPanelOpen(Boolean(selectedCol && ncoMatchesByCol[selectedCol]))
+    const ids = metadataIdList()
+    const hasMatches = Boolean(selectedCol && ncoMatchesByCol[selectedCol])
+    const snap = getSuggestSnapshot(ids)
+    const loadingHere = Boolean(selectedCol && snap.columns?.[selectedCol]?.loading)
+    const open = Boolean(selectedCol && (hasMatches || loadingHere || (snap.modalOpen && snap.targetColumn === selectedCol)))
+    setNcoPanelOpen(open)
+    setSuggestModal(ids, { open, targetColumn: selectedCol || '' })
     setNcoError('')
     setLgdPanelOpen(Boolean(selectedCol && lgdMatchesByCol[selectedCol]))
     setLgdError('')
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- selected column drives modal open
   }, [selectedCol])
+
+  useEffect(() => {
+    const ids = metadataIdList()
+    setLiveSuggestScope(ids)
+    const sync = () => {
+      const snap = getSuggestSnapshot(ids)
+      const colName = selectedCol
+      const state = colName ? snap.columns?.[colName] : null
+      if (state) {
+        setNcoLoading(Boolean(state.loading))
+        setNcoError(state.error || '')
+        setNcoRetrievalMode(state.retrievalMode || '')
+        setNcoStage(state.stage || '')
+        setNcoProgress(state.progress || null)
+        setNcoWaitingMessage(state.waitingMessage || '')
+        setNcoJobId(state.jobId || '')
+        setNcoAttachToken(state.attachToken || '')
+        if (state.matches) {
+          setNcoMatchesByCol((prev) => {
+            const current = prev[colName]
+            if (current === state.matches) return prev
+            // Store snapshots are cloned on every read. Keep the existing object
+            // when the match payload is unchanged so close/Confirm do not look
+            // like a new Suggest result.
+            if (current && JSON.stringify(current) === JSON.stringify(state.matches)) return prev
+            return { ...prev, [colName]: state.matches }
+          })
+          const appliedKey = `${colName}:${state.generation}`
+          if (!state.loading && appliedSuggestRef.current[appliedKey] !== true) {
+            appliedSuggestRef.current[appliedKey] = true
+            applyNcoMatches(colName, {
+              matches: state.matches,
+              retrieval_mode: state.retrievalMode,
+            })
+          }
+        }
+      }
+      if (snap.modalOpen && snap.targetColumn && snap.targetColumn === colName) {
+        setNcoPanelOpen(true)
+      }
+    }
+    sync()
+    return subscribeSuggestSession(sync)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- store subscription for the live dataset
+  }, [metadataIds, selectedCol])
 
   const setCodeFieldFor = (name, rowIndex, field, value) => {
     setColumnCodes((prev) => ({
@@ -887,6 +976,17 @@ export default function Classify({
   const saveColumnCodes = () => {
     // Ordinary Save must not learn aliases (auto-fill / LLM rows would poison memory).
     persistColumnCodes(activeColumn, columnCodes[selectedCol])
+    const ids = metadataIdList()
+    const snap = getSuggestSnapshot(ids)
+    const picks = { ...(snap.columns?.[selectedCol]?.picks || {}) }
+    const rows = columnCodes[selectedCol] || []
+    Object.keys(picks).forEach((value) => {
+      const row = rows.find((item) => String(item?.value || '') === String(value))
+      const saved = String(row?.code || '').trim()
+      const pickCode = String(picks[value]?.code || '').trim()
+      if (saved && saved !== '-' && pickCode && saved !== pickCode) delete picks[value]
+    })
+    setSuggestPicks(ids, selectedCol, picks)
   }
 
   const applyAiDefinitions = (byCol, columnNames, { clearNcoGate = false, overwrite = false } = {}) => {
@@ -1398,59 +1498,36 @@ export default function Classify({
         ...prev,
         [occName]: Number(chosenStandardId),
       }))
-      fetch('/api/catalogue/match-nco', withAuthHeaders(withLlmKeyHeaders({
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          values,
-          standard_id: chosenStandardId,
-        }),
-      })))
-        .then(async (res) => {
-          if (!res.ok) {
-            const err = await res.json().catch(() => ({}))
-            throw new Error(
-              formatApiErrorDetail(
-                err.detail,
-                classificationMatchFallback(chosenName || 'classification'),
-              ),
-            )
-          }
-          return res.json()
-        })
-        .then((data) => {
-          // Desktop async: job_id. Docker sync: matches object.
-          if (data.job_id) {
-            const jobId = String(data.job_id)
-            const token = String(data.attach_token || '')
-            setNcoJobId(jobId)
-            setNcoAttachToken(token)
-            setNcoStage(data.stage || data.status || 'queued')
-            if (data.max_wait_sec) {
-              ncoBudgetRef.current.maxWaitSec = Number(data.max_wait_sec) || 600
-            }
-            try {
-              sessionStorage.setItem(
-                ncoSessionKey(occName),
-                JSON.stringify({ job_id: jobId, attach_token: token }),
-              )
-            } catch { /* ignore */ }
-            if (String(data.status || '') === 'done' && data.matches) {
-              applyNcoMatches(occName, data)
-              try { sessionStorage.removeItem(ncoSessionKey(occName)) } catch { /* ignore */ }
-              setNcoLoading(false)
-              return
-            }
-            pollNcoJob(occName, jobId, token)
-            return
-          }
-          applyNcoMatches(occName, data)
-          setNcoLoading(false)
-        })
-        .catch((e) => {
-          setNcoError(e.message)
-          setNcoLoading(false)
-        })
+      const ids = metadataIdList()
+      const chosenStandard = (classificationStandards || []).find(
+        (item) => Number(item.id) === Number(chosenStandardId),
+      ) || { id: chosenStandardId, name: chosenName }
+      const capture = beginSuggest({
+        metadataIds: ids,
+        column: occName,
+        standard: chosenStandard,
+        suggestionSourceId: chosenStandardId,
+      })
+      startDockerSuggest(capture, {
+        url: '/api/catalogue/match-nco',
+        init: withAuthHeaders(withLlmKeyHeaders({
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            values,
+            standard_id: chosenStandardId,
+          }),
+        })),
+        standardName: chosenName,
+        errorMessage: (err) => formatApiErrorDetail(
+          err.detail,
+          classificationMatchFallback(chosenName || 'classification'),
+        ),
+      }, {
+        fetchImpl: fetch,
+      }).then((result) => {
+        if (result?.done && result.data) applyNcoMatches(occName, result.data)
+      })
     }
 
     // Re-check so a standard uploaded in Settings is picked up without remount.
@@ -1513,30 +1590,34 @@ export default function Classify({
       === JSON.stringify(Object.keys(ncoMatchesByCol).sort())
     if (!sameStd) setColumnStandardId(nextColStd)
     if (!sameSrc) setSuggestionSourceStandardId(nextSource)
-    if (!sameMatch) setNcoMatchesByCol(nextMatches)
+    const ids = Array.isArray(metadataIds) ? metadataIds.filter(Boolean) : [metadataIds].filter(Boolean)
+    dropStaleCatalogueMatches(ids, classificationStandards || [], nextColStd)
+    const snap = getSuggestSnapshot(ids)
+    Object.keys(nextMatches).forEach((col) => {
+      if (snap.columns?.[col] && snap.columns[col].matches == null) delete nextMatches[col]
+    })
+    const sameMatchAfter = JSON.stringify(Object.keys(nextMatches).sort())
+      === JSON.stringify(Object.keys(ncoMatchesByCol).sort())
+    if (!sameMatchAfter) setNcoMatchesByCol(nextMatches)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: run on probe/standards readiness
   }, [classifyHydrated, usableStandards, classifiedColumns])
 
-  // Re-attach in-flight job from sessionStorage (refresh / remount). Never DELETE on unmount.
+  // Resume store-owned desktop jobs on remount. Never DELETE and never start a second poller.
   useEffect(() => {
-    if (!selectedCol || !columnOffersClassificationSuggest(selectedCol, columnByName(selectedCol))) return undefined
-    let raw = null
-    try { raw = sessionStorage.getItem(ncoSessionKey(selectedCol)) } catch { return undefined }
-    if (!raw) return undefined
-    let parsed
-    try { parsed = JSON.parse(raw) } catch { return undefined }
-    const jobId = parsed?.job_id
-    const token = parsed?.attach_token
-    if (!jobId || !token) return undefined
-    setNcoPanelOpen(true)
-    setNcoLoading(true)
-    setNcoJobId(jobId)
-    setNcoAttachToken(token)
-    ncoBudgetRef.current = { startedAt: Date.now(), maxWaitSec: 600, claimed: false }
-    pollNcoJob(selectedCol, jobId, token)
-    return () => { clearNcoPoll() }
+    if (!classifyHydrated) return undefined
+    const ids = metadataIdList()
+    resumeDesktopJobs(ids, {
+      fetchImpl: fetch,
+      authInit: withAuthHeaders(),
+      standardName: classificationStandardName,
+      errorMessage: (err) => formatApiErrorDetail(
+        err.detail,
+        classificationMatchFallback(classificationStandardName || 'classification'),
+      ),
+    })
+    return undefined
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedCol])
+  }, [classifyHydrated, metadataIds])
 
   const pickLgdCandidate = (value, candidate) => {
     const targetCol = selectedCol
@@ -1726,10 +1807,14 @@ export default function Classify({
       return { ...prev, [targetCol]: colMatches }
     })
     setNcoPanelOpen(false)
+    const ids = metadataIdList()
+    setSuggestModal(ids, { open: false, targetColumn: targetCol })
+    clearSuggestPicks(ids, targetCol)
   }
 
   const closeNcoPreview = () => {
     setNcoPanelOpen(false)
+    setSuggestModal(metadataIdList(), { open: false, targetColumn: selectedCol || '' })
   }
 
   const mapLgdMatchRows = (rows, matches) => (
@@ -2081,6 +2166,8 @@ export default function Classify({
               onConfirmNcoPicks={confirmNcoPicks}
               onClearNcoPick={clearNcoPick}
               onNcoPreviewClose={closeNcoPreview}
+              ncoPicks={getSuggestSnapshot(metadataIdList()).columns?.[activeColumn.name]?.picks || {}}
+              onNcoPicksChange={(picks) => setSuggestPicks(metadataIdList(), activeColumn.name, picks)}
               onCodeFieldChange={setCodeField}
               onSave={saveColumnCodes}
               highlightIncomplete={highlightIncomplete}

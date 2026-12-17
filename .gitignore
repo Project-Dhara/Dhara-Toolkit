@@ -56,6 +56,7 @@ backend/data/classify_probe_cache/
 backend/data/worker_status.json
 backend/data/nco_suggest_dumps/
 backend/data/embedding_indexes/
+backend/data/hf_cache/
 
 # OS
 .DS_Store

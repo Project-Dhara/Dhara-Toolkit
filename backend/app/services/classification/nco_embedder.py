@@ -92,16 +92,26 @@ def _schedule_idle_unload() -> None:
         return
 
     def _fire() -> None:
-        global _EMBEDDER, _EMBEDDER_LAST_USED
-        with _EMBEDDER_LOCK:
-            idle_for = time.monotonic() - _EMBEDDER_LAST_USED
-            if _EMBEDDER is not None and idle_for >= (idle_sec - 1.0):
-                logger.info("Unloading NCO embedding model after %.0fs idle", idle_for)
-                _EMBEDDER = None
-                # Allow a later request to try again.
-                global _EMBEDDER_TRIED
-                _EMBEDDER_TRIED = False
+        global _EMBEDDER, _EMBEDDER_LAST_USED, _EMBEDDER_TRIED
+        from app.services.classification.nco_match_lock import MATCH_LOCK, match_in_progress
 
+        # Lock order: MATCH_LOCK first, then _EMBEDDER_LOCK. Never reverse.
+        with MATCH_LOCK:
+            with _EMBEDDER_LOCK:
+                if match_in_progress():
+                    _schedule_idle_unload()
+                    return
+                idle_for = time.monotonic() - _EMBEDDER_LAST_USED
+                if idle_for < (idle_sec - 1.0):
+                    return
+                if _EMBEDDER is not None:
+                    logger.info("Unloading NCO embedding model after %.0fs idle", idle_for)
+                    _EMBEDDER = None
+                    # Allow a later request to try again.
+                    _EMBEDDER_TRIED = False
+
+    # Timer bookkeeping stays on _EMBEDDER_LOCK only. The fire callback takes
+    # MATCH_LOCK first so idle unload cannot invert the lock order.
     with _EMBEDDER_LOCK:
         if _IDLE_TIMER is not None:
             try:

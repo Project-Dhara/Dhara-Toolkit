@@ -130,14 +130,22 @@ _CROSS_TRIED = False
 
 
 def clear_index_cache():
+    """Drop the in-memory occupation index. The embedding model stays loaded."""
     global _CROSS, _CROSS_TRIED
-    from app.services.classification.nco_embedder import clear_embedder
 
     _INDEX_CACHE["key"] = None
     _INDEX_CACHE["index"] = None
-    clear_embedder()
     _CROSS = None
     _CROSS_TRIED = False
+
+
+def unload_matching_runtime(*, unload_model: bool = True) -> None:
+    """Explicit unload for tests and process shutdown."""
+    clear_index_cache()
+    if unload_model:
+        from app.services.classification.nco_embedder import clear_embedder
+
+        clear_embedder()
 
 
 def normalize_text(text) -> str:
@@ -460,6 +468,7 @@ def build_index(rows, extra_aliases=None):
                     doc_codes,
                     embeddings,
                     titles=[str(d.get("title") or "") for d in docs],
+                    standard_key=_request_standard_key(),
                 )
             except Exception:
                 embeddings = None
@@ -603,7 +612,9 @@ def _pack_level_index(docs):
                     texts, normalize_embeddings=True, show_progress_bar=False,
                 )
                 touch_embedder_used()
-                persist_prebuilt_hierarchy_embeddings(keys, embeddings)
+                persist_prebuilt_hierarchy_embeddings(
+                    keys, embeddings, standard_key=_request_standard_key()
+                )
             except Exception:
                 embeddings = None
     return {
@@ -667,6 +678,17 @@ def _index_content_hash(rows, extra_aliases=None) -> str:
         default=str,
     )
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def _request_standard_key():
+    """Standard key captured for this Suggest after the working set was loaded."""
+    try:
+        from app.services.classification.nco_matching import get_active_config
+
+        raw = str(getattr(get_active_config(), "id", "") or "").strip()
+    except Exception:
+        raw = ""
+    return raw or None
 
 
 def get_index(rows, extra_aliases=None):
@@ -1790,7 +1812,9 @@ def _ensure_hierarchy_embeddings(hierarchy):
             texts, normalize_embeddings=True, show_progress_bar=False,
         )
         touch_embedder_used()
-        persist_prebuilt_hierarchy_embeddings(keys, hierarchy["embeddings"])
+        persist_prebuilt_hierarchy_embeddings(
+            keys, hierarchy["embeddings"], standard_key=_request_standard_key()
+        )
     except Exception:
         hierarchy["embeddings"] = None
 

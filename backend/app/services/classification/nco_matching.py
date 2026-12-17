@@ -1102,6 +1102,39 @@ def match_occupations(conn, occupation_texts, extractor=None, shortlist_size=16,
     )
 
     del shortlist_size  # hybrid retrieval uses a fixed shortlist
+    from app.services.classification.nco_embedder import touch_embedder_used
+    from app.services.classification.nco_match_lock import MATCH_LOCK, match_section
+
+    touch_embedder_used()
+    with MATCH_LOCK:
+        with match_section():
+            return _match_occupations_locked(
+                conn,
+                occupation_texts,
+                extractor=extractor,
+                context=context,
+                expand_abbreviations=expand_abbreviations,
+                finalize_review_pick_list=finalize_review_pick_list,
+                get_index=get_index,
+                load_enrichment_aliases=load_enrichment_aliases,
+                normalize_text=normalize_text,
+                rank_occupation=rank_occupation,
+            )
+
+
+def _match_occupations_locked(
+    conn,
+    occupation_texts,
+    extractor=None,
+    context=None,
+    *,
+    expand_abbreviations,
+    finalize_review_pick_list,
+    get_index,
+    load_enrichment_aliases,
+    normalize_text,
+    rank_occupation,
+):
     results = {}
     pending = []
     rows = None
