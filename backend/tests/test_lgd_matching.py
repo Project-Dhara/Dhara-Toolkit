@@ -250,3 +250,202 @@ def test_delhi_short_forms_prefer_districts_not_municipal_corps():
     assert str(ne.get("title") or ne.get("name_english")) == "North East"
     assert ne["auto_fill"] is True
 
+
+# --- State / UT abbreviation autofill ---------------------------------------
+
+_GATE_BATCH = ["TN", "UP", "WB", "MH", "GJ", "RJ", "KL", "PB"]
+
+
+def _state_records():
+    from app.services.classification.lgd_matching import get_lgd_directory
+
+    directory = get_lgd_directory()
+    return [
+        e for e in directory.entities
+        if str(e.get("entity_type") or "") == "state"
+    ]
+
+
+def _resolve_rule_attachment(alias: str, predicate):
+    hits = [
+        rec for rec in _state_records()
+        if predicate(str(rec.get("name_english") or ""))
+    ]
+    assert len(hits) == 1, (
+        f"abbrev rule {alias!r} must attach to exactly one state, got "
+        f"{len(hits)}: {[h.get('name_english') for h in hits]}"
+    )
+    return hits[0]
+
+
+def test_every_state_abbrev_rule_attaches_one_record_and_autofills():
+    """Parametrize over the rule table (not attachments) so mismatches fail."""
+    from app.services.classification.lgd_aliases import STATE_ABBREV_ALIAS_RULES
+
+    for alias, predicate in STATE_ABBREV_ALIAS_RULES:
+        record = _resolve_rule_attachment(alias, predicate)
+        expected_code = str(record.get("lgd_code") or "")
+        expected_name = str(record.get("name_english") or "")
+        assert expected_code, alias
+
+        batch = list(dict.fromkeys([alias, *_GATE_BATCH]))
+        matches = match_lgd_values(batch)
+        assert alias in matches, alias
+        m = matches[alias]
+        assert m.get("entity_type") == "state", alias
+        assert str(m.get("code") or m.get("lgd_code")) == expected_code, alias
+        assert expected_name in str(m.get("title") or m.get("name_english") or ""), alias
+        assert m["auto_fill"] is True, alias
+        assert m.get("kind") == "state abbrev", alias
+        assert m.get("ambiguous") in (False, None), alias
+
+
+def test_state_abbrev_case_and_dotted_variants_autofill_when_gate_passes():
+    batch = ["tn", "Tn", "T.N.", "U.P.", "W.B.", "UP", "WB", "MH"]
+    matches = match_lgd_values(batch)
+    for key, code, name in (
+        ("tn", "33", "Tamil Nadu"),
+        ("Tn", "33", "Tamil Nadu"),
+        ("T.N.", "33", "Tamil Nadu"),
+        ("U.P.", "9", "Uttar Pradesh"),
+        ("W.B.", "19", "West Bengal"),
+    ):
+        assert key in matches, key
+        m = matches[key]
+        assert str(m.get("code") or m.get("lgd_code")) == code, key
+        assert name in str(m.get("title") or m.get("name_english") or ""), key
+        assert m["auto_fill"] is True, key
+        assert m.get("kind") == "state abbrev", key
+
+
+def test_state_abbrev_gate_blocks_lone_or_short_batch_autofill():
+    """match_lgd_values is API-reachable without the chip — gate must hold."""
+    lone = match_lgd_values(["UP"])
+    if "UP" in lone:
+        assert lone["UP"].get("kind") != "state abbrev"
+
+    # Three distinct abbrevs is below LGD_ABBREV_MIN_DISTINCT (4).
+    short3 = match_lgd_values(["UP", "AS", "MP"])
+    for key in ("UP", "AS", "MP"):
+        if key in short3:
+            assert short3[key].get("kind") != "state abbrev", key
+
+
+def test_state_abbrev_as_mp_win_over_general_search_noise_when_gated():
+    """Abbrev-first: AS/MP fill states even when search returns partial noise."""
+    from app.services.classification.lgd_matching import get_lgd_directory
+
+    directory = get_lgd_directory()
+    as_search = directory.search("AS")
+    assert (as_search.get("matches") or []), "precondition: AS has general search noise"
+    assert as_search.get("kind") != "state abbrev"
+
+    batch = ["AS", "MP", "TN", "UP", "WB", "MH"]
+    matches = match_lgd_values(batch)
+    assert matches["AS"]["auto_fill"] is True
+    assert matches["AS"]["entity_type"] == "state"
+    assert str(matches["AS"].get("code") or matches["AS"].get("lgd_code")) == "18"
+    assert "Assam" in str(matches["AS"].get("title") or matches["AS"].get("name_english") or "")
+    assert matches["MP"]["auto_fill"] is True
+    assert str(matches["MP"].get("code") or matches["MP"].get("lgd_code")) == "23"
+    assert "Madhya Pradesh" in str(
+        matches["MP"].get("title") or matches["MP"].get("name_english") or ""
+    )
+
+
+def test_skipped_abbrev_tokens_no_new_autofill_vs_baseline():
+    """OR/CH/… must not gain abbrev-path autofill; allow unrelated general hits."""
+    from app.services.classification import lgd_aliases
+    from app.services.classification.lgd_aliases import SKIPPED_STATE_ABBREV_TOKENS
+
+    tokens = [t.upper() if len(t) <= 3 else t for t in sorted(SKIPPED_STATE_ABBREV_TOKENS)]
+    # Gate-passing batch of shipped abbrevs plus skipped tokens.
+    batch = tokens + _GATE_BATCH
+
+    baseline_flag = lgd_aliases.ENABLE_STATE_ABBREV_ALIASES
+    try:
+        lgd_aliases.ENABLE_STATE_ABBREV_ALIASES = False
+        reset_lgd_directory_cache()
+        baseline = match_lgd_values(batch)
+
+        lgd_aliases.ENABLE_STATE_ABBREV_ALIASES = True
+        reset_lgd_directory_cache()
+        current = match_lgd_values(batch)
+    finally:
+        lgd_aliases.ENABLE_STATE_ABBREV_ALIASES = baseline_flag
+        reset_lgd_directory_cache()
+
+    for raw in tokens:
+        key = raw if raw in current or raw in baseline else raw.upper()
+        # Normalize key to whatever match_lgd used
+        b = baseline.get(raw) or baseline.get(raw.upper()) or baseline.get(raw.lower())
+        c = current.get(raw) or current.get(raw.upper()) or current.get(raw.lower())
+        b_fill = bool(b and b.get("auto_fill"))
+        c_fill = bool(c and c.get("auto_fill"))
+        b_code = str((b or {}).get("code") or (b or {}).get("lgd_code") or "")
+        c_code = str((c or {}).get("code") or (c or {}).get("lgd_code") or "")
+        b_kind = (b or {}).get("kind")
+        c_kind = (c or {}).get("kind")
+        assert c_kind != "state abbrev", raw
+        assert c_fill == b_fill, (raw, b_fill, c_fill)
+        if b_fill:
+            assert c_code == b_code, (raw, b_code, c_code)
+
+
+def test_multiword_labels_no_new_state_autofill_from_abbrev_index():
+    from app.services.classification import lgd_aliases
+
+    labels = ["Up Nagar", "Ar Rahman"]
+    batch = labels + _GATE_BATCH
+    baseline_flag = lgd_aliases.ENABLE_STATE_ABBREV_ALIASES
+    try:
+        lgd_aliases.ENABLE_STATE_ABBREV_ALIASES = False
+        reset_lgd_directory_cache()
+        baseline = match_lgd_values(batch)
+
+        lgd_aliases.ENABLE_STATE_ABBREV_ALIASES = True
+        reset_lgd_directory_cache()
+        current = match_lgd_values(batch)
+    finally:
+        lgd_aliases.ENABLE_STATE_ABBREV_ALIASES = baseline_flag
+        reset_lgd_directory_cache()
+
+    for label in labels:
+        b = baseline.get(label)
+        c = current.get(label)
+        assert (c or {}).get("kind") != "state abbrev", label
+        assert bool(c and c.get("auto_fill")) == bool(b and b.get("auto_fill")), label
+        if b and b.get("auto_fill"):
+            assert str(c.get("code") or c.get("lgd_code")) == str(
+                b.get("code") or b.get("lgd_code")
+            ), label
+
+
+def test_dotted_non_abbrev_a_s_no_new_autofill_in_non_gate_batch():
+    """A.S. compacts to as; without gate it must not invent Assam."""
+    matches = match_lgd_values(["A.S."])
+    if "A.S." in matches:
+        assert matches["A.S."].get("kind") != "state abbrev"
+        # Non-gate batch: must not be abbrev-path Assam autofill
+        if matches["A.S."].get("auto_fill"):
+            assert "Assam" not in str(
+                matches["A.S."].get("title") or matches["A.S."].get("name_english") or ""
+            ) or matches["A.S."].get("kind") != "state abbrev"
+
+
+def test_kill_switch_disables_state_abbrev_autofill():
+    from app.services.classification import lgd_aliases
+
+    batch = list(_GATE_BATCH)
+    baseline_flag = lgd_aliases.ENABLE_STATE_ABBREV_ALIASES
+    try:
+        lgd_aliases.ENABLE_STATE_ABBREV_ALIASES = False
+        reset_lgd_directory_cache()
+        matches = match_lgd_values(batch)
+        for key in batch:
+            if key in matches:
+                assert matches[key].get("kind") != "state abbrev", key
+    finally:
+        lgd_aliases.ENABLE_STATE_ABBREV_ALIASES = baseline_flag
+        reset_lgd_directory_cache()
+

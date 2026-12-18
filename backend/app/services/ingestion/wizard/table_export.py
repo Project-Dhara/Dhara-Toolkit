@@ -126,14 +126,10 @@ def _column_names(table: dict) -> list[str]:
 
 
 def _iter_row_values(row: Any, col_names: list[str]) -> list[Any]:
-    if isinstance(row, dict):
-        return [row.get(c) for c in col_names]
-    if isinstance(row, (list, tuple)):
-        vals = list(row[: len(col_names)])
-        while len(vals) < len(col_names):
-            vals.append(None)
-        return vals
-    return [None] * len(col_names)
+    """Ordered cell values; prefers positional ``__iN`` keys when present."""
+    from app.services.catalogue.row_storage import iter_row_values
+
+    return iter_row_values(row, col_names)
 
 
 def _safe_sheet_title(name: Any) -> str:

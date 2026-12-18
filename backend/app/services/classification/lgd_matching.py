@@ -16,6 +16,7 @@ _AUTO_FILL_KINDS = frozenset(
         "exact name",
         "normalized name",
         "partial name",
+        "state abbrev",
     }
 )
 _REVIEW_KINDS = frozenset({"fuzzy name", "similar name"})
@@ -193,6 +194,12 @@ def _prefer_delhi_district(packed: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     return None
 
 
+def _steward_from_state_abbrev(record: Dict[str, Any]) -> Dict[str, Any]:
+    """Unique state/UT abbrev hit — same autofill shape as exact name."""
+    candidate = _candidate_from_hit(record)
+    return _steward_from_candidate(candidate, kind="state abbrev")
+
+
 def match_lgd_values(values: List[Any]) -> Dict[str, Dict[str, Any]]:
     """Return ``{ input_value: steward_match }`` using explorer search per value.
 
@@ -201,20 +208,37 @@ def match_lgd_values(values: List[Any]) -> Dict[str, Dict[str, Any]]:
     (which ``North Delhi`` expansion would hit). Expanded ``{name} Delhi``
     remains the fallback when no Delhi district matches the raw label.
     Results are still keyed by the original input.
+
+    State/UT abbreviations autofill only when the full value batch passes the
+    shared abbrev-column gate (API is otherwise ungated).
     """
+    from app.services.classification.lgd_aliases import ENABLE_STATE_ABBREV_ALIASES
+    from app.services.classification.lgd_column_probe import state_abbrev_column_ok
     from app.services.classification.title_places import (
         expand_delhi_area_query,
         is_delhi_area_short_form,
     )
 
     directory = get_lgd_directory()
+    value_list = list(values or [])
+    abbrev_ok = bool(
+        ENABLE_STATE_ABBREV_ALIASES and state_abbrev_column_ok(value_list)
+    )
     out: Dict[str, Dict[str, Any]] = {}
     seen: set[str] = set()
-    for raw in values or []:
+    for raw in value_list:
         value = str(raw).strip() if raw is not None else ""
         if not value or value in seen:
             continue
         seen.add(value)
+
+        if abbrev_ok:
+            abbrev_hits = directory.lookup_state_abbrev(value)
+            if len(abbrev_hits) == 1 and str(
+                abbrev_hits[0].get("entity_type") or ""
+            ) == "state":
+                out[value] = _steward_from_state_abbrev(abbrev_hits[0])
+                continue
 
         if is_delhi_area_short_form(value):
             packed_raw = directory.search(value)

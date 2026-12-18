@@ -21,7 +21,25 @@ from app.services.classification.residual_profiles import (
 
 LGD_MIN_HITS = 2
 LGD_MIN_HIT_RATE = 0.3
+LGD_ABBREV_MIN_DISTINCT = 4
+LGD_ABBREV_MIN_COVERAGE = 0.85
 _DIGIT_INDEX_RE = re.compile(r"^[\s.\-_/()]*\d+[\s.\-_/()]*$")
+
+# Residual null-ish labels excluded from abbrev-coverage denominator only
+# (not from shared eligible_lgd_labels / place-name probe).
+_ABBREV_RESIDUAL_NULLS = frozenset({
+    "na",
+    "n a",
+    "not applicable",
+    "not available",
+    "not known",
+    "not stated",
+    "not reported",
+    "not specified",
+    "unknown",
+    "null",
+    "none",
+})
 
 
 def raw_value_labels(values: Any) -> list[str]:
@@ -76,6 +94,71 @@ def eligible_lgd_labels(sample: Sequence[str]) -> list[str]:
     ]
 
 
+def is_lgd_abbrev_residual_null(text: str) -> bool:
+    """True for NA / not-applicable style labels (abbrev coverage only)."""
+    norm = normalize_for_residual(text)
+    if not norm:
+        return False
+    return norm in _ABBREV_RESIDUAL_NULLS
+
+
+def labels_for_abbrev_coverage(sample: Sequence[str]) -> list[str]:
+    """Eligible labels for abbrev coverage; drops aggregates, digits, residual nulls."""
+    return [
+        label for label in sample
+        if not is_lgd_aggregate_label(label)
+        and not is_digit_or_index_label(label)
+        and not is_lgd_abbrev_residual_null(label)
+    ]
+
+
+def _label_is_state_abbrev(label: str, abbrev_set: set[str]) -> bool:
+    compact = compact_name(label)
+    if compact and compact in abbrev_set:
+        return True
+    folded = normalize_name(label)
+    return bool(folded and folded in abbrev_set)
+
+
+def state_abbrev_column_ok(labels: Iterable[Any]) -> bool:
+    """True when a value batch looks like a state/UT abbreviation column.
+
+    Shared by probe (lgd_matchable) and match_lgd_values (abbrev-first gate).
+    Residual nulls are excluded here only — place-name eligible is unchanged.
+    """
+    from app.services.classification.lgd_aliases import (
+        ENABLE_STATE_ABBREV_ALIASES,
+        state_abbrev_token_set,
+    )
+
+    if not ENABLE_STATE_ABBREV_ALIASES:
+        return False
+    texts = [str(v).strip() for v in (labels or []) if str(v or "").strip()]
+    if not texts:
+        return False
+    sample = stratified_sample(texts)
+    coverage_labels = labels_for_abbrev_coverage(sample)
+    if not coverage_labels:
+        return False
+    abbrev_set = state_abbrev_token_set()
+    if not abbrev_set:
+        return False
+    abbrev_keys: set[str] = set()
+    abbrev_count = 0
+    for label in coverage_labels:
+        if not _label_is_state_abbrev(label, abbrev_set):
+            continue
+        abbrev_count += 1
+        key = compact_name(label) or normalize_name(label)
+        if key:
+            abbrev_keys.add(key)
+    coverage = abbrev_count / len(coverage_labels)
+    return (
+        len(abbrev_keys) >= LGD_ABBREV_MIN_DISTINCT
+        and coverage >= LGD_ABBREV_MIN_COVERAGE
+    )
+
+
 def _unique_state_search_hit(directory: Any, label: str) -> bool:
     """True when Directory.search yields exactly one state/UT LGD code."""
     search = getattr(directory, "search", None)
@@ -122,6 +205,7 @@ def _empty_probe() -> dict[str, Any]:
         "lgd_hit_rate": 0.0,
         "lgd_eligible": 0,
         "name_hits": {},
+        "lgd_abbrev_matchable": False,
     }
 
 
@@ -148,12 +232,15 @@ def probe_lgd_labels(
             if hit:
                 hits += 1
         rate = hits / len(eligible)
+        place_matchable = hits >= LGD_MIN_HITS and rate >= LGD_MIN_HIT_RATE
+        abbrev_matchable = state_abbrev_column_ok(texts)
         return {
-            "lgd_matchable": hits >= LGD_MIN_HITS and rate >= LGD_MIN_HIT_RATE,
+            "lgd_matchable": place_matchable or abbrev_matchable,
             "lgd_hits": hits,
             "lgd_hit_rate": round(rate, 4),
             "lgd_eligible": len(eligible),
             "name_hits": name_hits,
+            "lgd_abbrev_matchable": abbrev_matchable,
         }
     except Exception as exc:
         print(f"[lgd-probe] probe failed: {exc}")

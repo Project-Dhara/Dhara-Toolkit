@@ -867,8 +867,18 @@ def _classifications_from_table_data(tables):
             continue
         columns = _column_names_from_table(table)
         rows = table.get("rows") or []
-        for col in columns:
+        from app.services.catalogue.row_storage import (
+            cell_at,
+            leaf_name_counts,
+        )
+
+        counts = leaf_name_counts(columns)
+        for col_idx, col in enumerate(columns):
             if _looks_like_non_classification_column_name(col):
+                continue
+            # Duplicated leaves (Male under two bands) are not clean chips —
+            # only unique leaf names contribute classification dimensions.
+            if counts[str(col or "")] > 1:
                 continue
             name = re.sub(r"\s+", "_", str(col).strip()) or str(col)
             bucket = buckets.get(name)
@@ -883,10 +893,9 @@ def _classifications_from_table_data(tables):
                 buckets[name] = bucket
             for row in rows:
                 if isinstance(row, dict):
-                    raw = row.get(col)
+                    raw = cell_at(row, columns, col_idx)
                 elif isinstance(row, (list, tuple)):
-                    # Positional rows (rare in Excel/SQL path) — skip; need names.
-                    continue
+                    raw = row[col_idx] if col_idx < len(row) else None
                 else:
                     continue
                 if raw is None or raw == "":

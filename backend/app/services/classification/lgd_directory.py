@@ -354,6 +354,9 @@ class Directory:
         self.compact_lookup: dict[str, list[dict]] = {}
         self.code_lookup: dict[str, list[dict]] = {}
         self.token_index: dict[str, list[dict]] = {}
+        # State/UT abbrevs only — never written to lookup / token_index.
+        self.state_abbrev_lookup: dict[str, list[dict]] = {}
+        self.state_abbrev_compact: dict[str, list[dict]] = {}
         self.record_by_id: dict[int, dict] = {}
         self.name_token_count: dict[int, int] = {}
         self.entities: list[dict] = []
@@ -363,6 +366,7 @@ class Directory:
         self.hierarchy_separator = detect_hierarchy_separator(data)
         self._walk(data, None, [])
         self._apply_extra_aliases()
+        self._apply_state_abbrevs()
         self._state_records = [
             rec for rec in self.entities if str(rec.get("entity_type") or "") == "state"
         ]
@@ -400,6 +404,47 @@ class Directory:
 
         for record, alias in iter_extra_alias_attachments(self.entities):
             self._index_alias_text(record, alias)
+
+    def _index_state_abbrev_text(self, record: dict, text: str) -> None:
+        """Index a state/UT abbrev into dedicated maps only (no token_index)."""
+        alias = str(text or "").strip()
+        if not alias:
+            return
+        folded = normalize_name(alias)
+        if folded:
+            add_to_bucket(self.state_abbrev_lookup, folded, record)
+        compact = compact_name(alias)
+        if compact:
+            add_to_bucket(self.state_abbrev_compact, compact, record)
+
+    def _apply_state_abbrevs(self) -> None:
+        """Attach curated state/UT abbreviations after the hierarchy walk."""
+        from app.services.classification.lgd_aliases import (
+            ENABLE_STATE_ABBREV_ALIASES,
+            iter_state_abbrev_attachments,
+        )
+
+        if not ENABLE_STATE_ABBREV_ALIASES:
+            return
+        for record, alias in iter_state_abbrev_attachments(self.entities):
+            self._index_state_abbrev_text(record, alias)
+
+    def lookup_state_abbrev(self, raw: str) -> list[dict]:
+        """Return state records for a pure abbrev cell (dedicated maps only)."""
+        text = str(raw or "").strip()
+        if not text:
+            return []
+        hits: list[dict] = []
+        folded = normalize_name(text)
+        compact = compact_name(text)
+        for key in (folded, compact):
+            if not key:
+                continue
+            for index in (self.state_abbrev_lookup, self.state_abbrev_compact):
+                for record in index.get(key, []):
+                    if all(existing is not record for existing in hits):
+                        hits.append(record)
+        return hits
 
     @classmethod
     def load(cls) -> Directory:
