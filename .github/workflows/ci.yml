@@ -1,4 +1,4 @@
-# CI for every pull request, plus pushes to main / staging.
+# CI for every pull request, plus pushes to main.
 #
 # The workflow always runs (no top-level `paths:` filter), so its checks are
 # always reported. Jobs for areas a PR did not touch are skipped.
@@ -15,7 +15,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main, staging]
+    branches: [main]
   merge_group:
   workflow_dispatch:
 
@@ -280,7 +280,7 @@ jobs:
     name: Docker image builds
     needs: changes
     # Slow (torch install), so only when image inputs change, plus every push
-    # to main/staging as a backstop.
+    # to main as a backstop.
     if: needs.changes.outputs.docker == 'true' || github.event_name == 'push'
     runs-on: ubuntu-latest
     strategy:

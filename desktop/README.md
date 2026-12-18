@@ -1,6 +1,6 @@
 # Dhara Desktop (Windows)
 
-A self-contained Electron app. Installing `DharaSetup-<version>-x64.exe` gives a non-technical user
+A self-contained Electron app. Installing `DharaSetup-<version>-Windows11-x64.exe` gives a non-technical user
 everything Dhara needs — there is nothing else to install and nothing to configure:
 
 | Piece | How it ships |
@@ -153,12 +153,30 @@ npm run dist                                   # runs all steps below, then elec
 powershell -ExecutionPolicy Bypass -File scripts\build-installer.ps1 -BuildPgVector
 ```
 
-Output: `..\installers\DharaSetup-<version>-x64.exe` at the repo root (NSIS, per-user install, no admin prompt). Version is in
-the filename (e.g. `DharaSetup-0.1.8-x64.exe`), so older builds remain in `installers/`
+Output: `..\installers\DharaSetup-<version>-Windows11-x64.exe` at the repo root (NSIS, per-user install, no admin prompt). Version is in
+the filename (e.g. `DharaSetup-1.0.0-Windows11-x64.exe`), so older builds remain in `installers/`
 when you bump `package.json`. Uninstalling keeps `%LOCALAPPDATA%\Dhara` unless you answer **No** to
 “Keep your Dhara data?”; silent uninstalls and upgrades always keep it. Default builds bundle CPU
 PyTorch + **google/embeddinggemma-300m** (weights downloaded once at build time with `HF_TOKEN`,
 verified by SHA-256, plus a prebuilt NCO index). Use `-SkipEmbeddings` for a lean TF-IDF-only build.
+
+## Versioning (SemVer)
+
+Desktop installer versions follow [Semantic Versioning 2.0.0](https://semver.org/): given
+`MAJOR.MINOR.PATCH`, increment:
+
+| Part | When to bump | Example |
+|------|----------------|---------|
+| **MAJOR** | Incompatible API or install/runtime changes that break existing desktop users | `1.0.0` → `2.0.0` |
+| **MINOR** | Backward-compatible new functionality (features, steward workflows) | `1.0.0` → `1.1.0` |
+| **PATCH** | Backward-compatible bug fixes (including matching/data-quality fixes like LGD codes) | `1.0.0` → `1.0.1` |
+
+Optional pre-release / build metadata labels (`1.2.0-rc.1`, `1.2.0+build.5`) may be used as SemVer
+extensions when needed.
+
+**Source of truth:** bump `"version"` in [`package.json`](./package.json) (and keep
+`package-lock.json` in sync). `electron-builder` substitutes it into
+`DharaSetup-${version}-Windows11-x64.exe`.
 
 **NCO troubleshooting:** Suggest NCO reports `semantic` when EmbeddingGemma is used, or
 `keyword-only` when the model cannot load (missing folder, low RAM, offline load failure). Copy

@@ -271,6 +271,17 @@ re-flattened table) and `original_excel` (source sheet with formatting
 preserved). `des-website` prefers `original_excel`, falling back to
 `source_excel` for older rows.
 
+## Branching and releases
+
+The project uses trunk-based development: `main` is the only long-lived branch.
+
+- Start every branch from an up-to-date `main` and open its pull request back into `main`.
+- Keep branches short-lived (a day or two) and pull requests small. Split large work into pieces that can merge on their own.
+- Put unfinished features behind a setting or environment flag instead of holding them on a branch.
+- A pull request merges when `ci-gate` is green and it has one approval. Squash merge is preferred.
+- `main` must always be releasable. Releases, including the desktop installer, are tags on `main` (for example `Toolkit_1.0.0`).
+- To patch an older release, branch `release/<version>` from its tag, fix it there, and cherry-pick the fix to `main`.
+
 ## Documentation
 
 

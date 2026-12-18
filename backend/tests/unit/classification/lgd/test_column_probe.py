@@ -91,6 +91,20 @@ def test_territory_and_state_ut_with_state_names_are_matchable():
     assert _is_classify_display_column(state_ut)
 
 
+def test_misspelled_state_column_is_lgd_matchable():
+    probe = probe_lgd_labels(
+        ["Maharastra", "Orissa", "Pondicherry", "West Bangal", "Tamilnadu"]
+    )
+    assert probe["lgd_hits"] == 5
+    assert probe["lgd_matchable"] is True
+    column = _enrich_column_with_probe({
+        "name": "State",
+        "codes": _codes("Maharastra", "Orissa", "Pondicherry"),
+    })
+    assert column["lgd_matchable"] is True
+    assert _is_classify_display_column(column) is True
+
+
 def test_sex_disease_vehicle_and_metro_lists_stay_hidden():
     cases = [
         ("Sex", ["Male", "Female"]),
@@ -274,3 +288,138 @@ def test_territory_chip_offers_lgd_suggest_flag():
     })
     assert column["lgd_matchable"] is True
     assert _is_classify_display_column(column)
+
+
+# --- State / UT abbreviation column gate ------------------------------------
+
+
+def test_state_abbrev_column_is_lgd_matchable():
+    labels = ["TN", "UP", "WB", "MH", "GJ", "RJ", "KL", "PB"]
+    probe = probe_lgd_labels(labels)
+    assert probe.get("lgd_abbrev_matchable") is True
+    assert probe["lgd_matchable"] is True
+
+
+def test_state_abbrev_column_with_total_na_blanks_still_matchable():
+    labels = ["TN", "UP", "WB", "MH", "Total", "NA", "not applicable", ""]
+    # blanks already dropped by probe_lgd_labels strip filter
+    labels = ["TN", "UP", "WB", "MH", "Total", "NA", "not applicable"]
+    probe = probe_lgd_labels(labels)
+    assert probe.get("lgd_abbrev_matchable") is True
+    assert probe["lgd_matchable"] is True
+    # Place-name eligible still includes NA (residual-null scoped to abbrev only)
+    assert probe["lgd_eligible"] >= 4
+
+
+def test_units_ml_column_not_abbrev_matchable():
+    probe = probe_lgd_labels(["ML", "ML", "ML", "kg", "g"])
+    assert probe.get("lgd_abbrev_matchable") is False
+    assert probe["lgd_matchable"] is False
+
+
+def test_mixed_hr_it_mp_ap_not_abbrev_matchable():
+    probe = probe_lgd_labels(["HR", "IT", "MP", "AP"])
+    assert probe.get("lgd_abbrev_matchable") is False
+    assert probe["lgd_matchable"] is False
+
+
+def test_mixed_hr_it_mp_ap_ka_up_not_abbrev_matchable():
+    """IT is not a state abbrev — coverage stays below 0.85."""
+    probe = probe_lgd_labels(["HR", "IT", "MP", "AP", "KA", "UP"])
+    assert probe.get("lgd_abbrev_matchable") is False
+    assert probe["lgd_matchable"] is False
+
+
+def test_prose_column_with_collision_words_not_abbrev_matchable():
+    labels = [
+        "as expected the unit was ml",
+        "or otherwise noted",
+        "me and the team",
+        "report for hr review",
+    ]
+    probe = probe_lgd_labels(labels)
+    assert probe.get("lgd_abbrev_matchable") is False
+    assert probe["lgd_matchable"] is False
+
+
+def test_low_diversity_collision_codes_not_abbrev_matchable():
+    for labels in (
+        ["ML"],
+        ["HR", "MP"],
+        ["UK", "AS", "LA"],
+        ["OR", "CH", "KN", "UA"],
+    ):
+        probe = probe_lgd_labels(labels)
+        assert probe.get("lgd_abbrev_matchable") is False, labels
+
+
+def test_all_valid_abbrev_dept_column_may_be_matchable_residual():
+    """Documented residual: every token a real state abbrev can pass the gate."""
+    labels = ["HR", "MP", "AP", "KA", "UP", "MH"]
+    probe = probe_lgd_labels(labels)
+    assert probe.get("lgd_abbrev_matchable") is True
+    assert probe["lgd_matchable"] is True
+
+
+def test_place_name_probe_denominator_unchanged_by_na_rows():
+    """Residual-null exclusion must not alter shared eligible_lgd_labels."""
+    without_na = probe_lgd_labels(["Delhi", "Kerala", "alpha", "beta", "gamma", "delta"])
+    with_na = probe_lgd_labels(
+        ["Delhi", "Kerala", "NA", "alpha", "beta", "gamma", "delta"]
+    )
+    # NA remains in place-name eligible (not dropped from shared set).
+    # It may or may not be a general-path name hit — only the denominator matters.
+    assert with_na["lgd_eligible"] == without_na["lgd_eligible"] + 1
+    from app.services.classification.lgd_column_probe import (
+        eligible_lgd_labels,
+        is_lgd_abbrev_residual_null,
+        labels_for_abbrev_coverage,
+    )
+
+    sample = ["Delhi", "Kerala", "NA", "Total", "alpha"]
+    eligible = eligible_lgd_labels(sample)
+    assert "NA" in eligible
+    assert "Total" not in eligible
+    assert is_lgd_abbrev_residual_null("NA")
+    abbrev_labels = labels_for_abbrev_coverage(sample)
+    assert "NA" not in abbrev_labels
+    assert "Total" not in abbrev_labels
+    assert "Delhi" in abbrev_labels
+
+
+def test_non_state_columns_unchanged_vs_abbrev_kill_switch_off():
+    """Before/after lock: units/mixed/sex/prose must not gain abbrev matchable."""
+    from app.services.classification import lgd_aliases
+
+    columns = {
+        "units_ml": ["ML", "ML", "kg", "g"],
+        "dept_mixed": ["HR", "IT", "MP", "AP"],
+        "dept_with_ka_up": ["HR", "IT", "MP", "AP", "KA", "UP"],
+        "prose": [
+            "as expected the unit was ml",
+            "or otherwise noted",
+            "me and the team",
+            "report for hr review",
+        ],
+        "sex": ["Male", "Female"],
+        "places_with_na_total": ["Delhi", "Kerala", "Total", "NA", "Maharashtra"],
+    }
+    flag = lgd_aliases.ENABLE_STATE_ABBREV_ALIASES
+    try:
+        lgd_aliases.ENABLE_STATE_ABBREV_ALIASES = False
+        reset_lgd_directory_cache()
+        before = {name: probe_lgd_labels(labels) for name, labels in columns.items()}
+
+        lgd_aliases.ENABLE_STATE_ABBREV_ALIASES = True
+        reset_lgd_directory_cache()
+        after = {name: probe_lgd_labels(labels) for name, labels in columns.items()}
+    finally:
+        lgd_aliases.ENABLE_STATE_ABBREV_ALIASES = flag
+        reset_lgd_directory_cache()
+
+    for name in columns:
+        assert after[name]["lgd_matchable"] == before[name]["lgd_matchable"], name
+        assert after[name]["lgd_hits"] == before[name]["lgd_hits"], name
+        assert after[name]["lgd_eligible"] == before[name]["lgd_eligible"], name
+        assert after[name].get("lgd_abbrev_matchable") is False, name
+

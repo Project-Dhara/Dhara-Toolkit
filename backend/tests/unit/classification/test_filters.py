@@ -151,6 +151,40 @@ def test_collapse_near_duplicate_dimensions():
     assert len(merged[state_keys[0]]) == 4
 
 
+def test_positional_storage_keys_never_become_dimensions():
+    """``__iN`` keys from dataset_rows must not surface as Classify chips."""
+    assert _looks_like_non_classification_column_name("__i0")
+    assert _looks_like_non_classification_column_name("__i2")
+    filtered = _filter_classification_dict({
+        "__i2": [
+            {"code": "", "value": "Fitter", "definition": None},
+            {"code": "", "value": "Welder", "definition": None},
+        ],
+        "Occupation": [
+            {"code": "", "value": "Fitter", "definition": None},
+            {"code": "", "value": "Welder", "definition": None},
+            {"code": "", "value": "Machinist", "definition": None},
+        ],
+    })
+    assert "Occupation" in filtered
+    assert "__i2" not in filtered
+
+
+def test_collapse_prefers_leaf_name_over_positional_key():
+    """When Occupation and ``__i2`` share values, keep Occupation as the name."""
+    merged = _collapse_near_duplicate_dimensions({
+        "__i2": [
+            {"code": "", "value": "Fitter", "definition": None},
+            {"code": "", "value": "Welder", "definition": None},
+        ],
+        "Occupation": [
+            {"code": "", "value": "Fitter", "definition": None},
+            {"code": "", "value": "Welder", "definition": None},
+        ],
+    })
+    assert list(merged.keys()) == ["Occupation"]
+
+
 def test_free_text_contents_column_skipped_even_without_toc_shape():
     """Chapter-title text columns must not become Classify chips."""
     table = {
@@ -555,8 +589,10 @@ def test_free_text_label_column_without_catalogue_hit_still_dropped(monkeypatch)
 
 
 class _LinkedCursor:
-    def __init__(self, ds_rows):
+    def __init__(self, ds_rows, row_triples=None):
         self._ds_rows = ds_rows
+        # Optional (dataset_id, columns_schema, row_data) rows for the JOIN query.
+        self._row_triples = row_triples or []
         self._result = []
         self.sql = []
 
@@ -568,15 +604,20 @@ class _LinkedCursor:
 
     def execute(self, sql, params=None):
         self.sql.append(sql)
-        self._result = [(c,) for c in self._ds_rows] if "classifications" in sql else []
+        if "dataset_rows" in sql:
+            self._result = list(self._row_triples)
+        elif "classifications" in sql:
+            self._result = [(c,) for c in self._ds_rows]
+        else:
+            self._result = []
 
     def fetchall(self):
         return self._result
 
 
 class _LinkedConn:
-    def __init__(self, ds_rows):
-        self.cur = _LinkedCursor(ds_rows)
+    def __init__(self, ds_rows, row_triples=None):
+        self.cur = _LinkedCursor(ds_rows, row_triples=row_triples)
 
     def cursor(self):
         return self.cur
@@ -692,3 +733,49 @@ def test_linked_rebuild_single_table_unchanged():
         {"code": "1", "value": "Male", "definition": None},
         {"code": "2", "value": "Female", "definition": None},
     ]}
+
+
+def test_linked_rebuild_uses_schema_not_positional_row_keys():
+    """Row scan must use columns_schema / leaf names, never ``__iN`` as dims."""
+    from app.services.classification.classifications import _classifications_from_linked_datasets
+
+    schema = {
+        "columns": [
+            {"name": "Industry"},
+            {"name": "Units"},
+            {"name": "Occupation"},
+        ]
+    }
+    rows = [
+        {
+            "Industry": "Metal products",
+            "Units": "10",
+            "Occupation": "Fitter",
+            "__i0": "Metal products",
+            "__i1": "10",
+            "__i2": "Fitter",
+        },
+        {
+            "Industry": "Textiles",
+            "Units": "3",
+            "Occupation": "Weaver",
+            "__i0": "Textiles",
+            "__i1": "3",
+            "__i2": "Weaver",
+        },
+        {
+            "Industry": "Food products",
+            "Units": "5",
+            "Occupation": "Packer",
+            "__i0": "Food products",
+            "__i1": "5",
+            "__i2": "Packer",
+        },
+    ]
+    triples = [("DS1", schema, r) for r in rows]
+    out = _classifications_from_linked_datasets(_LinkedConn([{}], row_triples=triples), "M1")
+    assert "Occupation" in out
+    assert "__i2" not in out
+    assert "__i0" not in out
+    assert {e["value"] for e in out["Occupation"]} == {"Fitter", "Weaver", "Packer"}
+    assert "Industry" in out

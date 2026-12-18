@@ -66,10 +66,19 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build-installer.ps1
 Installer output:
 
 ```text
-installers\DharaSetup-<version>-x64.exe
+installers\DharaSetup-<version>-Windows11-x64.exe
 ```
 
+Version numbers follow **Semantic Versioning** (`MAJOR.MINOR.PATCH`) — see
+[Desktop versioning](../../desktop/README.md#versioning-semver). The version is set in
+[`desktop/package.json`](../../desktop/package.json) (currently **1.0.0**).
+
 See [`desktop/README.md`](../../desktop/README.md) for script details.
+
+**App updates and LGD abbreviations:** state/UT abbreviation autofill (for example
+`TN` → Tamil Nadu) ships inside the bundled backend with **1.0.0**. Desktop users receive it
+only after installing an app update that includes that backend — not via a
+catalogue/data refresh alone.
 
 ---
 
