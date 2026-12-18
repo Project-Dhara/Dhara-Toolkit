@@ -1,0 +1,19 @@
+id: ts-multi-tables
+scenario: excel
+input: TS_Multi Tables.xlsx
+upload_type: excel
+status: smoke
+source: Team functional-testing folder (DHARA Toolkit Functional testing data); synthetic edge case
+expect:
+  tables: 3
+  shapes:
+  - - 4
+    - 3
+  - - 4
+    - 5
+  - - 3
+    - 2
+known_issues:
+- 'Team testing verdict (Dec 2026): Incorrect (two tables in one sheet missed). Re-run Dec 2026 finds
+  all three tables, but the side table is titled ''Headcount'' instead of ''Side table: Targets'' (not
+  asserted).'

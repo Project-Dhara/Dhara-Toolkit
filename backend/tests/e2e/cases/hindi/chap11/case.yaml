@@ -1,0 +1,12 @@
+id: chap11
+scenario: hindi
+input: 11.chap11.xlsx
+upload_type: excel
+status: known_fail
+source: Team functional-testing folder (DHARA Toolkit Functional testing data); legacy Hindi fonts
+checks:
+- hindi_converted
+reason: 'Legacy-font .xlsx is not converted: normalize_excel_upload only handles .xls, so Chanakya/Kruti
+  Dev text reaches the catalogue as Latin-1 glyph soup. Issue #161.'
+known_issues:
+- 'Known unsupported case named in ticket #147.'

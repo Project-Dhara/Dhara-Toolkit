@@ -1,0 +1,12 @@
+id: '13'
+scenario: pdf
+input: 13-pages.pdf
+upload_type: pdf
+status: smoke
+source: "Team functional-testing folder (DHARA Toolkit Functional testing data): pages 1, 4, 12, 23, 25, 26, 32, 52, 53, 54, 95, 96
+  of 13.pdf"
+notes: >-
+  Delhi annual report on registration of births and deaths (128 pages), trimmed to one or two pages per layout found in the full file: pages with no
+  table, scanned pages, narrow/wide/extra-wide tables, two or three tables on a page,
+  rotated pages, long tables, and consecutive pages where a table may continue. The
+  full file took minutes to extract; this one takes seconds.

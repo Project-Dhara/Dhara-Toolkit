@@ -1,0 +1,12 @@
+id: labour-chap6c
+scenario: hindi
+input: 6.chap6c (labour).xls
+upload_type: excel
+status: smoke
+source: Team functional-testing folder (DHARA Toolkit Functional testing data); legacy Hindi fonts
+checks:
+- hindi_converted
+- hindi_glyphs
+expect:
+  devanagari_cells_min: 27
+notes: Kruti Dev/Chanakya .xls converted to Unicode on upload (app/services/ingestion/legacy_xls.py).

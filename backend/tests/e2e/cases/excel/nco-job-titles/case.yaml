@@ -1,0 +1,6 @@
+id: nco-job-titles
+scenario: excel
+input: india_nco_job_test.xlsx
+upload_type: excel
+status: smoke
+source: Team functional-testing folder (DHARA Toolkit Functional testing data)

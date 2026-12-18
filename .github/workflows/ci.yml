@@ -205,8 +205,21 @@ jobs:
             && test -f tests/fixtures/edit_matrix/edit_matrix.xls \
             || python tests/fixtures/edit_matrix/make_fixtures.py
 
+      # Every test marked `postgres`, wherever it lives: tests/integration,
+      # the file → catalogue suite in tests/e2e, and any other.
       - name: Pytest (PostgreSQL integration)
-        run: python -m pytest -q -m postgres tests/integration
+        env:
+          DHARA_E2E_OBSERVED_DIR: ${{ runner.temp }}/e2e-observed
+        run: python -m pytest -q -m postgres
+
+      - name: Upload observed e2e catalogue output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-observed
+          path: ${{ runner.temp }}/e2e-observed
+          if-no-files-found: ignore
+          retention-days: 14
 
   frontend:
     name: Frontend lint, tests and build

@@ -1,0 +1,12 @@
+id: 'births-deaths-2024'
+scenario: pdf
+input: births_death_report_2024-pages.pdf
+upload_type: pdf
+status: smoke
+source: "Team functional-testing folder (DHARA Toolkit Functional testing data): pages 1, 2, 5, 17, 18, 26, 27, 35, 58, 108, 109
+  of births_death_report_2024.pdf"
+notes: >-
+  Births and deaths report 2024 (130 pages), trimmed to one or two pages per layout found in the full file: pages with no
+  table, scanned pages, narrow/wide/extra-wide tables, two or three tables on a page,
+  rotated pages, long tables, and consecutive pages where a table may continue. The
+  full file took minutes to extract; this one takes seconds.

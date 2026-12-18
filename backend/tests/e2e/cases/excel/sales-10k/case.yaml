@@ -1,0 +1,26 @@
+id: sales-10k
+scenario: excel
+input: sales_10k_rows.xlsx
+upload_type: excel
+status: smoke
+source: Built by tests/e2e/harness/generate.py (sales) with the same columns as
+  large_sample_data_250k_rows.xlsx from the team's functional-testing folder, cut to
+  500 customers and 10,000 transactions
+generate: sales
+expect:
+  tables: 2
+  shapes:
+  - [500, 9]
+  - [10000, 12]
+  rows_contain:
+  - [CUST000001, Sanjay, Menon, sanjay.menon1@example.com, Pune, West]
+  - [CUST000500, Arjun, Singh, arjun.singh500@example.com, Bhubaneswar, East]
+  - [TXN00000001, '2025-01-01 0:01:49', CUST000048, Bengaluru, Home, HOM-0003]
+  - [TXN00010000, '2025-01-15 2:04:19', CUST000476, Lucknow, Grocery, GRO-0095]
+known_issues:
+- 'Extraction time grows faster than the row count (local, Dec 2026: 12k rows in total
+  3 s, 10.5k 17 s, 26k 74 s; the full 250k-row file had not left the ingest stage after
+  15 minutes). This case keeps the first and last rows of both sheets so lost or shifted
+  rows show up. Issue #157.'
+notes: Datetimes are written the way the catalogue displays them (Excel's h:mm:ss, no
+  leading zero on the hour).

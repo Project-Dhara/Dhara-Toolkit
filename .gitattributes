@@ -8,3 +8,9 @@ desktop/resources/licenses/* text eol=lf
 # Windows NSIS installers (large binaries — Git LFS)
 installers/*.exe filter=lfs diff=lfs merge=lfs -text
 installers/*.blockmap binary
+
+# Test inputs are binary; never diff or normalise them as text.
+backend/tests/**/*.pdf binary
+backend/tests/**/*.xls binary
+backend/tests/**/*.xlsx binary
+backend/tests/**/*.zip binary

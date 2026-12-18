@@ -1,0 +1,15 @@
+id: ts-subtotal-section
+scenario: excel
+input: TS_Subtotal Section.xlsx
+upload_type: excel
+status: known_fail
+source: Team functional-testing folder (DHARA Toolkit Functional testing data); synthetic edge case
+expect:
+  tables: 1
+  shapes:
+  - - 21
+    - 3
+reason: 'One table with 4 region blocks is split into 4 tables; region header labels (South/East/West) become titles and their rows go blank. Issue #159.'
+known_issues:
+- 'Team testing verdict (Dec 2026): table count fully correct, formula values partially correct. Re-run
+  Dec 2026 splits it into 4 tables (regression).'

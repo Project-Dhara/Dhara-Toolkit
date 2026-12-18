@@ -1,0 +1,6 @@
+id: still-birth-2024
+scenario: excel
+input: Still Birth Table-2024.xlsx
+upload_type: excel
+status: smoke
+source: Team functional-testing folder (DHARA Toolkit Functional testing data)

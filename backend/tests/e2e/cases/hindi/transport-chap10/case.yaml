@@ -1,0 +1,15 @@
+id: transport-chap10
+scenario: hindi
+input: 10.chap10(transport).xls
+upload_type: excel
+status: smoke
+source: Team functional-testing folder (DHARA Toolkit Functional testing data); legacy Hindi fonts
+checks:
+- hindi_converted
+known_failing_checks:
+- hindi_glyphs
+expect:
+  devanagari_cells_min: 95
+known_issues:
+- 'hindi_glyphs: the Chanakya map misses the glyph for ख/क्, so कुल टेलीफोन (संख्या) arrives as (सं2या),
+  रिक्शाएं as रि1शाएं and टैक्सियां as टै1िसयां. Issue #162.'

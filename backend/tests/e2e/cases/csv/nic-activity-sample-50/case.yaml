@@ -1,0 +1,8 @@
+id: nic-activity-sample-50
+scenario: csv
+input: NIC_Activity_Values_Sample_50.csv
+upload_type: csv
+status: smoke
+source: Hand-written NIC activity values (Dec 2026)
+checks:
+- csv_fidelity
