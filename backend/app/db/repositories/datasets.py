@@ -534,16 +534,17 @@ def push_to_catalogue(
             )
             for i, c in enumerate(columns or [])
         ]
+        from app.services.catalogue.row_storage import (
+            ensure_positional_row,
+            row_to_positional_dict,
+        )
+
         for row in rows or []:
             if isinstance(row, dict):
-                normalized_rows.append(row)
+                # Upgrade legacy / partial dicts to full __i0…__i{n-1} when needed.
+                normalized_rows.append(ensure_positional_row(row, col_names))
             elif isinstance(row, (list, tuple)):
-                normalized_rows.append(
-                    {
-                        col_names[j]: (row[j] if j < len(row) else None)
-                        for j in range(len(col_names))
-                    }
-                )
+                normalized_rows.append(row_to_positional_dict(row, col_names))
         rows = normalized_rows
 
         normalized_tables.append({"columns": col_names, "rows": rows})

@@ -60,9 +60,13 @@ _UNMATCHED_LEXICAL = 0.42
 # Raised K / shortlist improve ranks 2–N recall (correct codes less often
 # missed) without changing the weighted score formula used for the primary hit.
 #
-# Revert (pre-2026-12-14 recall trial): all K = 10, _SHORTLIST = 25
-# Trial: larger per-retriever K + fused cap so lexical vehicle titles (e.g. NIC
-# 292001 coachwork) can still enter the pool when semantic hits gyms/ships first.
+# NCO 2015 retrieve limits restored to the pre-2026-12-14 recipe.
+_NCO_FUZZY_K = 10
+_NCO_BM25_K = 10
+_NCO_PHRASE_K = 10
+_NCO_SEMANTIC_K = 10
+_NCO_SHORTLIST = 25
+# NIC recall trial limits. NIC stays on this recipe.
 _FUZZY_K = 25
 _BM25_K = 25
 _PHRASE_K = 25
@@ -93,8 +97,31 @@ _LEVEL_WEIGHTS = {
         "alias": 0.10, "context": 0.10, "hierarchy": 0.05,
     },
     # Broader titles are judged on their own wording, not on a short-title bonus.
-    # Revert family/group (pre-2026-12-14 @k trial): semantic=0.15, lexical=0.35, rerank=0.35
-    # Aligned with NIC class/group trial in standard_config._NIC_WEIGHTS.
+    # NCO family/group restored to the pre-2026-12-14 recipe.
+    "family": {
+        "semantic": 0.15, "rerank": 0.35, "lexical": 0.35,
+        "alias": 0.00, "context": 0.10, "hierarchy": 0.05,
+    },
+    "group": {
+        "semantic": 0.15, "rerank": 0.35, "lexical": 0.35,
+        "alias": 0.00, "context": 0.10, "hierarchy": 0.05,
+    },
+    "subdivision": {
+        "semantic": 0.10, "rerank": 0.40, "lexical": 0.40,
+        "alias": 0.00, "context": 0.05, "hierarchy": 0.05,
+    },
+    "division": {
+        "semantic": 0.10, "rerank": 0.40, "lexical": 0.40,
+        "alias": 0.00, "context": 0.05, "hierarchy": 0.05,
+    },
+}
+# NIC storage-slot weights stay on the current NIC recipe.
+# subclass→occupation, class→family, group→group, division→subdivision, section→division.
+_NIC_SLOT_WEIGHTS = {
+    "occupation": {
+        "semantic": 0.30, "rerank": 0.30, "lexical": 0.15,
+        "alias": 0.10, "context": 0.10, "hierarchy": 0.05,
+    },
     "family": {
         "semantic": 0.08, "rerank": 0.35, "lexical": 0.42,
         "alias": 0.00, "context": 0.10, "hierarchy": 0.05,
@@ -130,14 +157,22 @@ _CROSS_TRIED = False
 
 
 def clear_index_cache():
+    """Drop the in-memory occupation index. The embedding model stays loaded."""
     global _CROSS, _CROSS_TRIED
-    from app.services.classification.nco_embedder import clear_embedder
 
     _INDEX_CACHE["key"] = None
     _INDEX_CACHE["index"] = None
-    clear_embedder()
     _CROSS = None
     _CROSS_TRIED = False
+
+
+def unload_matching_runtime(*, unload_model: bool = True) -> None:
+    """Explicit unload for tests and process shutdown."""
+    clear_index_cache()
+    if unload_model:
+        from app.services.classification.nco_embedder import clear_embedder
+
+        clear_embedder()
 
 
 def normalize_text(text) -> str:
@@ -460,6 +495,7 @@ def build_index(rows, extra_aliases=None):
                     doc_codes,
                     embeddings,
                     titles=[str(d.get("title") or "") for d in docs],
+                    standard_key=_request_standard_key(),
                 )
             except Exception:
                 embeddings = None
@@ -603,7 +639,9 @@ def _pack_level_index(docs):
                     texts, normalize_embeddings=True, show_progress_bar=False,
                 )
                 touch_embedder_used()
-                persist_prebuilt_hierarchy_embeddings(keys, embeddings)
+                persist_prebuilt_hierarchy_embeddings(
+                    keys, embeddings, standard_key=_request_standard_key()
+                )
             except Exception:
                 embeddings = None
     return {
@@ -667,6 +705,17 @@ def _index_content_hash(rows, extra_aliases=None) -> str:
         default=str,
     )
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def _request_standard_key():
+    """Standard key captured for this Suggest after the working set was loaded."""
+    try:
+        from app.services.classification.nco_matching import get_active_config
+
+        raw = str(getattr(get_active_config(), "id", "") or "").strip()
+    except Exception:
+        raw = ""
+    return raw or None
 
 
 def get_index(rows, extra_aliases=None):
@@ -863,14 +912,11 @@ def _rrf_score(hits) -> float:
     return sum(1.0 / (_RRF_K + hit["rank"]) for hit in hits)
 
 
-def _fill_semantic_scores(index, normalized, query_tokens, ordered, semantic_scores, semantic_name):
+def _fill_semantic_scores(index, normalized, query_tokens, ordered, semantic_scores, semantic_name, recipe):
     """Cosine only for merged candidates that were outside the semantic top-k."""
-    from app.services.classification.nic_retrieval_ablation import (
-        effective_retrieval_ablation,
-        skip_semantic_score_fill,
-    )
+    from app.services.classification.nic_retrieval_ablation import skip_semantic_score_fill
 
-    if skip_semantic_score_fill(effective_retrieval_ablation()):
+    if skip_semantic_score_fill(recipe.retrieval_ablation):
         return
     missing = [idx for idx, _hits in ordered if idx not in semantic_scores]
     if not missing:
@@ -892,28 +938,27 @@ def _fill_semantic_scores(index, normalized, query_tokens, ordered, semantic_sco
             semantic_scores[idx] = max(0.0, _cosine_sparse(query, index["tfidf"][idx]))
 
 
-def _retrieve(index, normalized, query_tokens):
+def _retrieve(index, normalized, query_tokens, recipe):
     """Run each retriever on its own, then fuse ranks and dedupe by NCO code."""
     from app.services.classification.nic_retrieval_ablation import (
-        effective_retrieval_ablation,
         use_bm25_retrieval,
         use_fuzzy_retrieval,
         use_phrase_bm25_retrieval,
         use_semantic_retrieval,
     )
 
-    ablation = effective_retrieval_ablation()
+    ablation = recipe.retrieval_ablation
     found = {}
     for rank, idx in enumerate(dict.fromkeys(index["by_title"].get(normalized, ())), start=1):
         _add_hit(found, idx, "exact", rank, 1.0)
     for rank, idx in enumerate(dict.fromkeys(index["alias_to_idx"].get(normalized, ())), start=1):
         _add_hit(found, idx, "alias", rank, 0.98)
     if use_fuzzy_retrieval(ablation):
-        for rank, (idx, score) in enumerate(_fuzzy_top(index, normalized, _FUZZY_K), start=1):
+        for rank, (idx, score) in enumerate(_fuzzy_top(index, normalized, recipe.fuzzy_k), start=1):
             _add_hit(found, idx, "fuzzy", rank, score)
 
     bm25_raw = index["bm25"].scores(query_tokens) if use_bm25_retrieval(ablation) else {}
-    bm25_top = sorted(bm25_raw.items(), key=lambda item: item[1], reverse=True)[:_BM25_K]
+    bm25_top = sorted(bm25_raw.items(), key=lambda item: item[1], reverse=True)[: recipe.bm25_k]
     max_bm25 = bm25_top[0][1] if bm25_top else 0.0
     if use_bm25_retrieval(ablation):
         for rank, (idx, score) in enumerate(bm25_top, start=1):
@@ -927,7 +972,7 @@ def _retrieve(index, normalized, query_tokens):
     phrase_query = _phrase_features(query_tokens)
     if use_phrase_bm25_retrieval(ablation) and phrase_index is not None and phrase_query:
         phrase_raw = phrase_index.scores(phrase_query)
-        phrase_top = sorted(phrase_raw.items(), key=lambda item: item[1], reverse=True)[:_PHRASE_K]
+        phrase_top = sorted(phrase_raw.items(), key=lambda item: item[1], reverse=True)[: recipe.phrase_k]
         max_phrase = phrase_top[0][1] if phrase_top else 0.0
         for rank, (idx, score) in enumerate(phrase_top, start=1):
             if score <= 0:
@@ -937,7 +982,7 @@ def _retrieve(index, normalized, query_tokens):
     semantic_hits: list = []
     semantic_name = "tfidf"
     if use_semantic_retrieval(ablation):
-        semantic_hits, semantic_name = _semantic_hits(index, normalized, query_tokens, _SEMANTIC_K)
+        semantic_hits, semantic_name = _semantic_hits(index, normalized, query_tokens, recipe.semantic_k)
     semantic_scores = {}
     for rank, (idx, score) in enumerate(semantic_hits, start=1):
         semantic_scores[idx] = score
@@ -955,10 +1000,10 @@ def _retrieve(index, normalized, query_tokens):
             continue
         seen_codes.add(code)
         ordered.append((idx, hits))
-        if len(ordered) >= _SHORTLIST:
+        if len(ordered) >= recipe.shortlist:
             break
     _fill_semantic_scores(
-        index, normalized, query_tokens, ordered, semantic_scores, semantic_name,
+        index, normalized, query_tokens, ordered, semantic_scores, semantic_name, recipe,
     )
     return ordered, bm25_raw, max_bm25, semantic_scores, semantic_name, phrase_raw, max_phrase
 
@@ -999,8 +1044,14 @@ def _combine(
     use_hierarchy: bool,
     level: str = "occupation",
     weights: dict | None = None,
+    recipe=None,
 ) -> float:
-    table = weights if weights is not None else (_LEVEL_WEIGHTS.get(level) or _WEIGHTS)
+    if weights is not None:
+        table = weights
+    elif recipe is not None:
+        table = recipe.level_weights.get(level) or _WEIGHTS
+    else:
+        table = _LEVEL_WEIGHTS.get(level) or _WEIGHTS
     names = ["semantic", "rerank", "lexical"]
     if level == "occupation" or signals.get("alias"):
         names.append("alias")
@@ -1123,18 +1174,14 @@ def _dump_matches_enabled() -> bool:
     )
 
 
-def _mixed_alternatives(items, chosen, limit=4):
-    from app.services.classification.nic_scoring import (
-        filter_nic_match_candidates,
-        nic_matching_active,
-        resolve_nic_standard_id,
-    )
+def _mixed_alternatives(items, chosen, recipe, limit=4):
+    from app.services.classification.nic_scoring import filter_nic_match_candidates
 
     pool = list(items or [])
     # NIC: section filter + same-title lineage collapse before score order.
-    if nic_matching_active():
+    if recipe.nic_filters:
         pool = filter_nic_match_candidates(
-            pool, standard_id=resolve_nic_standard_id(),
+            pool, standard_id=recipe.config_key, recipe=recipe,
         )
 
     alts = []
@@ -1189,6 +1236,7 @@ def _primary_pick_from_result(result: dict) -> dict | None:
 def _build_dump_suggestions(
     result: dict,
     scored_pool: list | None,
+    recipe,
     *,
     limit: int = _DUMP_SUGGEST_LIMIT,
 ) -> list[dict]:
@@ -1199,13 +1247,11 @@ def _build_dump_suggestions(
     from app.services.classification.nic_scoring import (
         filter_nic_match_candidates,
         nic_is_section_node,
-        nic_matching_active,
-        resolve_nic_standard_id,
     )
 
     picks: list[dict] = []
     seen: set[str] = set()
-    nic = nic_matching_active()
+    nic = recipe.nic_filters
 
     # Read-only lookup of full _score_pool rows (signals) by code; prefer higher score.
     best_by_code: dict[str, dict] = {}
@@ -1257,13 +1303,13 @@ def _build_dump_suggestions(
         pool = list(scored_pool)
         if nic:
             pool = filter_nic_match_candidates(
-                pool, standard_id=resolve_nic_standard_id(),
+                pool, standard_id=recipe.config_key, recipe=recipe,
             )
         chosen = {
             "level": result.get("level"),
             "code": result.get("code") or result.get("nco_code"),
         }
-        for item in _mixed_alternatives(pool, chosen, limit=limit):
+        for item in _mixed_alternatives(pool, chosen, recipe, limit=limit):
             _push(item)
             if len(picks) >= limit:
                 break
@@ -1273,6 +1319,7 @@ def _build_dump_suggestions(
 def _attach_dump_suggestions(
     result: dict | None,
     scored_pool: list | None = None,
+    recipe=None,
 ) -> dict | None:
     """Attach or preserve private ``_dump_suggestions`` when dump env is on."""
     if not result or not isinstance(result, dict):
@@ -1286,11 +1333,11 @@ def _attach_dump_suggestions(
         return result
     out = dict(result)
     if scored_pool:
-        out[_DUMP_SUGGEST_KEY] = _build_dump_suggestions(out, scored_pool)
+        out[_DUMP_SUGGEST_KEY] = _build_dump_suggestions(out, scored_pool, recipe)
     elif isinstance(prior, list) and prior:
         out[_DUMP_SUGGEST_KEY] = prior
     else:
-        out[_DUMP_SUGGEST_KEY] = _build_dump_suggestions(out, None)
+        out[_DUMP_SUGGEST_KEY] = _build_dump_suggestions(out, None, recipe)
     return out
 
 
@@ -1299,6 +1346,7 @@ def finalize_review_pick_list(
     scored_pool: list | None = None,
     *,
     limit: int = _REVIEW_ALT_LIMIT,
+    recipe=None,
 ) -> dict | None:
     """Attach multi-pick ``candidates`` for medium/low review matches.
 
@@ -1313,26 +1361,30 @@ def finalize_review_pick_list(
     """
     if not result or not isinstance(result, dict):
         return result
+    if recipe is None:
+        from app.services.classification.match_recipe import capture_match_recipe
+
+        recipe = capture_match_recipe()
     if result.get("status") == "not_an_occupation":
-        return _attach_dump_suggestions(result, scored_pool)
+        return _attach_dump_suggestions(result, scored_pool, recipe)
     # Curated span / already multi — leave alone.
     existing = [c for c in (result.get("candidates") or []) if str(c.get("code") or "").strip()]
     if result.get("ambiguous") and len(existing) > 1:
-        return _attach_dump_suggestions(result, scored_pool)
+        return _attach_dump_suggestions(result, scored_pool, recipe)
     # Do not alter high-confidence auto paths.
     if result.get("auto_fill") and result.get("confidence") == "high":
-        return _attach_dump_suggestions(result, scored_pool)
+        return _attach_dump_suggestions(result, scored_pool, recipe)
     if result.get("status") in ("exact_match", "alias_match"):
-        return _attach_dump_suggestions(result, scored_pool)
+        return _attach_dump_suggestions(result, scored_pool, recipe)
     if result.get("status") == "auto_matched" and result.get("confidence") == "high":
-        return _attach_dump_suggestions(result, scored_pool)
+        return _attach_dump_suggestions(result, scored_pool, recipe)
     reviewable = (
         result.get("needs_manual_review")
         or result.get("status") in ("needs_review", "unmatched")
         or result.get("confidence") in ("medium", "low")
     )
     if not reviewable:
-        return _attach_dump_suggestions(result, scored_pool)
+        return _attach_dump_suggestions(result, scored_pool, recipe)
 
     out = dict(result)
     chosen = {
@@ -1342,10 +1394,8 @@ def finalize_review_pick_list(
         "score": out.get("score"),
     }
 
-    from app.services.classification.nic_scoring import nic_matching_active
-
     # NIC: full scored_pool → per-level floors → max cap (never pre-truncate to 5).
-    if nic_matching_active() and scored_pool:
+    if recipe.suggest_chip_floors and scored_pool:
         from app.services.classification.suggest_display import filter_scored_for_suggest
 
         primary = _primary_pick_from_result(out) or chosen
@@ -1353,12 +1403,13 @@ def finalize_review_pick_list(
             scored_pool,
             chosen=chosen,
             primary=primary,
+            recipe=recipe,
         )
         if len(picks) <= 1:
             if picks:
                 out["candidates"] = picks
                 out["alternatives"] = []
-            return _attach_dump_suggestions(out, scored_pool)
+            return _attach_dump_suggestions(out, scored_pool, recipe)
         out["candidates"] = picks
         out["alternatives"] = picks[1:]
         out["ambiguous"] = True
@@ -1368,12 +1419,12 @@ def finalize_review_pick_list(
             out["status"] = "needs_review"
         if out.get("confidence") == "high":
             out["confidence"] = "medium"
-        return _attach_dump_suggestions(out, scored_pool)
+        return _attach_dump_suggestions(out, scored_pool, recipe)
 
     # NCO (and NIC without scored_pool): count-capped _mixed_alternatives path.
     alts = list(out.get("alternatives") or [])
     if scored_pool:
-        filled = _mixed_alternatives(scored_pool, chosen, limit=limit)
+        filled = _mixed_alternatives(scored_pool, chosen, recipe, limit=limit)
         if len(alts) < min(2, limit):
             alts = filled
         else:
@@ -1422,7 +1473,7 @@ def finalize_review_pick_list(
     if len(picks) <= 1:
         if picks:
             out["candidates"] = picks
-        return _attach_dump_suggestions(out, scored_pool)
+        return _attach_dump_suggestions(out, scored_pool, recipe)
 
     out["candidates"] = picks
     out["alternatives"] = picks[1:]
@@ -1433,24 +1484,19 @@ def finalize_review_pick_list(
         out["status"] = "needs_review"
     if out.get("confidence") == "high":
         out["confidence"] = "medium"
-    return _attach_dump_suggestions(out, scored_pool)
+    return _attach_dump_suggestions(out, scored_pool, recipe)
 
 
 def _score_pool(
     level_index, normalized, qset, shortlist, bm25_raw, max_bm25, semantic_scores,
-    context_tokens, use_context, phrase_raw=None, max_phrase=0.0,
+    context_tokens, use_context, recipe, phrase_raw=None, max_phrase=0.0,
 ):
-    from app.services.classification.nic_scoring import (
-        nic_leaf_combine_weights,
-        nic_matching_active,
-    )
-
     pool = [idx for idx, _hits in shortlist]
     if not pool:
         return []
     phrase_raw = phrase_raw or {}
-    nic_active = nic_matching_active()
-    nic_class_weights = nic_leaf_combine_weights() if nic_active else None
+    nic_active = recipe.nic_filters
+    nic_class_weights = dict(recipe.nic_leaf_weights) if nic_active and recipe.nic_leaf_weights else None
     hit_map = {idx: hits for idx, hits in shortlist}
     rerank_scores, rerank_name = _batch_rerank(normalized, qset, pool, level_index)
     scored = []
@@ -1503,12 +1549,15 @@ def _score_pool(
                 use_hierarchy=True,
                 level="family",
                 weights=nic_class_weights,
+                recipe=recipe,
             )
         else:
-            score = _combine(signals, use_context=use_context, use_hierarchy=True, level=level)
+            score = _combine(
+                signals, use_context=use_context, use_hierarchy=True, level=level, recipe=recipe,
+            )
         title_tokens = doc["title_tokens"]
         # Query-in-title +0.04 is occupation-only and NCO-only. Title-in-query elif stays.
-        if level == "occupation" and not nic_active and qset and qset <= title_tokens:
+        if level == "occupation" and recipe.occupation_title_bonus and qset and qset <= title_tokens:
             score = min(1.0, score + 0.04)
         elif qset and title_tokens and title_tokens <= qset:
             score = min(1.0, score + 0.04)
@@ -1613,7 +1662,7 @@ def label_has_residual_marker(text: str) -> bool:
     return False
 
 
-def _supported_groups(occupation_scored, hierarchy_scored, *, source_value=None):
+def _supported_groups(occupation_scored, hierarchy_scored, recipe, *, source_value=None):
     """Collect supported nodes at every level, then choose a level.
 
     If any supported node is a genuine token-exact match (and not a residual
@@ -1623,9 +1672,7 @@ def _supported_groups(occupation_scored, hierarchy_scored, *, source_value=None)
     NIC: activity_status=conflict candidates are excluded from both the
     token-exact and deepest-supported branches (exact-title fast path is separate).
     """
-    from app.services.classification.nic_scoring import nic_matching_active
-
-    nic_active = nic_matching_active()
+    nic_active = recipe.activity_conflict
     grouped = {level: [] for level in _LEVELS}
     for item in occupation_scored:
         if _nic_activity_conflicts(item, nic_active):
@@ -1701,7 +1748,7 @@ def _weak_occupation(item) -> bool:
     )
 
 
-def _exact_hierarchy_node(index, normalized, source_value=None):
+def _exact_hierarchy_node(index, normalized, recipe, source_value=None):
     """Return a unique exact hierarchy (or NIC leaf) title hit.
 
     NCO: prefer the shallowest unique level (unchanged).
@@ -1709,11 +1756,7 @@ def _exact_hierarchy_node(index, normalized, source_value=None):
     ancestors, merge occupation-index leaves; return only when a single
     survivor remains. Multiple incomparable survivors → None (fall through).
     """
-    from app.services.classification.nic_scoring import (
-        filter_nic_match_candidates,
-        nic_matching_active,
-        resolve_nic_standard_id,
-    )
+    from app.services.classification.nic_scoring import filter_nic_match_candidates
 
     hierarchy = index.get("hierarchy") or {}
     ids = list(dict.fromkeys((hierarchy.get("by_title") or {}).get(normalized, ())))
@@ -1723,7 +1766,7 @@ def _exact_hierarchy_node(index, normalized, source_value=None):
     def _title_ok(node) -> bool:
         return input_residual or not title_is_residual(node.get("title") or "")
 
-    if nic_matching_active():
+    if recipe.nic_filters:
         eligible = [node for node in nodes if _title_ok(node)]
         # Merge occupation-index leaves with the same normalized title.
         occ_ids = list(dict.fromkeys((index.get("by_title") or {}).get(normalized, ())))
@@ -1734,7 +1777,7 @@ def _exact_hierarchy_node(index, normalized, source_value=None):
         if not eligible:
             return None
         survivors = filter_nic_match_candidates(
-            eligible, standard_id=resolve_nic_standard_id(),
+            eligible, standard_id=recipe.config_key, recipe=recipe,
         )
         if len(survivors) == 1:
             return survivors[0]
@@ -1790,7 +1833,9 @@ def _ensure_hierarchy_embeddings(hierarchy):
             texts, normalize_embeddings=True, show_progress_bar=False,
         )
         touch_embedder_used()
-        persist_prebuilt_hierarchy_embeddings(keys, hierarchy["embeddings"])
+        persist_prebuilt_hierarchy_embeddings(
+            keys, hierarchy["embeddings"], standard_key=_request_standard_key()
+        )
     except Exception:
         hierarchy["embeddings"] = None
 
@@ -1850,6 +1895,7 @@ def _hierarchy_review_refresh(
     hierarchy_scored,
     context_tokens,
     use_context,
+    recipe,
 ):
     """Rescore a mixed hierarchy pool with embeddings (or TF-IDF) for review rows."""
     if not hierarchy or not hierarchy.get("docs"):
@@ -1902,7 +1948,7 @@ def _hierarchy_review_refresh(
 
     refreshed = _score_pool(
         hierarchy, normalized, qset, shortlist, bm25_raw, max_bm25, semantic_scores,
-        context_tokens, use_context, phrase_raw, max_phrase,
+        context_tokens, use_context, recipe, phrase_raw, max_phrase,
     )
     for item in refreshed:
         if semantic_name not in item["methods"]:
@@ -1968,31 +2014,28 @@ def _apply_residual_policy(result, source_value):
 def _decide_from_pools(
     occupation_scored,
     hierarchy_scored,
+    recipe,
     *,
     normalized,
     source_value,
 ):
     """Pick a result from scored occupation and hierarchy pools."""
-    from app.services.classification.nic_scoring import (
-        filter_nic_match_candidates,
-        nic_matching_active,
-        resolve_nic_standard_id,
-    )
+    from app.services.classification.nic_scoring import filter_nic_match_candidates
 
-    nic_active = nic_matching_active()
+    nic_active = recipe.nic_filters
     occ = list(occupation_scored or [])
     hier = list(hierarchy_scored or [])
     # NIC: keep full scored items (doc/row); filter Section + collapse lineages.
     if nic_active:
         combined_filtered = filter_nic_match_candidates(
-            occ + hier, standard_id=resolve_nic_standard_id(),
+            occ + hier, standard_id=recipe.config_key, recipe=recipe,
         )
         occ = [it for it in combined_filtered if it.get("level") == "occupation"]
         hier = [it for it in combined_filtered if it.get("level") != "occupation"]
 
     combined = occ + hier
     level, group = _supported_groups(
-        occ, hier, source_value=source_value,
+        occ, hier, recipe, source_value=source_value,
     )
     if level is not None:
         best = group[0]
@@ -2005,7 +2048,7 @@ def _decide_from_pools(
             reason=reason,
             normalized=normalized,
             source_value=source_value,
-            alternatives=_mixed_alternatives(combined, best),
+            alternatives=_mixed_alternatives(combined, best, recipe),
         )
         result = _apply_residual_policy(result, source_value)
         if result.get("status") == "needs_review":
@@ -2031,7 +2074,7 @@ def _decide_from_pools(
         if not _nic_activity_conflicts(item, nic_active)
         and _phrase_alignment_score(normalized, item["doc"].get("norm_title") or "") >= 0.85
     ]
-    alternatives = _mixed_alternatives(combined, None)
+    alternatives = _mixed_alternatives(combined, None, recipe)
     if phrase_hierarchy and (best_occ is None or phrase_hierarchy[0]["score"] >= best_occ["score"]):
         best = phrase_hierarchy[0]
         result = _result_from_doc(
@@ -2042,7 +2085,7 @@ def _decide_from_pools(
             reason="The input appears in order inside this title, but the title adds words the input does not name, so the code is not assigned automatically.",
             normalized=normalized,
             source_value=source_value,
-            alternatives=_mixed_alternatives(combined, best),
+            alternatives=_mixed_alternatives(combined, best, recipe),
         )
         result["needs_llm"] = True
         return result
@@ -2085,7 +2128,7 @@ def _decide_from_pools(
             reason="A broader classification is a closer semantic match than any occupation, but it is not assigned automatically.",
             normalized=normalized,
             source_value=source_value,
-            alternatives=_mixed_alternatives(combined, best),
+            alternatives=_mixed_alternatives(combined, best, recipe),
         )
         result["needs_llm"] = True
         return result
@@ -2106,7 +2149,7 @@ def _decide_from_pools(
         reason="The closest occupation is below the evidence bar for automatic assignment, and no broader title is independently supported.",
         normalized=normalized,
         source_value=source_value,
-        alternatives=_mixed_alternatives(combined, best_occ),
+        alternatives=_mixed_alternatives(combined, best_occ, recipe),
     )
     result["needs_llm"] = True
     return result
@@ -2144,8 +2187,12 @@ def _unmatched(normalized, source_value, reason, alternatives=None):
     }
 
 
-def classify_occupation(text, index, context=None):
+def classify_occupation(text, index, context=None, recipe=None):
     """Assign the most specific NCO level that the input itself supports."""
+    if recipe is None:
+        from app.services.classification.match_recipe import capture_match_recipe
+
+        recipe = capture_match_recipe()
     source_value = str(text or "").strip()
     normalized = expand_abbreviations(normalize_text(source_value))
     if not normalized or not index or not index.get("docs"):
@@ -2181,7 +2228,7 @@ def classify_occupation(text, index, context=None):
         )
         return _apply_residual_policy(result, source_value)
 
-    hierarchy_exact = _exact_hierarchy_node(index, normalized, source_value=source_value)
+    hierarchy_exact = _exact_hierarchy_node(index, normalized, recipe, source_value=source_value)
     if hierarchy_exact is not None:
         level = hierarchy_exact["level"]
         result = _result_from_doc(
@@ -2209,39 +2256,36 @@ def classify_occupation(text, index, context=None):
     use_context = bool(context_tokens)
 
     shortlist, bm25_raw, max_bm25, semantic_scores, _semantic_name, phrase_raw, max_phrase = _retrieve(
-        index, normalized, query_tokens,
+        index, normalized, query_tokens, recipe,
     )
     occupation_scored = _score_pool(
         index, normalized, qset, shortlist, bm25_raw, max_bm25, semantic_scores,
-        context_tokens, use_context, phrase_raw, max_phrase,
+        context_tokens, use_context, recipe, phrase_raw, max_phrase,
     )
     hierarchy = index.get("hierarchy")
     hierarchy_scored = []
     if hierarchy and hierarchy.get("docs"):
         h_short, h_bm25, h_max, h_semantic, _h_name, h_phrase, h_max_phrase = _retrieve(
-            hierarchy, normalized, query_tokens,
+            hierarchy, normalized, query_tokens, recipe,
         )
         hierarchy_scored = _score_pool(
             hierarchy, normalized, qset, h_short, h_bm25, h_max, h_semantic,
-            context_tokens, use_context, h_phrase, h_max_phrase,
+            context_tokens, use_context, recipe, h_phrase, h_max_phrase,
         )
 
     result = _decide_from_pools(
         occupation_scored,
         hierarchy_scored,
+        recipe,
         normalized=normalized,
         source_value=source_value,
     )
-    from app.services.classification.nic_scoring import (
-        filter_nic_match_candidates,
-        nic_matching_active,
-        resolve_nic_standard_id,
-    )
+    from app.services.classification.nic_scoring import filter_nic_match_candidates
 
     scored_pool = list(occupation_scored) + list(hierarchy_scored)
-    if nic_matching_active():
+    if recipe.nic_filters:
         scored_pool = filter_nic_match_candidates(
-            scored_pool, standard_id=resolve_nic_standard_id(),
+            scored_pool, standard_id=recipe.config_key, recipe=recipe,
         )
     # Medium/low confidence: refresh hierarchy from parents of the top
     # occupations and embedding neighbours, then decide again.
@@ -2261,11 +2305,13 @@ def classify_occupation(text, index, context=None):
             hierarchy_scored,
             context_tokens,
             use_context,
+            recipe,
         )
         if refreshed is not hierarchy_scored:
             reviewed = _decide_from_pools(
                 occupation_scored,
                 refreshed,
+                recipe,
                 normalized=normalized,
                 source_value=source_value,
             )
@@ -2288,21 +2334,21 @@ def classify_occupation(text, index, context=None):
             ):
                 result = reviewed
                 scored_pool = list(occupation_scored) + list(refreshed)
-                if nic_matching_active():
+                if recipe.nic_filters:
                     scored_pool = filter_nic_match_candidates(
-                        scored_pool, standard_id=resolve_nic_standard_id(),
+                        scored_pool, standard_id=recipe.config_key, recipe=recipe,
                     )
             elif reviewed and result.get("status") in ("needs_review", "unmatched"):
                 # Keep the first choice, but surface refreshed hierarchy alternatives.
                 result = dict(result)
                 refresh_pool = list(occupation_scored) + list(refreshed)
-                if nic_matching_active():
+                if recipe.nic_filters:
                     from app.services.classification.suggest_display import (
                         filter_scored_for_suggest,
                     )
 
                     refresh_pool = filter_nic_match_candidates(
-                        refresh_pool, standard_id=resolve_nic_standard_id(),
+                        refresh_pool, standard_id=recipe.config_key, recipe=recipe,
                     )
                     # Full pool → floors → cap (do not pre-truncate to top-5).
                     merged = filter_scored_for_suggest(
@@ -2314,6 +2360,7 @@ def classify_occupation(text, index, context=None):
                             "score": result.get("score"),
                         },
                         primary=_primary_pick_from_result(result),
+                        recipe=recipe,
                     )
                     result["alternatives"] = merged[1:] if len(merged) > 1 else []
                 else:
@@ -2323,24 +2370,25 @@ def classify_occupation(text, index, context=None):
                             "level": result.get("level"),
                             "code": result.get("code"),
                         },
+                        recipe,
                         limit=_REVIEW_ALT_LIMIT,
                     )
                     result["alternatives"] = merged
                 if result.get("status") == "needs_review":
                     result["needs_llm"] = True
                 scored_pool = list(occupation_scored) + list(refreshed)
-                if nic_matching_active():
+                if recipe.nic_filters:
                     scored_pool = filter_nic_match_candidates(
-                        scored_pool, standard_id=resolve_nic_standard_id(),
+                        scored_pool, standard_id=recipe.config_key, recipe=recipe,
                     )
     # Medium/low review: expose primary + runners-up as multi-pick chips
     # (retrieval path; does not depend on deleted legacy crosswalk).
-    return finalize_review_pick_list(result, scored_pool=scored_pool)
+    return finalize_review_pick_list(result, scored_pool=scored_pool, recipe=recipe)
 
 
-def rank_occupation(text, index, context=None):
+def rank_occupation(text, index, context=None, recipe=None):
     """Score one label. Returns the deepest supported NCO level."""
-    return classify_occupation(text, index, context=context)
+    return classify_occupation(text, index, context=context, recipe=recipe)
 
 
 def ensure_enrichment_table(conn):

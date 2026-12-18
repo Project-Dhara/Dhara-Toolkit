@@ -70,6 +70,32 @@ export const NMDS_TOPICS = NMDS_CONCEPT_TEMPLATE.reduce((topics, row) => {
   return topics
 }, [])
 
+// NMDS 2.0 concept numbers marked (*) as mandatory for dissemination.
+export const NMDS_MANDATORY_ITEM_NOS = new Set([
+  '1.1', '1.2', '1.3', '1.4',
+  '2.1', '2.2', '2.3', '2.4', '2.5', '2.8', '2.9', '2.10',
+  '3.1', '3.3', '3.4', '3.5',
+  '4.1',
+  '6.1',
+  '7.1',
+  '8.1', '8.2', '8.4', '8.6',
+])
+
+export function isNmdsMandatoryItem(itemNo) {
+  return NMDS_MANDATORY_ITEM_NOS.has(String(itemNo || ''))
+}
+
+export function getNmdsMandatoryConcepts() {
+  return NMDS_CONCEPT_TEMPLATE
+    .filter((row) => !row.section && isNmdsMandatoryItem(row.item_no))
+    .map((row) => row.concept)
+}
+
+export function isNmdsMandatoryConcept(concept) {
+  const name = String(concept || '')
+  return getNmdsMandatoryConcepts().includes(name)
+}
+
 export function emptyNmdsFields() {
   const fields = {}
   for (const row of NMDS_CONCEPT_TEMPLATE) {

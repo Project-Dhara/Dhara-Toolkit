@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { CheckCircle2, Clock } from 'lucide-react'
+import { CheckCircle2, Clock, X } from 'lucide-react'
 import Button from './ui/Button'
 import { METADATA_COLUMNS } from './console/MetadataSheetGrid'
 import {
@@ -15,6 +15,7 @@ import {
   getNmdsRequiredFields,
   setNmdsRequiredFields as persistNmdsRequiredFields,
   buildDefaultNmdsRequiredFields,
+  withMandatoryNmdsRequiredFields,
   getSdgRequiredFields,
   setSdgRequiredFields as persistSdgRequiredFields,
   buildDefaultSdgRequiredFields,
@@ -25,7 +26,7 @@ import {
   DATASET_ID_SEPARATOR,
 } from '../lib/settingsConfig'
 import { SDG_TOPICS } from '../lib/sdgConcepts'
-import { NMDS_TOPICS } from '../lib/nmdsConcepts'
+import { isNmdsMandatoryItem, NMDS_TOPICS } from '../lib/nmdsConcepts'
 import { withAuthHeaders } from '../lib/auth'
 import FileUpload from './FileUpload'
 import GemmaTermsDialog from './GemmaTermsDialog'
@@ -618,6 +619,9 @@ const CONFIG_TABS = [
   { key: 'classification', label: 'Classification code configuration' },
 ]
 
+const NMDS_2_PDF_URL = 'https://www.mospi.gov.in/sites/default/files/NMDS%202.0_05122024.pdf'
+const NMDS_LOCKED_FIELD_MESSAGE = 'The selected field is mandatory as per National Metadata Structure 2.0'
+
 function defaultNameFromFile(file) {
   if (!file?.name) return ''
   return file.name.replace(/\.csv$/i, '').replace(/[_-]+/g, ' ').trim()
@@ -659,8 +663,9 @@ export default function Settings({
   const [savedRequiredFields, setSavedRequiredFields] = useState(
     () => normalizeMetadataRequiredFields(getMetadataRequiredFields()),
   )
-  const [nmdsRequiredFields, setNmdsRequiredFields] = useState(getNmdsRequiredFields)
-  const [savedNmdsRequiredFields, setSavedNmdsRequiredFields] = useState(getNmdsRequiredFields)
+  const [nmdsRequiredFields, setNmdsRequiredFields] = useState(() => withMandatoryNmdsRequiredFields(getNmdsRequiredFields()))
+  const [savedNmdsRequiredFields, setSavedNmdsRequiredFields] = useState(() => withMandatoryNmdsRequiredFields(getNmdsRequiredFields()))
+  const [nmdsLockedBanner, setNmdsLockedBanner] = useState(false)
   const [sdgRequiredFields, setSdgRequiredFields] = useState(getSdgRequiredFields)
   const [savedSdgRequiredFields, setSavedSdgRequiredFields] = useState(getSdgRequiredFields)
   const [selectedMetadataSection, setSelectedMetadataSection] = useState(null)
@@ -775,8 +780,10 @@ export default function Settings({
   const saveMetadataConfig = () => {
     persistMetadataRequiredFields(extraRequiredFields)
     setSavedRequiredFields(extraRequiredFields)
-    persistNmdsRequiredFields(nmdsRequiredFields)
-    setSavedNmdsRequiredFields(nmdsRequiredFields)
+    const nextNmdsRequiredFields = withMandatoryNmdsRequiredFields(nmdsRequiredFields)
+    persistNmdsRequiredFields(nextNmdsRequiredFields)
+    setNmdsRequiredFields(nextNmdsRequiredFields)
+    setSavedNmdsRequiredFields(nextNmdsRequiredFields)
     persistSdgRequiredFields(sdgRequiredFields)
     setSavedSdgRequiredFields(sdgRequiredFields)
     persistMetadataStandard(metadataStandard)
@@ -794,14 +801,27 @@ export default function Settings({
     })
   }
 
+  const showNmdsLockedFieldBanner = () => {
+    setNmdsLockedBanner(true)
+  }
+
   const setNmdsSectionFields = (topic, value) => {
     if (!topic?.items?.length) return
+    const configurable = topic.items.filter((item) => item?.concept && !isNmdsMandatoryItem(item.item_no))
+    if (!configurable.length) {
+      showNmdsLockedFieldBanner()
+      return
+    }
+    setNmdsRequiredFields((prev) => withMandatoryNmdsRequiredFields({
+      ...prev,
+      ...Object.fromEntries(configurable.map((item) => [item.concept, value])),
+    }))
+  }
+
+  const setNmdsRequiredFieldsLocked = (updater) => {
     setNmdsRequiredFields((prev) => {
-      const next = { ...prev }
-      for (const item of topic.items) {
-        if (item?.concept) next[item.concept] = value
-      }
-      return next
+      const next = typeof updater === 'function' ? updater(prev) : updater
+      return withMandatoryNmdsRequiredFields(next)
     })
   }
 
@@ -1117,7 +1137,10 @@ export default function Settings({
                     <button
                       key={opt.value}
                       type="button"
-                      onClick={() => setMetadataStandard(opt.value)}
+                      onClick={() => {
+                        setMetadataStandard(opt.value)
+                        setNmdsLockedBanner(false)
+                      }}
                       className={`dhara-tab group flex flex-col gap-2 rounded-2xl px-4 py-3.5 text-left ${
                         selected
                           ? 'border-transparent bg-teal-deep text-cream'
@@ -1316,6 +1339,7 @@ export default function Settings({
                       setNmdsConfigView(chip.id)
                       setSelectedMetadataSection(null)
                       setSelectedNmdsSection(null)
+                      if (chip.id !== 'nmds') setNmdsLockedBanner(false)
                     }}
                   >
                     {chip.label}
@@ -1451,6 +1475,32 @@ export default function Settings({
             </div>
             ) : (
             <div className="flex flex-col gap-1.5">
+              {nmdsLockedBanner ? (
+                <div
+                  className="flex items-start gap-3 rounded-lg border border-yellow bg-[#fff8e8] px-3.5 py-2.5 text-[13px] text-ink"
+                  role="alert"
+                >
+                  <span className="min-w-0 flex-1">
+                    The selected field is mandatory as per{' '}
+                    <a
+                      href={NMDS_2_PDF_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-teal-deep underline underline-offset-2 hover:text-teal"
+                    >
+                      National Metadata Structure 2.0
+                    </a>
+                  </span>
+                  <button
+                    type="button"
+                    className="flex h-6 w-6 flex-none items-center justify-center rounded text-ink-soft hover:text-ink"
+                    onClick={() => setNmdsLockedBanner(false)}
+                    aria-label="Dismiss"
+                  >
+                    <X className="h-4 w-4" strokeWidth={1.75} />
+                  </button>
+                </div>
+              ) : null}
               <div className="flex items-baseline justify-between gap-3">
                 <div>
                   <div className="text-[13px] font-semibold text-ink">NMDS sections</div>
@@ -1462,14 +1512,14 @@ export default function Settings({
                   <button
                     type="button"
                     className={META_ALL_BTN_CLASS}
-                    onClick={() => setNmdsRequiredFields(buildDefaultNmdsRequiredFields())}
+                    onClick={() => setNmdsRequiredFieldsLocked(buildDefaultNmdsRequiredFields())}
                   >
                     All
                   </button>
                   <button
                     type="button"
                     className={META_NONE_BTN_CLASS}
-                    onClick={() => setNmdsRequiredFields(
+                    onClick={() => setNmdsRequiredFieldsLocked(
                       Object.fromEntries(
                         Object.keys(buildDefaultNmdsRequiredFields()).map((concept) => [concept, false]),
                       ),
@@ -1482,10 +1532,11 @@ export default function Settings({
               <div className="flex flex-col overflow-hidden rounded-lg border border-line bg-white">
                 {NMDS_TOPICS.map((topic) => {
                   const items = topic.items || []
-                  const requiredCount = items.filter((item) => Boolean(nmdsRequiredFields[item.concept])).length
+                  const requiredCount = items.filter((item) => Boolean(nmdsRequiredFields[item.concept]) || isNmdsMandatoryItem(item.item_no)).length
                   const allOn = items.length > 0 && requiredCount === items.length
                   const someOn = requiredCount > 0 && !allOn
                   const selected = String(selectedNmdsSection) === String(topic.item_no)
+                  const sectionLocked = items.length > 0 && items.every((item) => isNmdsMandatoryItem(item.item_no))
                   return (
                     <div key={topic.item_no} className="border-b border-line last:border-b-0">
                       <div
@@ -1495,14 +1546,25 @@ export default function Settings({
                       >
                         <input
                           type="checkbox"
-                          className="h-[15px] w-[15px] flex-none accent-teal"
-                          checked={allOn}
+                          className={`h-[15px] w-[15px] flex-none accent-teal ${sectionLocked ? 'cursor-not-allowed' : ''}`}
+                          checked={sectionLocked ? true : allOn}
                           ref={(el) => {
-                            if (el) el.indeterminate = someOn
+                            if (el) el.indeterminate = sectionLocked ? false : someOn
                           }}
-                          onChange={() => setNmdsSectionFields(topic, !allOn)}
-                          title={allOn ? 'Clear all fields in this section' : 'Require all fields in this section'}
+                          onClick={(e) => {
+                            if (!sectionLocked) return
+                            e.preventDefault()
+                            showNmdsLockedFieldBanner()
+                          }}
+                          onChange={() => {
+                            if (sectionLocked) return
+                            setNmdsSectionFields(topic, !allOn)
+                          }}
+                          title={sectionLocked
+                            ? NMDS_LOCKED_FIELD_MESSAGE
+                            : (allOn ? 'Clear all fields in this section' : 'Require all fields in this section')}
                           aria-label={`Require all fields in ${topic.title}`}
+                          aria-disabled={sectionLocked}
                         />
                         <button
                           type="button"
@@ -1546,20 +1608,42 @@ export default function Settings({
                           </div>
                           <div className="flex flex-col gap-1">
                             {items.map((item) => {
-                              const checked = Boolean(nmdsRequiredFields[item.concept])
+                              const locked = isNmdsMandatoryItem(item.item_no)
+                              const checked = locked || Boolean(nmdsRequiredFields[item.concept])
                               return (
                                 <label
                                   key={item.item_no || item.concept}
-                                  className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-white"
+                                  className={`flex items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-white ${
+                                    locked ? 'cursor-not-allowed' : 'cursor-pointer'
+                                  }`}
+                                  onClick={(e) => {
+                                    if (!locked) return
+                                    e.preventDefault()
+                                    showNmdsLockedFieldBanner()
+                                  }}
                                 >
                                   <input
                                     type="checkbox"
-                                    className="h-[14px] w-[14px] flex-none accent-teal"
+                                    className={`h-[14px] w-[14px] flex-none accent-teal ${locked ? 'cursor-not-allowed' : ''}`}
                                     checked={checked}
-                                    onChange={() => setNmdsRequiredFields((prev) => ({
-                                      ...prev,
-                                      [item.concept]: !prev[item.concept],
-                                    }))}
+                                    readOnly={locked}
+                                    aria-disabled={locked}
+                                    onClick={(e) => {
+                                      if (!locked) return
+                                      e.preventDefault()
+                                      e.stopPropagation()
+                                      showNmdsLockedFieldBanner()
+                                    }}
+                                    onChange={() => {
+                                      if (locked) {
+                                        showNmdsLockedFieldBanner()
+                                        return
+                                      }
+                                      setNmdsRequiredFieldsLocked((prev) => ({
+                                        ...prev,
+                                        [item.concept]: !prev[item.concept],
+                                      }))
+                                    }}
                                   />
                                   <span className="min-w-0 flex-1 text-[13px] text-ink">
                                     <span className="mr-1.5 tabular-nums text-ink-soft">{item.item_no}</span>

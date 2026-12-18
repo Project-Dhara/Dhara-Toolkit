@@ -75,6 +75,19 @@ def _row_dicts(columns, rows) -> list[dict]:
     return [{names[j]: _cell(row[j] if j < len(row) else None) for j in range(len(names))} for row in rows]
 
 
+def _public_row_data(rd: dict) -> dict:
+    """Strip positional ``__iN`` keys so push comparisons match leaf name dicts.
+
+    Publish always stores ``__i0…`` alongside unique leaf names; equality checks
+    in this matrix care about steward-visible values, not storage keys.
+    """
+    from app.services.catalogue.row_storage import is_pos_key
+
+    if not isinstance(rd, dict):
+        return {}
+    return {k: _cell(v) for k, v in rd.items() if not is_pos_key(k)}
+
+
 def _apply_edit(table: dict, edit: str) -> dict:
     """Return the PATCH payload (full edited fields) for ``edit``."""
     columns = [dict(c) if isinstance(c, dict) else {"name": c} for c in table["columns"]]
@@ -238,10 +251,20 @@ class Flow:
         }
         return metadata_id
 
-    def classify(self, metadata_id: str) -> dict[str, list[dict]]:
+    def classify(self, metadata_id: str) -> dict[str, dict]:
         r = self.c.get(f"/api/catalogue/metadata-groups/{metadata_id}/classifications", headers=self.h)
         assert r.status_code == 200, r.text
-        return {c["name"]: c["codes"] for c in r.json()["columns"]}
+        return {c["name"]: c for c in r.json()["columns"]}
+
+    def stored_classifications(self, metadata_id: str) -> dict:
+        with self.engine.connect() as conn:
+            raw = conn.execute(
+                text("SELECT classifications FROM metadata_groups WHERE metadata_id = :m"),
+                {"m": metadata_id},
+            ).scalar()
+        if isinstance(raw, str):
+            raw = json.loads(raw)
+        return raw if isinstance(raw, dict) else {}
 
     def set_codes(self, metadata_id: str, column: str, codes: list[dict]) -> None:
         r = self.c.patch(
@@ -276,7 +299,7 @@ class Flow:
                 {"m": metadata_id},
             ):
                 rows = [
-                    {k: _cell(v) for k, v in rd.items()}
+                    _public_row_data(rd or {})
                     for (rd,) in conn.execute(
                         text(
                             "SELECT row_data FROM dataset_rows WHERE dataset_id = :d "
@@ -354,7 +377,17 @@ def test_edit_reaches_classify(api, fmt, entry, edit):
         if entry == "E4":
             first_metadata = flow.push()
             first_cls = flow.classify(first_metadata)
-            labels = [c["value"] for c in first_cls[LABEL_COLUMN]]
+            first_stored = flow.stored_classifications(first_metadata)
+            stored_label = next(
+                (k for k in first_stored if _cls_key(k) == _cls_key(LABEL_COLUMN)),
+                None,
+            )
+            source_codes = (
+                first_cls[LABEL_COLUMN]["codes"]
+                if LABEL_COLUMN in first_cls
+                else first_stored.get(stored_label) or []
+            )
+            labels = [c["value"] for c in source_codes]
             flow.set_codes(
                 first_metadata,
                 LABEL_COLUMN,
@@ -396,25 +429,41 @@ def test_edit_reaches_classify(api, fmt, entry, edit):
     if expected["title"]:
         assert edited_ds[0]["title"] == expected["title"]
 
-    # Classify shows the (possibly renamed / new) label column with edited values.
+    # Classify GET is values-only. The matrix Industry labels do not hit
+    # NCO/NIC/LGD, so the chip stays hidden; stored labels still carry the edit.
     cls = flow.classify(metadata_id)
+    stored = flow.stored_classifications(metadata_id)
     want_labels = {r[0] for r in expected["rows"] if r[0]}
+    stored_label = next(
+        (k for k in stored if _cls_key(k) == _cls_key(_label_column(expected))), None
+    )
+    assert stored_label is not None, sorted(stored)
+    stored_codes = stored[stored_label]
+    assert {c["value"] for c in stored_codes} == want_labels
     label = next(
         (k for k in cls if _cls_key(k) == _cls_key(_label_column(expected))), None
     )
-    assert label is not None, sorted(cls)
-    assert {c["value"] for c in cls[label]} == want_labels
-    assert _is_classify_display_column({"name": label, "codes": cls[label]})
+    if label is None:
+        from app.services.classification.classifications import _enrich_column_with_probe
+        payload = _enrich_column_with_probe({
+            "name": _label_column(expected),
+            "codes": stored_codes,
+        })
+        assert not _is_classify_display_column(payload)
+    else:
+        payload = cls[label]
+        assert {c["value"] for c in payload["codes"]} == want_labels
+        assert _is_classify_display_column(payload)
     if edit == "add_delete_column":
         assert "Occupation" in cls
-        assert {c["value"] for c in cls["Occupation"]} == {r[-1] for r in expected["rows"]}
+        assert {c["value"] for c in cls["Occupation"]["codes"]} == {r[-1] for r in expected["rows"]}
+        assert _is_classify_display_column(cls["Occupation"])
 
     if entry == "E4" and edit != "rename_column":
         # Values that survived the edit keep the steward's codes; new ones start empty.
-        before = {c["value"]: c["code"] for c in first_cls[LABEL_COLUMN]}
         before_codes = {v: f"C{i + 1}" for i, v in enumerate(labels)}
-        assert before.keys() == before_codes.keys()
-        for c in cls[label]:
+        after_codes = stored_codes
+        for c in after_codes:
             assert c.get("code", "") == before_codes.get(c["value"], ""), c
 
     # Isolation: the other table and the untouched column are unchanged.

@@ -311,6 +311,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Active config is {active!r}, expected NIC — aborting", file=sys.stderr)
             return 1
         print(f"Loaded {active} (db id={std_id})")
+        from app.services.classification.match_recipe import capture_match_recipe
+
+        recipe = capture_match_recipe()
 
         leaf_rows = nm._load_all_codes(conn)  # noqa: SLF001
         aliases = load_enrichment_aliases(conn) if leaf_rows else []
@@ -341,11 +344,11 @@ def main(argv: list[str] | None = None) -> int:
                     elif is_non_occupation_status(text) or is_non_occupation_aggregate(text):
                         match = not_an_occupation_result(text)
                     else:
-                        ranked = rank_occupation(text, index, context=None)
+                        ranked = rank_occupation(text, index, context=None, recipe=recipe)
                         if ranked:
                             ranked = validate_and_rebuild_hierarchy(ranked, conn=conn)
-                            ranked = finalize_review_pick_list(ranked)
-                            ranked = apply_canonical_levels_to_match(ranked)
+                            ranked = finalize_review_pick_list(ranked, recipe=recipe)
+                            ranked = apply_canonical_levels_to_match(ranked, config=recipe.suggest_config)
                             ranked.pop("needs_llm", None)
                         match = ranked
                 except Exception as exc:

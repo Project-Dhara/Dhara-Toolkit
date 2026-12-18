@@ -34,12 +34,15 @@ def seed_nco_2015(conn, csv_path=NCO_2015_CSV_PATH):
     """
     from app.services.standards.classification_standards import ensure_bundled_nco_standard
 
-    created = ensure_bundled_nco_standard(conn, csv_path=csv_path)
-    if created:
-        return int(created.get("row_count") or 0)
-    with conn.cursor() as cur:
-        cur.execute("SELECT COUNT(*) FROM nco_2015_codes")
-        return cur.fetchone()[0]
+    from app.services.classification.nco_match_lock import MATCH_LOCK
+
+    with MATCH_LOCK:
+        created = ensure_bundled_nco_standard(conn, csv_path=csv_path)
+        if created:
+            return int(created.get("row_count") or 0)
+        with conn.cursor() as cur:
+            cur.execute("SELECT COUNT(*) FROM nco_2015_codes")
+            return cur.fetchone()[0]
 
 
 def lookup_nco_alias(conn, normalized_value: str):

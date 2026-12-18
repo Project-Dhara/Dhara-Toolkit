@@ -1,0 +1,3 @@
+# Bug and Feature use the templates in this folder. A blank issue is still
+# allowed for internal work; set its type to Task.
+blank_issues_enabled: true
