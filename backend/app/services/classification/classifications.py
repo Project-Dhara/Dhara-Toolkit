@@ -104,6 +104,11 @@ def _looks_like_placeholder_or_numeric_column_name(name: str) -> bool:
 
 
 def _looks_like_non_classification_column_name(name: str) -> bool:
+    from app.services.catalogue.row_storage import is_pos_key
+
+    # Positional storage keys (__i0…) are never Classify dimensions.
+    if is_pos_key(name):
+        return True
     if _looks_like_placeholder_or_numeric_column_name(name):
         return True
     if _looks_like_serial_column_name(name):
@@ -394,7 +399,11 @@ def _filter_classification_dict(classifications: dict) -> dict:
 
 
 def _pick_canonical_dim_name(names: list) -> str:
-    return sorted(names, key=lambda n: (len(str(n)), str(n).lower()))[0]
+    """Prefer steward-facing leaf names over positional ``__iN`` storage keys."""
+    from app.services.catalogue.row_storage import is_pos_key
+
+    pool = [n for n in names if n is not None and not is_pos_key(n)] or list(names)
+    return sorted(pool, key=lambda n: (len(str(n)), str(n).lower()))[0]
 
 
 def _collapse_near_duplicate_dimensions(classifications: dict) -> dict:
@@ -714,6 +723,51 @@ def get_recent_classification_columns(conn, user_email, limit=12):
     return columns
 
 
+def _leaf_names_from_columns_schema(schema) -> list[str]:
+    """Ordered leaf names from datasets.columns_schema JSON (list or {columns})."""
+    if schema is None or schema == "":
+        return []
+    if isinstance(schema, str):
+        try:
+            schema = json.loads(schema)
+        except Exception:
+            return []
+    if isinstance(schema, list):
+        cols = schema
+    elif isinstance(schema, dict):
+        cols = schema.get("columns") or []
+    else:
+        return []
+    names: list[str] = []
+    for i, col in enumerate(cols):
+        if isinstance(col, str):
+            names.append(col or f"column_{i + 1}")
+        elif isinstance(col, dict):
+            names.append(str(col.get("name") or f"column_{i + 1}"))
+        else:
+            names.append(f"column_{i + 1}")
+    return names
+
+
+def _column_names_for_linked_rows(rows: list, schema=None) -> list[str]:
+    """Ordered classify columns for stored rows — never raw ``row.keys()``.
+
+    Prefer ``columns_schema`` (publish order). Fall back to unique leaf keys
+    only (``data_keys``), skipping positional ``__iN`` storage keys.
+    """
+    from app.services.catalogue.row_storage import data_keys
+
+    names = _leaf_names_from_columns_schema(schema)
+    if names:
+        return names
+    if not rows:
+        return []
+    first = rows[0]
+    if isinstance(first, dict):
+        return data_keys(first)
+    return []
+
+
 def _classifications_from_linked_datasets(conn, metadata_id):
     """Rebuild group dimensions from per-dataset JSON plus stored rows.
 
@@ -743,22 +797,27 @@ def _classifications_from_linked_datasets(conn, metadata_id):
                         keys.add(key)
                         bucket.append(e)
         cur.execute("""
-            SELECT d.dataset_id, dr.row_data
+            SELECT d.dataset_id, d.columns_schema, dr.row_data
             FROM datasets d
             JOIN dataset_rows dr ON dr.dataset_id = d.dataset_id
             WHERE d.metadata_id = %s
             ORDER BY d.dataset_id, dr.row_index
         """, (metadata_id,))
-        by_ds: dict[str, list] = {}
-        for dataset_id, row_data in cur.fetchall():
-            by_ds.setdefault(str(dataset_id), []).append(row_data or {})
+        by_ds: dict[str, dict] = {}
+        for dataset_id, columns_schema, row_data in cur.fetchall():
+            ds_id = str(dataset_id)
+            bucket = by_ds.setdefault(ds_id, {"schema": columns_schema, "rows": []})
+            if bucket.get("schema") is None and columns_schema is not None:
+                bucket["schema"] = columns_schema
+            bucket["rows"].append(row_data or {})
     from_rows = {}
     if by_ds:
         tables = []
-        for rows in by_ds.values():
+        for entry in by_ds.values():
+            rows = entry.get("rows") or []
             if not rows:
                 continue
-            cols = list(rows[0].keys()) if isinstance(rows[0], dict) else []
+            cols = _column_names_for_linked_rows(rows, entry.get("schema"))
             if cols:
                 tables.append({"columns": cols, "rows": rows})
         if tables:
