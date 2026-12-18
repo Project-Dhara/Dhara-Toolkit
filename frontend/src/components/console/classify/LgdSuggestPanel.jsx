@@ -88,7 +88,7 @@ export default function LgdSuggestPanel({
               <OfficialSourceLink source={officialClassificationSource({ configKey: 'lgd', name: 'LGD codes' })} />
             </div>
             <p className="m-0 mt-1 max-w-[36rem] text-[13px] leading-snug text-ink-soft">
-              For discrepancies, kindly refer to the official source via the link above.
+              Kindly refer to the official source via the link above.
             </p>
           </div>
           <button

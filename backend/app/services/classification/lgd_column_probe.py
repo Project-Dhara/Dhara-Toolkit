@@ -1,7 +1,9 @@
 """Shared LGD name-hit probe for Classify chips, title places, and export.
 
-Chip keep uses exact / normalized directory name hits only. Suggest LGD still
-runs the full Directory.search cascade. The denominator is the eligible sample:
+Chip keep uses exact / normalized directory name hits, plus a unique state/UT
+hit from the full search cascade (including fuzzy). Village/district fuzzy
+hits do not count, so Sex/Age-style labels cannot open Suggest LGD. Suggest
+LGD still runs the full Directory.search cascade. The denominator is the eligible sample:
 deterministic stratified sample after dropping aggregates, India, and
 digit-only / index labels.
 """
@@ -74,8 +76,31 @@ def eligible_lgd_labels(sample: Sequence[str]) -> list[str]:
     ]
 
 
+def _unique_state_search_hit(directory: Any, label: str) -> bool:
+    """True when Directory.search yields exactly one state/UT LGD code."""
+    search = getattr(directory, "search", None)
+    if not callable(search):
+        return False
+    packed = search(label)
+    matches = packed.get("matches") or [] if isinstance(packed, dict) else []
+    codes: set[str] = set()
+    for hit in matches:
+        if not isinstance(hit, dict):
+            continue
+        if str(hit.get("entity_type") or "") != "state":
+            continue
+        code = str(hit.get("lgd_code") or "").strip()
+        if code:
+            codes.add(code)
+    return len(codes) == 1
+
+
 def lgd_name_hit(directory: Any, label: str) -> bool:
-    """True on exact or normalized/compact directory name buckets only."""
+    """True on exact/normalized names, or a unique state/UT search hit.
+
+    General fuzzy village/district hits stay excluded so chip keep does not
+    degrade. Misspelled state labels can still open Suggest LGD.
+    """
     raw = str(label or "").strip()
     if not raw or directory is None:
         return False
@@ -85,7 +110,9 @@ def lgd_name_hit(directory: Any, label: str) -> bool:
         return True
     compact_lookup = getattr(directory, "compact_lookup", None) or {}
     compact = compact_name(raw)
-    return bool(compact and compact_lookup.get(compact))
+    if compact and compact_lookup.get(compact):
+        return True
+    return _unique_state_search_hit(directory, raw)
 
 
 def _empty_probe() -> dict[str, Any]:

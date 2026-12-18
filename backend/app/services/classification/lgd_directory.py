@@ -139,6 +139,14 @@ def compact_name(name: str) -> str:
     return "".join(tokenize(name))
 
 
+# State-only fallback prefixes used in government tables. Stripped only for
+# the state fuzzy pass so village / local-body search stays unchanged.
+_STATE_QUERY_PREFIX_RE = re.compile(
+    r"^(?:nct(?:\s+of)?|state\s+of|ut\s+of|union\s+territory(?:\s+of)?)\s+",
+    re.IGNORECASE,
+)
+
+
 def strip_parentheticals(name: str) -> str:
     """Remove ``(...)`` qualifiers; used only for matching variants."""
     return normalize_name(PARENTHETICAL_RE.sub(" ", str(name or "")))
@@ -355,6 +363,9 @@ class Directory:
         self.hierarchy_separator = detect_hierarchy_separator(data)
         self._walk(data, None, [])
         self._apply_extra_aliases()
+        self._state_records = [
+            rec for rec in self.entities if str(rec.get("entity_type") or "") == "state"
+        ]
         self._layout()
         self.legend = self._legend()
 
@@ -736,4 +747,81 @@ class Directory:
         if similar:
             return self._pack(raw, similar, "similar name", suggestions)
 
+        # State-only fuzzy / historical spelling fallback. Runs only when the
+        # general cascade found nothing, so district / village / alias hits
+        # (and their ranking) stay unchanged.
+        state_hits, state_kind = self._state_fuzzy_records(raw)
+        if state_hits:
+            return self._pack(raw, state_hits, state_kind, limit)
+
         return {"query": raw, "kind": None, "total": 0, "matches": []}
+
+    def _state_query_forms(self, query: str) -> list[str]:
+        raw = str(query or "").strip()
+        if not raw:
+            return []
+        forms = [raw]
+        stripped = _STATE_QUERY_PREFIX_RE.sub("", raw).strip()
+        if stripped and normalize_name(stripped) != normalize_name(raw):
+            forms.append(stripped)
+        return forms
+
+    def _state_fuzzy_records(self, query: str) -> tuple[list[dict], str]:
+        """Closest state/UT records when general search missed.
+
+        Uses a slightly wider Levenshtein budget than village ``similar name``
+        so common state misspellings (``Orissa`` → Odisha) still resolve, but
+        only against the 36 state nodes. Ties at the same best distance stay
+        multi-hit so matching can refuse auto-fill.
+        """
+        states = self._state_records
+        if not states:
+            return [], ""
+        best_by_id: dict[int, tuple[int, dict]] = {}
+        for form in self._state_query_forms(query):
+            folded = compact_name(strip_parentheticals(form) or form)
+            if len(folded) < 4:
+                continue
+            budget = min(4, max(2, (len(folded) + 1) // 3))
+            for record in states:
+                best: int | None = None
+                texts = [record.get("name_english"), *(record.get("aliases") or [])]
+                for text in texts:
+                    if not text:
+                        continue
+                    for name_form in indexable_name_forms(text):
+                        compact = compact_name(name_form)
+                        if not compact:
+                            continue
+                        if compact == folded:
+                            best = 0
+                            break
+                        distance = levenshtein(folded, compact, budget)
+                        if distance is None:
+                            continue
+                        if best is None or distance < best:
+                            best = distance
+                    if best == 0:
+                        break
+                if best is None:
+                    continue
+                rec_id = id(record)
+                current = best_by_id.get(rec_id)
+                if current is None or best < current[0]:
+                    best_by_id[rec_id] = (best, record)
+        if not best_by_id:
+            return [], ""
+        best_distance = min(item[0] for item in best_by_id.values())
+        ranked = [
+            record
+            for dist, record in best_by_id.values()
+            if dist == best_distance
+        ]
+        ranked.sort(
+            key=lambda rec: (
+                rec.get("name_english") or "",
+                str(rec.get("lgd_code") or ""),
+            )
+        )
+        kind = "normalized name" if best_distance == 0 else "fuzzy name"
+        return ranked, kind
