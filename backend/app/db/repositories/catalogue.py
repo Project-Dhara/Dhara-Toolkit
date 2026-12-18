@@ -625,6 +625,36 @@ def query_dataset_rows(
         )
     )
 
+    from app.services.catalogue.row_storage import (
+        data_keys,
+        is_pos_key,
+        public_row_view,
+    )
+
+    # Prefer ordered leaf names from columns_schema when present.
+    schema_names: list[str] = []
+    raw_schema = meta.get("columns_schema")
+    if raw_schema:
+        try:
+            from app.services.catalogue.group_export import (
+                _leaf_names_from_schema_columns,
+                _schema_column_objects,
+            )
+
+            schema_names = _leaf_names_from_schema_columns(
+                _schema_column_objects(raw_schema)
+            )
+        except Exception:
+            schema_names = []
+
+    if col and not is_pos_key(col) and schema_names:
+        # Duplicated leaf names are not filterable via row_data ->> name.
+        if schema_names.count(col) > 1:
+            raise ValueError(
+                f"Column {col!r} is repeated in this table; filter by a unique "
+                "column name or a positional key such as __i0."
+            )
+
     rows = []
     columns: list[str] = []
     seen: set[str] = set()
@@ -637,17 +667,25 @@ def query_dataset_rows(
                 data = {"value": data}
         if not isinstance(data, dict):
             data = {"value": data}
-        for k in data.keys():
+        view = public_row_view(data, schema_names or None)
+        for k in data_keys(view) if isinstance(view, dict) else []:
+            if k == "cells":
+                continue
             if k not in seen:
                 seen.add(k)
                 columns.append(k)
+        if schema_names and "cells" not in seen:
+            # Expose schema order once for clients that need full width.
+            pass
         rows.append(
             {
                 "sl_no": r.get("sl_no"),
                 "row_index": r.get("row_index"),
-                "data": data,
+                "data": view,
             }
         )
+    if schema_names:
+        columns = list(schema_names)
 
     return {
         "dataset_id": ds_id,

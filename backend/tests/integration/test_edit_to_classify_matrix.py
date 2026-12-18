@@ -75,6 +75,19 @@ def _row_dicts(columns, rows) -> list[dict]:
     return [{names[j]: _cell(row[j] if j < len(row) else None) for j in range(len(names))} for row in rows]
 
 
+def _public_row_data(rd: dict) -> dict:
+    """Strip positional ``__iN`` keys so push comparisons match leaf name dicts.
+
+    Publish always stores ``__i0…`` alongside unique leaf names; equality checks
+    in this matrix care about steward-visible values, not storage keys.
+    """
+    from app.services.catalogue.row_storage import is_pos_key
+
+    if not isinstance(rd, dict):
+        return {}
+    return {k: _cell(v) for k, v in rd.items() if not is_pos_key(k)}
+
+
 def _apply_edit(table: dict, edit: str) -> dict:
     """Return the PATCH payload (full edited fields) for ``edit``."""
     columns = [dict(c) if isinstance(c, dict) else {"name": c} for c in table["columns"]]
@@ -286,7 +299,7 @@ class Flow:
                 {"m": metadata_id},
             ):
                 rows = [
-                    {k: _cell(v) for k, v in rd.items()}
+                    _public_row_data(rd or {})
                     for (rd,) in conn.execute(
                         text(
                             "SELECT row_data FROM dataset_rows WHERE dataset_id = :d "

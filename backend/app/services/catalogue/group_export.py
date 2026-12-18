@@ -557,7 +557,11 @@ def append_code_definition_columns(
     if not enrich_cols:
         return columns, rows
 
+    from app.services.catalogue.row_storage import cell_at, set_cell
+
     new_columns = list(columns)
+    # First index of each enrich leaf (classification targets are unique names).
+    col_index = {c: i for i, c in enumerate(columns)}
     for col in enrich_cols:
         code_name, def_name = planned[col]
         new_columns.append(code_name)
@@ -566,12 +570,14 @@ def append_code_definition_columns(
     new_rows: list[dict] = []
     for row in rows:
         out = dict(row)
-        for col in enrich_cols:
-            code_name, def_name = planned[col]
+        for ei, col in enumerate(enrich_cols):
             mapping = lookups_by_norm[_normalize_classif_col_key(col)]
-            code, definition = mapping.get(_norm_key(row.get(col)), ("", ""))
-            out[code_name] = code
-            out[def_name] = definition
+            src_idx = col_index.get(col, -1)
+            raw_val = cell_at(out, columns, src_idx) if src_idx >= 0 else None
+            code, definition = mapping.get(_norm_key(raw_val), ("", ""))
+            code_idx = len(columns) + ei * 2
+            set_cell(out, new_columns, code_idx, code)
+            set_cell(out, new_columns, code_idx + 1, definition)
         new_rows.append(out)
     return new_columns, new_rows
 
@@ -701,12 +707,15 @@ def inject_title_place_column(
     key = _norm_key(place)
     if key not in labels:
         return columns, rows, cls
+    from app.services.catalogue.row_storage import set_cell
+
     display = labels[key]
     new_columns = list(columns or []) + [_TITLE_PLACE_COLUMN]
+    new_idx = len(new_columns) - 1
     new_rows: list[dict] = []
     for row in rows or []:
         out = dict(row)
-        out[_TITLE_PLACE_COLUMN] = display
+        set_cell(out, new_columns, new_idx, display)
         new_rows.append(out)
     return new_columns, new_rows, cls
 
@@ -793,13 +802,19 @@ def _rows_from_dataset(conn, dataset_id: str) -> list[dict]:
 
 def _columns_from_row_key_walk(rows: list[dict]) -> list[str]:
     """Legacy fallback when columns_schema was never persisted."""
+    from app.services.catalogue.row_storage import is_pos_key
+
     columns: list[str] = []
     seen: set[str] = set()
     for data in rows:
+        if not isinstance(data, dict):
+            continue
         for k in data.keys():
-            if k not in seen:
-                seen.add(k)
-                columns.append(str(k))
+            sk = str(k)
+            if is_pos_key(sk) or sk in seen:
+                continue
+            seen.add(sk)
+            columns.append(sk)
     return columns
 
 
@@ -888,12 +903,173 @@ def _table_from_source_excel_bytes(
         return None
 
 
+def _schema_header_depth(schema_cols: list[dict]) -> int:
+    depth = 1
+    for col in schema_cols or []:
+        path = col.get("header_path") if isinstance(col, dict) else None
+        if isinstance(path, (list, tuple)) and path:
+            depth = max(depth, len(path))
+    return depth
+
+
+def _is_stub_index_row(values: list[Any], width: int) -> bool:
+    """True when a row is entirely 1..width (column-number stub under headers)."""
+    if width <= 0 or len(values) < width:
+        return False
+    for i in range(width):
+        v = values[i]
+        if v is None or str(v).strip() == "":
+            return False
+        try:
+            n = int(float(str(v).strip()))
+        except (TypeError, ValueError):
+            return False
+        if n != i + 1:
+            return False
+    return True
+
+
+def _norm_compare_cell(value: Any) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        try:
+            f = float(value)
+            if f.is_integer():
+                return str(int(f))
+            return f"{f:.6g}"
+        except (TypeError, ValueError):
+            pass
+    text = str(value).strip()
+    try:
+        f = float(text.replace(",", ""))
+        if f.is_integer():
+            return str(int(f))
+        return f"{f:.6g}"
+    except (TypeError, ValueError):
+        return text.casefold()
+
+
+def _pick_data_worksheet(wb: Any):
+    """Prefer the first non-Metadata/NMDS sheet."""
+    skip = {"metadata", "nmds"}
+    for name in wb.sheetnames:
+        if str(name or "").strip().casefold() in skip:
+            continue
+        return wb[name]
+    return wb.active
+
+
+def _rebuild_rows_from_source_excel_positional(
+    xlsx_bytes: bytes,
+    schema_cols: list[dict],
+    stored_rows: list[dict],
+) -> Optional[list[dict]]:
+    """Rebuild ``__iN`` rows from pre-enrichment source_excel by column index.
+
+    On any sanity failure returns None so the caller keeps collapsed rows.
+    """
+    from app.services.catalogue.row_storage import (
+        leaf_names_have_duplicates,
+        pos_key,
+        row_has_positional_keys,
+        row_to_positional_dict,
+        unique_leaf_mask,
+    )
+
+    leaf_names = _leaf_names_from_schema_columns(schema_cols)
+    n = len(leaf_names)
+    if n <= 0 or not leaf_names_have_duplicates(leaf_names):
+        return None
+    if stored_rows and all(
+        row_has_positional_keys(r, n) for r in stored_rows if isinstance(r, dict)
+    ):
+        return None
+
+    try:
+        import openpyxl
+        from io import BytesIO
+
+        wb = openpyxl.load_workbook(BytesIO(xlsx_bytes), data_only=True)
+        ws = _pick_data_worksheet(wb)
+        if ws is None or ws.max_row is None or ws.max_column is None:
+            return None
+        if int(ws.max_column) < n:
+            print(
+                f"[group-export] source_excel width {ws.max_column} < schema {n}; "
+                "keeping collapsed rows"
+            )
+            return None
+
+        header_depth = _schema_header_depth(schema_cols)
+        start = header_depth + 1
+        # Skip column-index stub row (1..n) when present.
+        stub_vals = [ws.cell(start, c).value for c in range(1, n + 1)]
+        if _is_stub_index_row(stub_vals, n):
+            start += 1
+
+        rebuilt: list[dict] = []
+        for r in range(start, int(ws.max_row) + 1):
+            vals = [ws.cell(r, c).value for c in range(1, n + 1)]
+            if all(v is None or str(v).strip() == "" for v in vals):
+                continue
+            rebuilt.append(row_to_positional_dict(vals, leaf_names))
+
+        stored_n = len(stored_rows or [])
+        # Allow empty-row trimming: rebuilt may be slightly smaller.
+        if stored_n and abs(len(rebuilt) - stored_n) > max(2, stored_n // 10):
+            print(
+                f"[group-export] source_excel row count {len(rebuilt)} vs stored "
+                f"{stored_n}; keeping collapsed rows"
+            )
+            return None
+        if not rebuilt:
+            return None
+
+        # Type/value sanity on unique-name columns across a few rows.
+        mask = unique_leaf_mask(leaf_names)
+        unique_idxs = [i for i, ok in enumerate(mask) if ok]
+        if unique_idxs and stored_rows:
+            disagreements = 0
+            checked = 0
+            for i, stored in enumerate(stored_rows[: min(5, len(stored_rows), len(rebuilt))]):
+                if not isinstance(stored, dict):
+                    continue
+                fresh = rebuilt[i]
+                for ui in unique_idxs[:6]:
+                    name = leaf_names[ui]
+                    left = _norm_compare_cell(stored.get(name))
+                    right = _norm_compare_cell(fresh.get(pos_key(ui)))
+                    if not left and not right:
+                        continue
+                    checked += 1
+                    if left != right:
+                        disagreements += 1
+            if checked >= 3 and disagreements > checked // 2:
+                print(
+                    "[group-export] source_excel unique-column mismatch; "
+                    "keeping collapsed rows"
+                )
+                return None
+        return rebuilt
+    except Exception as exc:
+        print(f"[group-export] source_excel rebuild failed: {exc}")
+        return None
+
+
 def _dataset_export_table(conn, ds: dict) -> dict:
     """Build the Preview-faithful table dict for one published dataset.
 
     Prefer ``columns_schema`` (ordered + header_path). Fall back to source_excel
     then JSONB key-walk for older publishes.
     """
+    from app.services.catalogue.row_storage import (
+        leaf_names_have_duplicates,
+        row_has_positional_keys,
+    )
+
     dataset_id = str(ds["dataset_id"])
     title = ds.get("title") or dataset_id
     table_id = ds.get("table_id") or dataset_id
@@ -902,7 +1078,22 @@ def _dataset_export_table(conn, ds: dict) -> dict:
     schema_cols = _schema_column_objects(ds.get("columns_schema"))
     if schema_cols:
         leaf_names = _leaf_names_from_schema_columns(schema_cols)
-        # Ensure every leaf appears even if some rows omit keys
+        n = len(leaf_names)
+        needs_rebuild = leaf_names_have_duplicates(leaf_names) and (
+            not rows
+            or any(
+                isinstance(r, dict) and not row_has_positional_keys(r, n)
+                for r in rows
+            )
+        )
+        if needs_rebuild:
+            xlsx = _try_read_source_excel_bytes(ds.get("source_excel"))
+            if xlsx:
+                rebuilt = _rebuild_rows_from_source_excel_positional(
+                    xlsx, schema_cols, rows,
+                )
+                if rebuilt is not None:
+                    rows = rebuilt
         return {
             "title": title,
             "table_id": table_id,
