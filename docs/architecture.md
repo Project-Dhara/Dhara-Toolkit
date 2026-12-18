@@ -208,7 +208,7 @@ Shared pipeline helpers: `frontend/src/lib/settingsConfig.ts`, `consoleSession.t
 ## Windows desktop application
 
 Source: `desktop/` (Electron). Shipping artifact:
-`installers/DharaSetup-<version>-x64.exe` (Git LFS).
+`installers/DharaSetup-<version>-Windows11-x64.exe` (Git LFS).
 
 The desktop build bundles:
 

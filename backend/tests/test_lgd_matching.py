@@ -100,6 +100,30 @@ def test_ambiguous_place_exposes_candidates_without_autofill():
         assert len(codes) >= 2
 
 
+def test_misspelled_state_names_fuzzy_match_unique_lgd_codes():
+    """State labels may be misspelled; unique state hits still fill LGD codes."""
+    cases = {
+        "Maharastra": ("27", "Maharashtra"),
+        "West Bangal": ("19", "West Bengal"),
+        "Chattisgarh": ("22", "Chhattisgarh"),
+        "Telengana": ("36", "Telangana"),
+        "Uttrakhand": ("5", "Uttarakhand"),
+        "Orissa": ("21", "Odisha"),
+        "Pondicherry": ("34", "Puducherry"),
+        "Uttaranchal": ("5", "Uttarakhand"),
+        "NCT of Delhi": ("7", "Delhi"),
+    }
+    matches = match_lgd_values(list(cases))
+    for raw, (code, title) in cases.items():
+        assert raw in matches, raw
+        m = matches[raw]
+        assert m.get("entity_type") == "state", raw
+        assert str(m.get("code") or m.get("lgd_code")) == code, raw
+        assert title in str(m.get("title") or m.get("name_english") or "")
+        assert m["auto_fill"] is True
+        assert m.get("ambiguous") in (False, None)
+
+
 def test_all_states_merged_without_duplicate_delhi():
     from app.services.classification.lgd_directory import Directory
     from app.services.classification.lgd_matching import get_lgd_directory

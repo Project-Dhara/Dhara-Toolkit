@@ -91,6 +91,20 @@ def test_territory_and_state_ut_with_state_names_are_matchable():
     assert _is_classify_display_column(state_ut)
 
 
+def test_misspelled_state_column_is_lgd_matchable():
+    probe = probe_lgd_labels(
+        ["Maharastra", "Orissa", "Pondicherry", "West Bangal", "Tamilnadu"]
+    )
+    assert probe["lgd_hits"] == 5
+    assert probe["lgd_matchable"] is True
+    column = _enrich_column_with_probe({
+        "name": "State",
+        "codes": _codes("Maharastra", "Orissa", "Pondicherry"),
+    })
+    assert column["lgd_matchable"] is True
+    assert _is_classify_display_column(column) is True
+
+
 def test_sex_disease_vehicle_and_metro_lists_stay_hidden():
     cases = [
         ("Sex", ["Male", "Female"]),

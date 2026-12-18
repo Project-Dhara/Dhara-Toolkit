@@ -1,6 +1,6 @@
 # Dhara Desktop (Windows)
 
-A self-contained Electron app. Installing `DharaSetup-<version>-x64.exe` gives a non-technical user
+A self-contained Electron app. Installing `DharaSetup-<version>-Windows11-x64.exe` gives a non-technical user
 everything Dhara needs — there is nothing else to install and nothing to configure:
 
 | Piece | How it ships |
@@ -153,8 +153,8 @@ npm run dist                                   # runs all steps below, then elec
 powershell -ExecutionPolicy Bypass -File scripts\build-installer.ps1 -BuildPgVector
 ```
 
-Output: `..\installers\DharaSetup-<version>-x64.exe` at the repo root (NSIS, per-user install, no admin prompt). Version is in
-the filename (e.g. `DharaSetup-0.1.8-x64.exe`), so older builds remain in `installers/`
+Output: `..\installers\DharaSetup-<version>-Windows11-x64.exe` at the repo root (NSIS, per-user install, no admin prompt). Version is in
+the filename (e.g. `DharaSetup-1.0.0-Windows11-x64.exe`), so older builds remain in `installers/`
 when you bump `package.json`. Uninstalling keeps `%LOCALAPPDATA%\Dhara` unless you answer **No** to
 “Keep your Dhara data?”; silent uninstalls and upgrades always keep it. Default builds bundle CPU
 PyTorch + **google/embeddinggemma-300m** (weights downloaded once at build time with `HF_TOKEN`,

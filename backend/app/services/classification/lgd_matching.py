@@ -86,8 +86,18 @@ def _steward_match(search_result: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     candidates = _unique_code_candidates(matches)
     ambiguous = len(candidates) > 1
     # Single unique code keeps prior auto-fill rules; multiple codes need a pick.
-    auto_fill = (not ambiguous) and kind in _AUTO_FILL_KINDS and bool(code)
-    needs_review = ambiguous or kind in _REVIEW_KINDS or not auto_fill
+    unique_state_fuzzy = (
+        (not ambiguous)
+        and kind in _REVIEW_KINDS
+        and str(top.get("entity_type") or "") == "state"
+        and bool(code)
+    )
+    # Unique state/UT fuzzy hits are safe to fill: only 36 nodes, and chip
+    # keep still requires a unique state. Village/district fuzzy stays review.
+    auto_fill = (not ambiguous) and bool(code) and (
+        kind in _AUTO_FILL_KINDS or unique_state_fuzzy
+    )
+    needs_review = ambiguous or (kind in _REVIEW_KINDS and not unique_state_fuzzy) or not auto_fill
     if ambiguous:
         confidence = "medium"
     elif auto_fill:
