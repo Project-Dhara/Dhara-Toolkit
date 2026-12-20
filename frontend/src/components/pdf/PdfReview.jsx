@@ -60,6 +60,13 @@ import {
   overlayFromTable,
   tableReviewRev,
 } from '../../lib/reviewTableSync'
+import {
+  continuePersistOutcome,
+  markContinueWaitLeft,
+  markContinueWaitMounted,
+  markContinueWaitStarted,
+  markContinueWaitUnmounted,
+} from '../../lib/continueWaitNav'
 import ReviewConflictDialog from './ReviewConflictDialog'
 
 const REVISION_CONFLICT_MESSAGE = 'This table was saved elsewhere since you opened it. Reload to see the latest version.'
@@ -171,6 +178,7 @@ export default function PdfReview({ jobId, filename, onDone }) {
   const [deleting, setDeleting] = useState(false)
   const [merging, setMerging] = useState(false)
   const [continuing, setContinuing] = useState(false)
+  const [continueBusy, setContinueBusy] = useState(false)
   // Soft pipeline selection: tables stay visible; only these IDs continue.
   // null = no filter (every table proceeds, previous behaviour).
   const [pipelineSelectedIds, setPipelineSelectedIds] = useState(null)
@@ -188,7 +196,11 @@ export default function PdfReview({ jobId, filename, onDone }) {
   const rootRef = useRef(null)
   const stickyFiltersRef = useRef(null)
   const tableCardRefs = useRef(new Map())
+  const continuingRef = useRef(false)
+  const continueWaitActiveRef = useRef(false)
+  const continueInFlightRef = useRef(false)
   const router = useRouter()
+  continuingRef.current = continuing
 
   // Saved-edit sync: one client id per tab (memory only), the last server rev
   // and composed "base" per table, a per-table PATCH queue, and pending /
@@ -267,6 +279,31 @@ export default function PdfReview({ jobId, filename, onDone }) {
       router.push(`/console/grouping?${params.toString()}`)
     }
   }
+  const leaveContinueWaitScreen = () => {
+    markContinueWaitLeft(continueWaitActiveRef)
+  }
+  const handleContinueWaitGoToStep = (targetStep) => {
+    if (targetStep === 2) {
+      // Stay on /console/review: hide the wait screen and keep persist running.
+      leaveContinueWaitScreen()
+      continuingRef.current = false
+      setContinuing(false)
+      setContinuePhase('persist')
+      return
+    }
+    if (targetStep !== 1) leaveContinueWaitScreen()
+    handleStageGoToStep(targetStep)
+  }
+
+  // Lifecycle-safe wait flag. Strict Mode remounts restore it from whether
+  // Continue is still showing; cleanup always clears it so a late persist
+  // completion cannot redirect an unmounted instance.
+  useEffect(() => {
+    markContinueWaitMounted(continueWaitActiveRef, continuingRef.current)
+    return () => {
+      markContinueWaitUnmounted(continueWaitActiveRef)
+    }
+  }, [])
 
   // When a table card expands, bring it into view under the sticky filters so
   // the opened preview is not stuck below the fold.
@@ -368,7 +405,7 @@ export default function PdfReview({ jobId, filename, onDone }) {
   }
 
   const requestContinueToGrouping = () => {
-    if (continuing) return
+    if (continuing || continueBusy || continueInFlightRef.current) return
     if (!tables?.length) {
       setError('No tables were extracted — upload another file or try again.')
       return
@@ -386,6 +423,11 @@ export default function PdfReview({ jobId, filename, onDone }) {
       setError('No tables were extracted — upload another file or try again.')
       return
     }
+    if (continueInFlightRef.current) return
+    continueInFlightRef.current = true
+    continuingRef.current = true
+    markContinueWaitStarted(continueWaitActiveRef)
+    setContinueBusy(true)
     setContinuing(true)
     setContinuePhase('persist')
     setError('')
@@ -404,7 +446,10 @@ export default function PdfReview({ jobId, filename, onDone }) {
       if (blocked) {
         clearTimeout(phaseTimer)
         setError(blocked)
+        markContinueWaitLeft(continueWaitActiveRef)
+        continuingRef.current = false
         setContinuing(false)
+        setContinueBusy(false)
         setContinuePhase('persist')
         return
       }
@@ -416,7 +461,10 @@ export default function PdfReview({ jobId, filename, onDone }) {
       if (!tablesForContinue.length) {
         clearTimeout(phaseTimer)
         setError('No tables were extracted — upload another file or try again.')
+        markContinueWaitLeft(continueWaitActiveRef)
+        continuingRef.current = false
         setContinuing(false)
+        setContinueBusy(false)
         setContinuePhase('persist')
         return
       }
@@ -451,15 +499,25 @@ export default function PdfReview({ jobId, filename, onDone }) {
       }
       clearTimeout(phaseTimer)
       setContinuePhase('group')
-      // Single-table extracts: grouping page auto-continues to metadata.
-      const params = new URLSearchParams({ jobId })
-      if (tablesForContinue.length <= 1) params.set('skipGrouping', '1')
-      router.push(`/console/grouping?${params.toString()}`)
+      // Read the live wait flag at completion. Leaving the wait screen must
+      // not abort persist-approved or cancel grouping.
+      const outcome = continuePersistOutcome({
+        flag: continueWaitActiveRef,
+        ok: true,
+        jobId,
+        tableCount: tablesForContinue.length,
+      })
+      if (outcome.navigate && outcome.href) router.push(outcome.href)
     } catch (e) {
       clearTimeout(phaseTimer)
       setError(e.message || 'Could not continue to grouping')
+      markContinueWaitLeft(continueWaitActiveRef)
+      continuingRef.current = false
       setContinuing(false)
       setContinuePhase('persist')
+    } finally {
+      continueInFlightRef.current = false
+      setContinueBusy(false)
     }
   }
 
@@ -997,7 +1055,13 @@ export default function PdfReview({ jobId, filename, onDone }) {
       },
     ]
     return (
-      <PdfConsoleLayout jobId={jobId} step={2} maxStepReached={reviewMaxStepReached}>
+      <PdfConsoleLayout jobId={jobId} step={2} maxStepReached={reviewMaxStepReached} onGoToStep={handleContinueWaitGoToStep}>
+        <FilesReturnChoiceDialog
+          open={filesReturnOpen}
+          onCancel={() => setFilesReturnOpen(false)}
+          onAddMore={confirmAddMoreFiles}
+          onStartOver={confirmStartOverFiles}
+        />
         <div className="mx-auto flex max-w-xl flex-col gap-8 py-8">
           <div>
             <div className="font-display text-xl font-medium text-ink">{filename || 'Preparing grouping'}</div>
@@ -1277,9 +1341,9 @@ export default function PdfReview({ jobId, filename, onDone }) {
       {continueWarnOpen && (
         <ContinueAfterSelectionDialog
           count={pipelineSelectedIds?.size || 0}
-          onCancel={() => !continuing && setContinueWarnOpen(false)}
+          onCancel={() => !continuing && !continueBusy && setContinueWarnOpen(false)}
           onConfirm={() => { void continueToGrouping() }}
-          continuing={continuing}
+          continuing={continuing || continueBusy}
         />
       )}
       {conflict && (
@@ -1843,8 +1907,8 @@ export default function PdfReview({ jobId, filename, onDone }) {
             </Button>
           </>
         ) : (
-          <Button variant="primary" disabled={continuing} onClick={requestContinueToGrouping} className="inline-flex items-center gap-1.5">
-            {continuing ? 'Saving…' : (
+          <Button variant="primary" disabled={continuing || continueBusy} onClick={requestContinueToGrouping} className="inline-flex items-center gap-1.5">
+            {continuing || continueBusy ? 'Saving…' : (
               <>
                 Continue
                 <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden />

@@ -1,21 +1,30 @@
-"""Upload-time normalize: legacy BIFF .xls → Unicode .xlsx (font-aware).
+"""Upload-time normalize: legacy Hindi fonts → Unicode (font-aware).
 
+``.xls`` is rewritten as Unicode ``.xlsx``. ``.xlsx`` is rewritten only when
+Kruti Dev or Chanakya runs can be converted without dropping workbook features.
 Does not change Excel extraction. Call before dispatch_extraction so the
-existing openpyxl pipeline receives a normal .xlsx workbook.
+existing openpyxl pipeline receives a normal workbook.
 """
 from __future__ import annotations
 
 import hashlib
 import io
 import logging
+import posixpath
 import re
+import warnings
+import zipfile
+from copy import copy
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
+from xml.etree import ElementTree as ET
 
 import openpyxl
 import xlrd
+from openpyxl.cell.rich_text import CellRichText, TextBlock
 from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.formula import ArrayFormula, DataTableFormula
 from xlrd import XL_CELL_BOOLEAN, XL_CELL_DATE, XL_CELL_EMPTY, XL_CELL_ERROR, XL_CELL_NUMBER, XL_CELL_TEXT
 from xlrd.xldate import xldate_as_datetime
 
@@ -380,14 +389,597 @@ def _convert_xls_bytes(content: bytes, original_filename: str) -> tuple[str, byt
     return normalized_name, xlsx_bytes
 
 
+_XLSX_SAFE_REL_TYPES = frozenset(
+    {
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument",
+        "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties",
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties",
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/custom-properties",
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet",
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles",
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme",
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings",
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing",
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart",
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/externalLink",
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/externalLinkPath",
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink",
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments",
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/table",
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/calcChain",
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/printerSettings",
+    }
+)
+_XLSX_SAFE_CONTENT_TYPES = frozenset(
+    {
+        "application/vnd.openxmlformats-package.relationships+xml",
+        "application/xml",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml",
+        "application/vnd.openxmlformats-officedocument.theme+xml",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml",
+        "application/vnd.openxmlformats-officedocument.drawing+xml",
+        "application/vnd.openxmlformats-officedocument.drawingml.chart+xml",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.externalLink+xml",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.comments+xml",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.calcChain+xml",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.printerSettings",
+        "application/vnd.openxmlformats-package.core-properties+xml",
+        "application/vnd.openxmlformats-officedocument.extended-properties+xml",
+        "application/vnd.openxmlformats-officedocument.custom-properties+xml",
+    }
+)
+_XLSX_UNSAFE_NAME_MARKERS = (
+    "xl/media/",
+    "xl/pivottables/",
+    "xl/pivotcache/",
+    "xl/pivotcache/",
+    "customxml/",
+    "vbaproject",
+    "xl/slicers/",
+    "xl/embeddings/",
+    "xl/activex/",
+    "xl/ctrlprops/",
+)
+_XLSX_FEATURE_REL_TYPES = frozenset(
+    {
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing",
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart",
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/externalLink",
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/externalLinkPath",
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments",
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/table",
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink",
+    }
+)
+_XLSX_LOAD_WARNINGS = (
+    "drawingml support is incomplete",
+    "unable to read chart",
+    "pillow not installed",
+    "will be removed because it cannot be read",
+    "image format is not supported",
+)
+_XLSX_UNSAFE_DRAWING_TAGS = frozenset({"pic", "sp", "cxnsp", "contentpart", "grpsp"})
+
+
+def _is_xlsx_filename(filename: str) -> bool:
+    return (filename or "").lower().endswith(".xlsx")
+
+
+def _xml_local(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1].lower()
+
+
+def _xlsx_decode_text(text: str, font_name: Optional[str]) -> str:
+    family = _font_family(font_name or "")
+    if family == "krutidev":
+        return krutidev_to_unicode(text)
+    if family == "chanakya":
+        return chanakya_to_unicode(text)
+    return text
+
+
+def _xlsx_cell_font_name(cell: Any) -> Optional[str]:
+    try:
+        font = cell.font
+        name = getattr(font, "name", None) if font is not None else None
+        return name or None
+    except Exception:
+        return None
+
+
+def _xlsx_run_font_name(run: Any, cell_font: Optional[str]) -> Optional[str]:
+    if isinstance(run, TextBlock):
+        font = run.font
+        rfont = getattr(font, "rFont", None) if font is not None else None
+        if rfont:
+            return rfont
+        return cell_font
+    return cell_font
+
+
+def _xlsx_is_formula_value(value: Any) -> bool:
+    if isinstance(value, (ArrayFormula, DataTableFormula)):
+        return True
+    return isinstance(value, str) and value.startswith("=")
+
+
+def _xlsx_plain_text(value: Any) -> str:
+    if isinstance(value, CellRichText):
+        return str(value)
+    return "" if value is None else str(value)
+
+
+def _xlsx_run_signature(value: Any) -> list[tuple[str, Optional[str], Any]]:
+    if not isinstance(value, CellRichText):
+        return []
+    signature = []
+    for run in value:
+        if isinstance(run, TextBlock):
+            font = run.font
+            signature.append(
+                (
+                    run.text or "",
+                    getattr(font, "rFont", None) if font is not None else None,
+                    (
+                        getattr(font, "b", None),
+                        getattr(font, "i", None),
+                        getattr(font, "sz", None),
+                        getattr(font, "u", None),
+                    )
+                    if font is not None
+                    else None,
+                )
+            )
+        else:
+            signature.append((str(run), None, None))
+    return signature
+
+
+def _xlsx_package_has_rich_text(archive: zipfile.ZipFile) -> bool:
+    for name in archive.namelist():
+        lower = name.lower()
+        if lower == "xl/sharedstrings.xml" or (
+            lower.startswith("xl/worksheets/sheet") and lower.endswith(".xml")
+        ):
+            xml = archive.read(name)
+            if b"<r>" in xml or b"<r " in xml or b"<rPr" in xml or b"<rPr>" in xml:
+                return True
+    return False
+
+
+def _xlsx_loaded_has_rich_text(wb: openpyxl.Workbook) -> bool:
+    for ws in wb.worksheets:
+        for row in ws.iter_rows():
+            for cell in row:
+                if isinstance(cell.value, CellRichText):
+                    return True
+    return False
+
+
+def _xlsx_drawing_unsafe(xml_bytes: bytes) -> bool:
+    try:
+        root = ET.fromstring(xml_bytes)
+    except ET.ParseError:
+        return True
+    for node in root.iter():
+        if _xml_local(node.tag) in _XLSX_UNSAFE_DRAWING_TAGS:
+            return True
+    return False
+
+
+def _xlsx_rels_base(rels_name: str) -> str:
+    # xl/worksheets/_rels/sheet1.xml.rels -> xl/worksheets
+    parent = posixpath.dirname(rels_name)
+    if posixpath.basename(parent) == "_rels":
+        return posixpath.dirname(parent)
+    return parent
+
+
+def _xlsx_resolve_target(base: str, target: str) -> str:
+    if not target:
+        return ""
+    if target.startswith("/"):
+        return target.lstrip("/")
+    return posixpath.normpath(posixpath.join(base, target)).replace("\\", "/")
+
+
+def _xlsx_iter_relationships(archive: zipfile.ZipFile) -> list[tuple[str, str, str]]:
+    found: list[tuple[str, str, str]] = []
+    for name in archive.namelist():
+        if not name.lower().endswith(".rels"):
+            continue
+        try:
+            root = ET.fromstring(archive.read(name))
+        except ET.ParseError:
+            found.append((name, "", ""))
+            continue
+        base = _xlsx_rels_base(name)
+        for node in root:
+            if _xml_local(node.tag) != "relationship":
+                continue
+            rel_type = node.attrib.get("Type") or ""
+            target = node.attrib.get("Target") or ""
+            mode = (node.attrib.get("TargetMode") or "").lower()
+            resolved = target if mode == "external" else _xlsx_resolve_target(base, target)
+            found.append((name, rel_type, resolved))
+    return found
+
+
+def _xlsx_content_types(archive: zipfile.ZipFile) -> tuple[set[str], set[str]]:
+    defaults: set[str] = set()
+    overrides: set[str] = set()
+    root = ET.fromstring(archive.read("[Content_Types].xml"))
+    for node in root:
+        local = _xml_local(node.tag)
+        content_type = node.attrib.get("ContentType") or ""
+        if local == "default":
+            defaults.add(content_type)
+        elif local == "override":
+            overrides.add(content_type)
+    return defaults, overrides
+
+
+def _xlsx_package_unsafe_reason(content: bytes) -> Optional[str]:
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(content))
+    except zipfile.BadZipFile:
+        return "not-zip"
+    with archive:
+        names = archive.namelist()
+        lowered = [name.replace("\\", "/").lower() for name in names]
+        if "[content_types].xml" not in lowered or "xl/workbook.xml" not in lowered:
+            return "missing-workbook"
+        for name in lowered:
+            if any(marker in name for marker in _XLSX_UNSAFE_NAME_MARKERS):
+                return f"unsafe-part:{name}"
+            if name.startswith("xl/media/"):
+                return "media"
+        try:
+            defaults, overrides = _xlsx_content_types(archive)
+        except Exception:
+            return "content-types"
+        for content_type in defaults | overrides:
+            if content_type not in _XLSX_SAFE_CONTENT_TYPES:
+                return f"content-type:{content_type}"
+            lowered_type = content_type.lower()
+            if any(token in lowered_type for token in ("image/", "pivot", "customxml", "vbaproject", "oleobject")):
+                return f"content-type:{content_type}"
+        for rels_name, rel_type, target in _xlsx_iter_relationships(archive):
+            if not rel_type:
+                return f"rels:{rels_name}"
+            if rel_type not in _XLSX_SAFE_REL_TYPES:
+                return f"rel-type:{rel_type}"
+            target_lower = target.replace("\\", "/").lower()
+            if "media/" in target_lower or "pivot" in target_lower or "customxml" in target_lower:
+                return f"rel-target:{target}"
+        for name in names:
+            lower = name.replace("\\", "/").lower()
+            if lower.startswith("xl/drawings/drawing") and lower.endswith(".xml"):
+                if _xlsx_drawing_unsafe(archive.read(name)):
+                    return f"drawing:{name}"
+            if lower.startswith("xl/charts/chart") and lower.endswith(".xml"):
+                try:
+                    ET.fromstring(archive.read(name))
+                except ET.ParseError:
+                    return f"chart:{name}"
+    return None
+
+
+def _xlsx_feature_relationships(content: bytes) -> set[tuple[str, str]]:
+    with zipfile.ZipFile(io.BytesIO(content)) as archive:
+        return {
+            (rel_type, target)
+            for _rels_name, rel_type, target in _xlsx_iter_relationships(archive)
+            if rel_type in _XLSX_FEATURE_REL_TYPES
+        }
+
+
+def _xlsx_feature_content_types(content: bytes) -> set[str]:
+    with zipfile.ZipFile(io.BytesIO(content)) as archive:
+        _defaults, overrides = _xlsx_content_types(archive)
+    feature_tokens = ("drawing", "chart", "externalLink", "comments", "table")
+    return {item for item in overrides if any(token in item for token in feature_tokens)}
+
+
+def _xlsx_part_names(content: bytes, prefix: str) -> list[str]:
+    with zipfile.ZipFile(io.BytesIO(content)) as archive:
+        return sorted(
+            name.replace("\\", "/")
+            for name in archive.namelist()
+            if name.replace("\\", "/").lower().startswith(prefix)
+        )
+
+
+def _xlsx_chart_payloads(content: bytes) -> list[bytes]:
+    with zipfile.ZipFile(io.BytesIO(content)) as archive:
+        names = sorted(
+            name
+            for name in archive.namelist()
+            if name.replace("\\", "/").lower().startswith("xl/charts/chart")
+            and name.lower().endswith(".xml")
+        )
+        return [archive.read(name) for name in names]
+
+
+def _xlsx_formula_map(wb: openpyxl.Workbook) -> dict[tuple[str, str], str]:
+    formulas: dict[tuple[str, str], str] = {}
+    for ws in wb.worksheets:
+        for row in ws.iter_rows():
+            for cell in row:
+                value = cell.value
+                if cell.data_type == "f" or _xlsx_is_formula_value(value):
+                    if isinstance(value, ArrayFormula):
+                        text = value.text or ""
+                    elif isinstance(value, DataTableFormula):
+                        text = str(value)
+                    else:
+                        text = str(value or "")
+                    formulas[(ws.title, cell.coordinate)] = text
+    return formulas
+
+
+def _xlsx_cached_map(content: bytes) -> dict[tuple[str, str], Any]:
+    wb = openpyxl.load_workbook(io.BytesIO(content), data_only=True, keep_links=True)
+    cached: dict[tuple[str, str], Any] = {}
+    formula_wb = openpyxl.load_workbook(
+        io.BytesIO(content), data_only=False, keep_links=True, rich_text=True
+    )
+    formulas = _xlsx_formula_map(formula_wb)
+    for sheet, coord in formulas:
+        cached[(sheet, coord)] = wb[sheet][coord].value
+    return cached
+
+
+def _xlsx_defined_names(wb: openpyxl.Workbook) -> dict[str, str]:
+    names: dict[str, str] = {}
+    for name in wb.defined_names:
+        defn = wb.defined_names[name]
+        names[name] = getattr(defn, "attr_text", None) or getattr(defn, "value", "") or ""
+    return names
+
+
+def _xlsx_external_links(wb: openpyxl.Workbook) -> list[str]:
+    links = []
+    for link in getattr(wb, "_external_links", []) or []:
+        file_link = getattr(link, "file_link", None)
+        target = getattr(file_link, "Target", None) if file_link is not None else None
+        links.append(str(target or link))
+    return links
+
+
+def _xlsx_normalize_range(value: str) -> str:
+    text = str(value or "").replace("$", "").upper()
+    if ":" not in text and text:
+        return f"{text}:{text}"
+    return text
+
+
+def _xlsx_conditional_ranges(wb: openpyxl.Workbook) -> dict[str, tuple[str, ...]]:
+    result: dict[str, tuple[str, ...]] = {}
+    for ws in wb.worksheets:
+        ranges = []
+        for cf_range in ws.conditional_formatting:
+            ranges.append(_xlsx_normalize_range(str(getattr(cf_range, "sqref", cf_range))))
+        result[ws.title] = tuple(sorted(ranges))
+    return result
+
+
+def _xlsx_validation_ranges(wb: openpyxl.Workbook) -> dict[str, tuple[str, ...]]:
+    result: dict[str, tuple[str, ...]] = {}
+    for ws in wb.worksheets:
+        ranges = [_xlsx_normalize_range(str(dv.sqref)) for dv in ws.data_validations.dataValidation]
+        result[ws.title] = tuple(sorted(ranges))
+    return result
+
+
+def _xlsx_merges(wb: openpyxl.Workbook) -> dict[str, tuple[str, ...]]:
+    return {
+        ws.title: tuple(sorted(str(item) for item in ws.merged_cells.ranges))
+        for ws in wb.worksheets
+    }
+
+
+def _xlsx_snapshot_unconverted(
+    wb: openpyxl.Workbook, converted_refs: set[tuple[str, str]]
+) -> dict[tuple[str, str], tuple[Any, str, Optional[str], list[tuple[str, Optional[str], Any]]]]:
+    snapshot = {}
+    for ws in wb.worksheets:
+        for row in ws.iter_rows():
+            for cell in row:
+                ref = (ws.title, cell.coordinate)
+                if ref in converted_refs:
+                    continue
+                snapshot[ref] = (
+                    cell.value if not isinstance(cell.value, CellRichText) else str(cell.value),
+                    cell.data_type,
+                    _xlsx_cell_font_name(cell),
+                    _xlsx_run_signature(cell.value),
+                )
+    return snapshot
+
+
+def _xlsx_convert_cell(cell: Any) -> bool:
+    value = cell.value
+    if value is None or cell.data_type == "f" or _xlsx_is_formula_value(value):
+        return False
+    if not isinstance(value, (str, CellRichText)):
+        return False
+    cell_font = _xlsx_cell_font_name(cell)
+    if isinstance(value, CellRichText):
+        changed = False
+        rebuilt: list[Any] = []
+        for run in value:
+            text = run.text if isinstance(run, TextBlock) else str(run)
+            font_name = _xlsx_run_font_name(run, cell_font)
+            decoded = _xlsx_decode_text(text, font_name)
+            if decoded != text:
+                changed = True
+            if isinstance(run, TextBlock):
+                rebuilt.append(TextBlock(copy(run.font), decoded))
+            else:
+                rebuilt.append(decoded)
+        if not changed:
+            return False
+        cell.value = CellRichText(rebuilt)
+        return True
+    decoded = _xlsx_decode_text(value, cell_font)
+    if decoded == value:
+        return False
+    cell.value = decoded
+    return True
+
+
+def _xlsx_features_preserved(original: bytes, rewritten: bytes) -> bool:
+    if _xlsx_feature_relationships(original) != _xlsx_feature_relationships(rewritten):
+        return False
+    if _xlsx_feature_content_types(original) != _xlsx_feature_content_types(rewritten):
+        return False
+    if _xlsx_chart_payloads(original) != _xlsx_chart_payloads(rewritten):
+        return False
+    if _xlsx_part_names(original, "xl/externallinks/") != _xlsx_part_names(rewritten, "xl/externallinks/"):
+        return False
+    if _xlsx_part_names(original, "xl/charts/") != _xlsx_part_names(rewritten, "xl/charts/"):
+        return False
+    if _xlsx_part_names(original, "xl/drawings/") != _xlsx_part_names(rewritten, "xl/drawings/"):
+        return False
+
+    orig_wb = openpyxl.load_workbook(
+        io.BytesIO(original), rich_text=True, keep_links=True, data_only=False
+    )
+    new_wb = openpyxl.load_workbook(
+        io.BytesIO(rewritten), rich_text=True, keep_links=True, data_only=False
+    )
+    if orig_wb.sheetnames != new_wb.sheetnames:
+        return False
+    if _xlsx_merges(orig_wb) != _xlsx_merges(new_wb):
+        return False
+    if _xlsx_formula_map(orig_wb) != _xlsx_formula_map(new_wb):
+        return False
+    if _xlsx_defined_names(orig_wb) != _xlsx_defined_names(new_wb):
+        return False
+    if _xlsx_external_links(orig_wb) != _xlsx_external_links(new_wb):
+        return False
+    if _xlsx_conditional_ranges(orig_wb) != _xlsx_conditional_ranges(new_wb):
+        return False
+    if _xlsx_validation_ranges(orig_wb) != _xlsx_validation_ranges(new_wb):
+        return False
+    if [len(ws._charts) for ws in orig_wb.worksheets] != [len(ws._charts) for ws in new_wb.worksheets]:
+        return False
+    if _xlsx_cached_map(original) != _xlsx_cached_map(rewritten):
+        return False
+    return True
+
+
+def _normalize_xlsx_upload(filename: str, content: bytes) -> tuple[str, bytes]:
+    if not content:
+        return filename, content
+    unsafe = _xlsx_package_unsafe_reason(content)
+    # Unreadable packages stay on today's later extract path.
+    if unsafe == "not-zip" or unsafe == "missing-workbook":
+        return filename, content
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        wb = openpyxl.load_workbook(
+            io.BytesIO(content),
+            rich_text=True,
+            keep_links=True,
+            data_only=False,
+        )
+    for warning in caught:
+        message = str(warning.message).lower()
+        if any(marker in message for marker in _XLSX_LOAD_WARNINGS):
+            return filename, content
+
+    with zipfile.ZipFile(io.BytesIO(content)) as archive:
+        package_rich = _xlsx_package_has_rich_text(archive)
+    if package_rich and not _xlsx_loaded_has_rich_text(wb):
+        return filename, content
+
+    converted_refs: set[tuple[str, str]] = set()
+    for ws in wb.worksheets:
+        for row in ws.iter_rows():
+            for cell in row:
+                if _xlsx_convert_cell(cell):
+                    converted_refs.add((ws.title, cell.coordinate))
+
+    if not converted_refs:
+        return filename, content
+    if unsafe:
+        return filename, content
+
+    unconverted = _xlsx_snapshot_unconverted(wb, converted_refs)
+    expected_converted = {
+        (ws.title, cell.coordinate): (
+            _xlsx_plain_text(cell.value),
+            _xlsx_run_signature(cell.value),
+            isinstance(cell.value, CellRichText),
+        )
+        for ws in wb.worksheets
+        for row in ws.iter_rows()
+        for cell in row
+        if (ws.title, cell.coordinate) in converted_refs
+    }
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    rewritten = buf.getvalue()
+
+    if not _xlsx_features_preserved(content, rewritten):
+        return filename, content
+    # Reload the pre-save converted workbook state from the rewritten bytes.
+    check_wb = openpyxl.load_workbook(
+        io.BytesIO(rewritten), rich_text=True, keep_links=True, data_only=False
+    )
+    for ref, (text, runs, was_rich) in expected_converted.items():
+        cell = check_wb[ref[0]][ref[1]]
+        if _xlsx_plain_text(cell.value) != text:
+            return filename, content
+        if was_rich and not isinstance(cell.value, CellRichText):
+            return filename, content
+        if was_rich and _xlsx_run_signature(cell.value) != runs:
+            return filename, content
+    for ref, expected in unconverted.items():
+        cell = check_wb[ref[0]][ref[1]]
+        got = (
+            cell.value if not isinstance(cell.value, CellRichText) else str(cell.value),
+            cell.data_type,
+            _xlsx_cell_font_name(cell),
+            _xlsx_run_signature(cell.value),
+        )
+        if got != expected:
+            return filename, content
+
+    logger.info(
+        "legacy_xlsx_normalize original=%r sha256=%s converted=%d",
+        filename,
+        hashlib.sha256(content).hexdigest(),
+        len(converted_refs),
+    )
+    return filename, rewritten
+
+
 def normalize_excel_upload(filename: str, content: bytes) -> tuple[str, bytes]:
-    """If *filename* is `.xls`, convert to Unicode `.xlsx`; otherwise return unchanged.
+    """Convert legacy Kruti Dev / Chanakya Excel uploads to Unicode when safe.
+
+    `.xls` keeps the existing BIFF conversion and error behavior.
+    `.xlsx` is rewritten only when conversion and preservation both succeed.
+    Other filenames, including CSV and PDF, return unchanged.
 
     Raises:
-        LegacyXlsError: malformed, unsupported, or failed conversion.
+        LegacyXlsError: malformed, unsupported, or failed `.xls` conversion.
     """
-    if not _is_xls_filename(filename):
-        return filename, content
-    if not content:
-        raise LegacyXlsError("Uploaded .xls file is empty")
-    return _convert_xls_bytes(content, filename)
+    if _is_xls_filename(filename):
+        if not content:
+            raise LegacyXlsError("Uploaded .xls file is empty")
+        return _convert_xls_bytes(content, filename)
+    if _is_xlsx_filename(filename):
+        try:
+            return _normalize_xlsx_upload(filename, content)
+        except Exception:
+            logger.exception("legacy_xlsx_normalize failed for %r; returning original bytes", filename)
+            return filename, content
+    return filename, content
