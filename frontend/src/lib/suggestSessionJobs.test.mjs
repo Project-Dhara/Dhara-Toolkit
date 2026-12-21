@@ -242,3 +242,28 @@ reset()
 }
 
 reset()
+
+// Docker async Suggest: poll a job_id and surface a semantic-unavailable error.
+{
+  const fetchImpl = async (url, init = {}) => {
+    if ((init.method || 'GET') === 'POST') {
+      return jsonResponse({ job_id: 'job-semantic', attach_token: 't', status: 'queued', max_wait_sec: 600 })
+    }
+    return jsonResponse({
+      status: 'error',
+      error: 'Semantic classification matching is unavailable because the embedding model did not load. Check server logs for details.',
+    })
+  }
+  const capture = beginSuggest({ metadataIds: ['A'], column: 'Industry', standard })
+  await startDockerSuggest(capture, {
+    url: '/api/catalogue/match-nco',
+    init: { method: 'POST' },
+  }, { fetchImpl })
+  await new Promise((r) => setTimeout(r, 50))
+  const col = getSuggestSnapshot(['A']).columns.Industry
+  assert.equal(col.loading, false)
+  assert.equal(col.matches, null)
+  assert.match(col.error, /embedding model did not load/)
+}
+
+reset()

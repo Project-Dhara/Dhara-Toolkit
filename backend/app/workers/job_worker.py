@@ -40,6 +40,7 @@ from app.workers.extraction_jobs import (  # noqa: E402
     _pdf_jobs,
     _pdf_jobs_lock,
     _run_extraction_job,
+    job_extraction_complete,
 )
 from app.workers.nco_match_child import run_child_loop  # noqa: E402
 from app.workers.upload_batches import run_upload_batch  # noqa: E402
@@ -157,6 +158,105 @@ def _ensure_nco_child() -> None:
     logger.info("Started NCO child pid=%s", _nco_proc.pid)
 
 
+def _warm_after_extract_enabled() -> bool:
+    return (os.environ.get("DHARA_NCO_WARM_AFTER_EXTRACT") or "").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+        "on",
+    )
+
+
+def _persisted_job_by_id(job_id: str) -> Optional[dict]:
+    """Load the persisted extract job by id. Not the in-memory worker cache."""
+    with session_scope() as session:
+        return pdf_jobs_repo.load_working_job(session, job_id)
+
+
+def _maybe_rewarm_nco_after_extract(*, job_id: str, source_type: str) -> None:
+    """Start the idle NCO child after a completed extract, when Docker asks for it.
+
+    ``_nco_child_alive()`` is process liveness only. Model-ready is logged by the
+    child as ``NCO child embedder warmup done``.
+    """
+    if not _warm_after_extract_enabled():
+        return
+    if not job_id:
+        logger.info("NCO child rewarm skipped: missing claimed job id")
+        return
+    if not (os.environ.get("NCO_EMBEDDING_MODEL") or "").strip():
+        logger.info(
+            "NCO child rewarm skipped after extract job %s: NCO_EMBEDDING_MODEL unset",
+            job_id,
+        )
+        return
+    if source_type not in pdf_jobs_repo.TOP_LEVEL_EXTRACT_SOURCE_TYPES:
+        logger.info(
+            "NCO child rewarm skipped after job %s: source_type=%s is not extract",
+            job_id,
+            source_type,
+        )
+        return
+
+    try:
+        persisted = _persisted_job_by_id(job_id)
+    except Exception:
+        logger.exception(
+            "NCO child rewarm skipped after extract job %s: could not read persisted status",
+            job_id,
+        )
+        return
+    if not persisted:
+        logger.info(
+            "NCO child rewarm skipped after extract job %s: missing persisted record",
+            job_id,
+        )
+        return
+
+    status = str(persisted.get("status") or "")
+    if not job_extraction_complete(status):
+        logger.info(
+            "NCO child rewarm skipped after extract job %s: status=%s",
+            job_id,
+            status,
+        )
+        return
+
+    try:
+        with session_scope() as session:
+            extract_queued = pdf_jobs_repo.has_queued_top_level_extract_job(session)
+    except Exception:
+        logger.exception(
+            "NCO child rewarm skipped after extract job %s: queue check failed",
+            job_id,
+        )
+        return
+    if extract_queued:
+        logger.info(
+            "NCO child rewarm skipped after extract job %s: top-level extract still queued",
+            job_id,
+        )
+        return
+
+    # Liveness only: an alive child may still be loading the model.
+    if _nco_child_alive():
+        logger.info(
+            "NCO child rewarm requested after extract job %s: child already alive pid=%s",
+            job_id,
+            getattr(_nco_proc, "pid", None),
+        )
+        return
+
+    logger.info("NCO child rewarm requested after extract job %s", job_id)
+    try:
+        _ensure_nco_child()
+    except Exception:
+        logger.exception(
+            "NCO child rewarm failed after extract job %s (Suggest will retry spawn)",
+            job_id,
+        )
+
+
 def _terminate_nco_child(*, reason: str) -> None:
     global _nco_proc, _nco_in, _nco_out, _nco_busy, _nco_current_job_id
     if not _nco_proc:
@@ -251,8 +351,20 @@ def _poll_nco_child_result() -> bool:
     try:
         with session_scope() as session:
             if msg.get("ok"):
-                finish_job(session, jid, status="done", result=msg.get("result"))
-                logger.info("NCO job %s done via child", jid)
+                from app.services.classification.nco_match_jobs import (
+                    finalize_nco_match_result,
+                )
+
+                status, stored, error = finalize_nco_match_result(msg.get("result"))
+                finish_job(session, jid, status=status, result=stored, error=error)
+                if status == "done":
+                    logger.info("NCO job %s done via child", jid)
+                else:
+                    logger.warning(
+                        "NCO job %s rejected via child: %s",
+                        jid,
+                        error,
+                    )
             else:
                 finish_job(
                     session,
@@ -294,18 +406,20 @@ def claim_and_run_one() -> bool:
     if not claimed:
         return False
 
+    job_id = str(claimed.get("job_id") or "")
+    source_type = str(claimed.get("source_type") or "pdf")
+
     # Free ~1.5–2 GB from warm idle NCO child before PDF RAM gate.
     if not _nco_busy and _nco_child_alive():
         _terminate_nco_child(reason="PDF claim preempts idle NCO child")
         time.sleep(0.5)
 
-    _set_status("busy:pdf", detail=str(claimed.get("job_id") or ""))
+    _set_status("busy:pdf", detail=job_id)
     try:
         _process_claimed(claimed)
     except Exception:
-        logger.exception("Job %s failed in worker", claimed.get("job_id"))
+        logger.exception("Job %s failed in worker", job_id)
         try:
-            job_id = str(claimed.get("job_id") or "")
             live = _get_pdf_job(job_id) or dict(claimed)
             live.update(
                 status="error",
@@ -315,9 +429,13 @@ def claim_and_run_one() -> bool:
             with session_scope() as session:
                 pdf_jobs_repo.save_working_job(session, live)
         except Exception:
-            logger.exception("Could not persist failure for %s", claimed.get("job_id"))
+            logger.exception("Could not persist failure for %s", job_id)
     finally:
         _set_status("idle")
+    try:
+        _maybe_rewarm_nco_after_extract(job_id=job_id, source_type=source_type)
+    except Exception:
+        logger.exception("NCO child rewarm after extract job %s failed", job_id)
     return True
 
 

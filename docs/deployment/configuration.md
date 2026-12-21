@@ -32,6 +32,19 @@ python -c "import secrets; print(secrets.token_hex(32))"
 
 Admin provisioning: `backend/scripts/create_user.py`.
 
+## Docker Suggest embeddings
+
+Compose sets these on the `backend` + `worker` stack. Desktop does not use them.
+
+| Variable | Service | Purpose |
+|----------|---------|---------|
+| `DHARA_NCO_ASYNC_JOBS` | backend | Enqueue Suggest as an `nco_match_jobs` row and return `job_id` |
+| `DHARA_NCO_REQUIRE_SEMANTIC` | worker | Mark a keyword-only Suggest job as `error` when `NCO_EMBEDDING_MODEL` is set |
+| `HF_HOME` | backend, worker | Shared Hub cache at `/backend/data/hf_cache` |
+| `DHARA_DATA_DIR` | backend, worker | Shared data dir for indexes and `worker_status.json` |
+| `DHARA_PERSIST_EMBEDDING_INDEX` | worker | Load/save catalogue vectors under `embedding_indexes/` |
+| `HF_TOKEN` | `backend/.env` | Gated EmbeddingGemma download. Not set in Compose. |
+
 ## LLM & embeddings
 
 Paste a **MEITY-empanelled LLM** key in **Settings**. All AI paths (Excel

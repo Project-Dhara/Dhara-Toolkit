@@ -1,4 +1,4 @@
-"""Postgres-backed Suggest NCO jobs (desktop async poll; Docker stays sync).
+"""Postgres-backed Suggest NCO jobs (desktop and Docker async poll).
 
 Jobs live in ``nco_match_jobs`` + ``nco_match_job_attach_tokens``. The worker
 claims via ``UPDATE … RETURNING``; the API enqueues/attaches with a partial
@@ -231,6 +231,46 @@ def _is_keyword_only_result(result: Optional[dict]) -> bool:
     if not isinstance(result, dict):
         return True
     return str(result.get("retrieval_mode") or "") == "keyword-only"
+
+
+SEMANTIC_UNAVAILABLE_ERROR = (
+    "Semantic classification matching is unavailable because the embedding "
+    "model did not load. Check server logs for details."
+)
+
+
+def nco_require_semantic_enabled() -> bool:
+    return (os.environ.get("DHARA_NCO_REQUIRE_SEMANTIC") or "").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+        "on",
+    )
+
+
+def finalize_nco_match_result(
+    result: Optional[dict],
+) -> Tuple[str, Optional[dict], Optional[str]]:
+    """Choose job status after matching. Does not change match_occupations().
+
+    Docker sets ``DHARA_NCO_REQUIRE_SEMANTIC=1`` so a keyword-only result is
+    stored as an error, with the original retrieval metadata kept for diagnostics.
+    """
+    if not nco_require_semantic_enabled():
+        return "done", result, None
+    if not (os.environ.get("NCO_EMBEDDING_MODEL") or "").strip():
+        return "done", result, None
+    mode = ""
+    if isinstance(result, dict):
+        mode = str(result.get("retrieval_mode") or "")
+    if mode == "semantic":
+        return "done", result, None
+    logger.warning(
+        "NCO match finished without semantic retrieval (mode=%s reason=%s)",
+        mode or "missing",
+        (result or {}).get("retrieval_reason") if isinstance(result, dict) else "",
+    )
+    return "error", result if isinstance(result, dict) else None, SEMANTIC_UNAVAILABLE_ERROR
 
 
 def _heartbeat_stale(updated_at: Optional[datetime]) -> bool:
@@ -778,15 +818,25 @@ def claim_and_run_one_nco_job() -> bool:
                     ),
                 )
         else:
+            status, stored, error = finalize_nco_match_result(result)
             with session_scope() as session:
                 update_job_progress(session, job_id, stage="matching")
-                finish_job(session, job_id, status="done", result=result)
-            logger.info(
-                "NCO match job %s done (mode=%s, %.1fs)",
-                job_id,
-                result.get("retrieval_mode"),
-                elapsed,
-            )
+                finish_job(session, job_id, status=status, result=stored, error=error)
+            if status == "done":
+                logger.info(
+                    "NCO match job %s done (mode=%s, %.1fs)",
+                    job_id,
+                    result.get("retrieval_mode"),
+                    elapsed,
+                )
+            else:
+                logger.warning(
+                    "NCO match job %s rejected (mode=%s, %.1fs): %s",
+                    job_id,
+                    result.get("retrieval_mode"),
+                    elapsed,
+                    error,
+                )
     except Exception as e:
         from app.services.classification.match_errors import (
             client_match_error_message,

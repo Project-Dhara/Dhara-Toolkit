@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
 from unittest.mock import MagicMock, patch
-
-import pytest
 
 from app.services.classification import nco_match_jobs as jobs
 
@@ -81,9 +80,9 @@ def test_worker_max_above_client(monkeypatch):
     assert jobs.worker_max_runtime_sec() >= jobs.client_max_wait_sec()
 
 
-@pytest.mark.asyncio
-async def test_match_nco_desktop_returns_job_id(monkeypatch):
+def test_match_nco_desktop_returns_job_id(monkeypatch):
     monkeypatch.setenv("DHARA_DESKTOP", "1")
+    monkeypatch.delenv("DHARA_NCO_ASYNC_JOBS", raising=False)
     monkeypatch.setenv("DHARA_NCO_LLM", "off")
 
     from app.api.routes import catalogue_standards as mod
@@ -112,16 +111,112 @@ async def test_match_nco_desktop_returns_job_id(monkeypatch):
         "app.services.classification.nco_match_jobs.read_worker_status",
         return_value={"state": "idle", "fresh": True},
     ):
-        result = await mod.match_nco(request, body, user_email="u@example.com", db=db)
+        result = asyncio.run(mod.match_nco(request, body, user_email="u@example.com", db=db))
 
     assert result["job_id"] == payload["job_id"]
     assert result["attach_token"] == payload["attach_token"]
     assert result.get("status") == "queued"
 
 
-@pytest.mark.asyncio
-async def test_match_nco_docker_returns_sync_matches(monkeypatch):
+def test_match_nco_docker_async_flag_returns_job_id(monkeypatch):
     monkeypatch.setenv("DHARA_DESKTOP", "0")
+    monkeypatch.setenv("DHARA_NCO_ASYNC_JOBS", "1")
+    monkeypatch.setenv("DHARA_NCO_LLM", "off")
+
+    from app.api.routes import catalogue_standards as mod
+
+    body = MagicMock()
+    body.model_dump.return_value = {
+        "values": ["Teacher"],
+        "context": None,
+        "standard_id": 7,
+    }
+    request = MagicMock()
+    db = MagicMock()
+
+    payload = {
+        "job_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+        "attach_token": "ffffffff-0000-1111-2222-333333333333",
+        "status": "queued",
+        "stage": "queued",
+        "max_wait_sec": 600.0,
+    }
+    captured = {}
+
+    def _enqueue(session, **kwargs):
+        captured.update(kwargs)
+        return dict(payload)
+
+    with patch(
+        "app.services.classification.nco_match_jobs.maintenance",
+        lambda session: None,
+    ), patch(
+        "app.services.classification.nco_match_jobs.enqueue_or_attach",
+        side_effect=_enqueue,
+    ), patch(
+        "app.services.classification.nco_match_jobs.read_worker_status",
+        return_value={"state": "idle", "fresh": True},
+    ):
+        result = asyncio.run(mod.match_nco(request, body, user_email="u@example.com", db=db))
+
+    assert result["job_id"] == payload["job_id"]
+    assert captured["standard_id"] == 7
+    assert captured["values"] == ["Teacher"]
+    db.execute.assert_not_called()
+
+
+def test_match_nco_docker_async_copies_llm_credentials(monkeypatch):
+    monkeypatch.setenv("DHARA_DESKTOP", "0")
+    monkeypatch.setenv("DHARA_NCO_ASYNC_JOBS", "1")
+    monkeypatch.setenv("DHARA_NCO_LLM", "on")
+
+    from app.api.routes import catalogue_standards as mod
+
+    body = MagicMock()
+    body.model_dump.return_value = {"values": ["Teacher"], "context": None}
+    request = MagicMock()
+    db = MagicMock()
+    db.execute.return_value.fetchone.return_value = (3,)
+    captured = {}
+
+    def _enqueue(session, **kwargs):
+        captured.update(kwargs)
+        return {
+            "job_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+            "attach_token": "tok",
+            "status": "queued",
+        }
+
+    creds = MagicMock(api_key="secret", provider="ollama", base_url="http://llm", model="gemma")
+    with patch(
+        "app.services.classification.nco_match_jobs.maintenance",
+        lambda session: None,
+    ), patch(
+        "app.services.classification.nco_match_jobs.enqueue_or_attach",
+        side_effect=_enqueue,
+    ), patch(
+        "app.services.classification.nco_match_jobs.read_worker_status",
+        return_value={"state": "idle", "fresh": True},
+    ), patch(
+        "app.api.dependencies.resolve_llm_credentials",
+        return_value=creds,
+    ), patch.object(
+        mod,
+        "_extractor_for",
+        return_value=MagicMock(),
+    ):
+        result = asyncio.run(mod.match_nco(request, body, user_email="u@example.com", db=db))
+
+    assert result["job_id"]
+    assert captured["llm_on"] is True
+    assert captured["llm"]["api_key"] == "secret"
+    assert captured["llm"]["provider"] == "ollama"
+    assert captured["standard_id"] == 3
+
+
+def test_match_nco_docker_returns_sync_matches(monkeypatch):
+    monkeypatch.setenv("DHARA_DESKTOP", "0")
+    monkeypatch.delenv("DHARA_NCO_ASYNC_JOBS", raising=False)
     monkeypatch.setenv("DHARA_NCO_LLM", "off")
 
     from app.api.routes import catalogue_standards as mod
@@ -150,7 +245,7 @@ async def test_match_nco_docker_returns_sync_matches(monkeypatch):
         "app.services.classification.nco_embedder.retrieval_status",
         return_value={"retrieval_mode": "keyword-only", "retrieval_reason": ""},
     ):
-        result = await mod.match_nco(request, body, user_email="u@example.com", db=db)
+        result = asyncio.run(mod.match_nco(request, body, user_email="u@example.com", db=db))
 
     assert "matches" in result
     assert "Teacher" in result["matches"]

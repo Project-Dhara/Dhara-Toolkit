@@ -496,6 +496,49 @@ def get_pdf_bytes(session: Session, job_id: str) -> Optional[bytes]:
     return bytes(value)
 
 
+# Top-level extract jobs the worker may claim. Batch children are excluded separately.
+TOP_LEVEL_EXTRACT_SOURCE_TYPES = ("pdf", "excel", "csv", "batch")
+
+
+def _is_batch_child_job(job: PdfJob) -> bool:
+    reviews = _json_obj(job.reviews, {}) or {}
+    return isinstance(reviews, dict) and bool(reviews.get("__parent_batch_id"))
+
+
+def _queued_top_level_extract_stmt():
+    """Queued top-level pdf/excel/csv/batch jobs, excluding batch children.
+
+    Shared by claim and the read-only warmup peek so both use the same
+    status, source-type, and batch-child definitions.
+    """
+    # JSONB `?` / has_key: child uploads stash their batch id under this key.
+    is_batch_child = PdfJob.reviews.has_key("__parent_batch_id")
+    return (
+        select(PdfJob)
+        .options(defer(PdfJob.pdf_bytes))
+        .where(PdfJob.status == "queued")
+        .where(PdfJob.source_type.in_(TOP_LEVEL_EXTRACT_SOURCE_TYPES))
+        .where(or_(PdfJob.reviews.is_(None), ~is_batch_child))
+        .order_by(
+            func.coalesce(
+                PdfJob.created_at_epoch,
+                func.extract("epoch", PdfJob.created_at),
+            ).asc().nullslast()
+        )
+        .limit(16)
+    )
+
+
+def has_queued_top_level_extract_job(session: Session) -> bool:
+    """True when a claimable extract/batch job is queued. Does not claim it."""
+    stmt = _queued_top_level_extract_stmt()
+    for job in session.scalars(stmt).all():
+        if _is_batch_child_job(job):
+            continue
+        return True
+    return False
+
+
 def claim_next_queued_job(session: Session) -> Optional[dict]:
     """Atomically claim the next top-level queued extraction/batch job.
 
@@ -505,27 +548,10 @@ def claim_next_queued_job(session: Session) -> Optional[dict]:
     Children are excluded in SQL (not only after ``LIMIT``) so a backlog of
     queued child rows cannot hide claimable top-level / batch jobs.
     """
-    # JSONB `?` / has_key: child uploads stash their batch id under this key.
-    is_batch_child = PdfJob.reviews.has_key("__parent_batch_id")
-    stmt = (
-        select(PdfJob)
-        .options(defer(PdfJob.pdf_bytes))
-        .where(PdfJob.status == "queued")
-        .where(PdfJob.source_type.in_(("pdf", "excel", "csv", "batch")))
-        .where(or_(PdfJob.reviews.is_(None), ~is_batch_child))
-        .order_by(
-            func.coalesce(
-                PdfJob.created_at_epoch,
-                func.extract("epoch", PdfJob.created_at),
-            ).asc().nullslast()
-        )
-        .limit(16)
-        .with_for_update(skip_locked=True)
-    )
+    stmt = _queued_top_level_extract_stmt().with_for_update(skip_locked=True)
     for job in session.scalars(stmt).all():
         # Defense in depth: same rule as the SQL filter above.
-        reviews = _json_obj(job.reviews, {}) or {}
-        if isinstance(reviews, dict) and reviews.get("__parent_batch_id"):
+        if _is_batch_child_job(job):
             continue
         job.status = "running"
         job.stage = "claimed"
