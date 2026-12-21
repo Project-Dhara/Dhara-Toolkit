@@ -321,6 +321,13 @@ def _runtime_shaped_rows(rows):
     return shaped
 
 
+def test_installer_nic_verify_uses_vector_fingerprint():
+    script = Path(__file__).resolve().parents[2] / "desktop" / "scripts" / "verify_nic_prebuilt_indexes.py"
+    source = script.read_text(encoding="utf-8")
+    assert "_nic_vector_fingerprint" in source
+    assert "_index_content_hash" not in source
+
+
 def test_bundled_nic_files_load_when_present():
     model = _bundled_model_dir()
     if not (model / "nic_2025_index.npz").is_file():
