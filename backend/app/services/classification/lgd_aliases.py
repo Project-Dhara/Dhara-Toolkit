@@ -61,6 +61,24 @@ EXTRA_LGD_ALIAS_RULES: Sequence[Tuple[str, NamePredicate]] = (
     ("S.D.M.C", _exact("South Delhi Municipal Corporation")),
     ("SDMC", _exact("South Delhi Municipal Corporation")),
     ("N.D.M.C", _exact("North Delhi Municipal Corporation")),
+    # Pre-merger UT names for the current combined record (code 38).
+    # Full names only — DNH / DD / DH stay skipped as abbreviations.
+    (
+        "Dadra and Nagar Haveli",
+        _exact("The Dadra And Nagar Haveli And Daman And Diu"),
+    ),
+    (
+        "Dadra & Nagar Haveli",
+        _exact("The Dadra And Nagar Haveli And Daman And Diu"),
+    ),
+    (
+        "Daman and Diu",
+        _exact("The Dadra And Nagar Haveli And Daman And Diu"),
+    ),
+    (
+        "Daman & Diu",
+        _exact("The Dadra And Nagar Haveli And Daman And Diu"),
+    ),
 )
 
 # ---------------------------------------------------------------------------

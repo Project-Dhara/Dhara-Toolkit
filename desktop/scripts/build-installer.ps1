@@ -71,7 +71,14 @@ if (-not $SkipEmbeddings) {
   $required += @(
     'models\embeddinggemma-300m\config.json',
     'models\embeddinggemma-300m\nco_index.npz',
-    'models\embeddinggemma-300m\nco_index.meta.json'
+    'models\embeddinggemma-300m\nco_index.meta.json',
+    'models\embeddinggemma-300m\nco_hierarchy_index.npz',
+    'models\embeddinggemma-300m\nic_2008_index.npz',
+    'models\embeddinggemma-300m\nic_2008_index.meta.json',
+    'models\embeddinggemma-300m\nic_2008_hierarchy_index.npz',
+    'models\embeddinggemma-300m\nic_2025_index.npz',
+    'models\embeddinggemma-300m\nic_2025_index.meta.json',
+    'models\embeddinggemma-300m\nic_2025_hierarchy_index.npz'
   )
 }
 if (-not $SkipOllama) {
@@ -79,6 +86,16 @@ if (-not $SkipOllama) {
 }
 $missing = $required | Where-Object { -not (Test-Path (Join-Path $Runtime $_)) }
 if ($missing) { throw "Runtime payload incomplete. Missing:`n  $($missing -join "`n  ")" }
+
+if (-not $SkipEmbeddings) {
+  $nicCheck = Join-Path $PSScriptRoot 'verify_nic_prebuilt_indexes.py'
+  $runtimePy = Join-Path $Runtime 'python\python.exe'
+  if (-not (Test-Path $nicCheck)) { throw "Missing $nicCheck" }
+  if (-not (Test-Path $runtimePy)) { throw "Packaged Python missing at $runtimePy" }
+  Write-Host 'Loading NIC prebuilt indexes with the packaged runtime...'
+  & $runtimePy $nicCheck --runtime $Runtime
+  if ($LASTEXITCODE -ne 0) { throw 'Packaged runtime rejected a NIC prebuilt index' }
+}
 
 $hasVector = (Test-Path (Join-Path $Runtime 'pgsql\lib\vector.dll')) -and (Test-Path (Join-Path $Runtime 'pgsql\share\extension\vector.control'))
 if (-not $hasVector) {

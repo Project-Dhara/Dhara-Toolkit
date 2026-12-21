@@ -105,6 +105,47 @@ def test_misspelled_state_column_is_lgd_matchable():
     assert _is_classify_display_column(column) is True
 
 
+_NUMBERED_STATE_LABELS = [
+    "1. Andhra Pradesh",
+    "2. Arunachal Pradesh",
+    "3. Assam",
+    "4. Bihar",
+    "5. Chhatisgarh",
+    "6. Goa",
+    "7. Gujarat",
+    "8. Haryana",
+    "9. Himachal Pradesh",
+    "10. Jammu & Kashmir",
+    "11. Jharkhand",
+    "12. Karnataka",
+    "13. Kerala",
+]
+
+
+def test_numbered_state_column_is_lgd_matchable():
+    probe = probe_lgd_labels(["All India", *_NUMBERED_STATE_LABELS])
+    assert probe["lgd_matchable"] is True
+    column = _enrich_column_with_probe({
+        "name": "Territory",
+        "codes": _codes("All India", *_NUMBERED_STATE_LABELS),
+    })
+    assert column["lgd_matchable"] is True
+    assert _is_classify_display_column(column) is True
+
+
+def test_numeric_only_column_remains_ineligible():
+    probe = probe_lgd_labels(["1", "2", "10"])
+    assert probe["lgd_hits"] == 0
+    assert probe["lgd_eligible"] == 0
+    assert probe["lgd_matchable"] is False
+    column = _enrich_column_with_probe({
+        "name": "Serial",
+        "codes": _codes("1", "2", "10"),
+    })
+    assert column["lgd_matchable"] is False
+    assert _is_classify_display_column(column) is False
+
+
 def test_sex_disease_vehicle_and_metro_lists_stay_hidden():
     cases = [
         ("Sex", ["Male", "Female"]),

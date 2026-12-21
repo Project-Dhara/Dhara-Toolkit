@@ -39,17 +39,28 @@ def _install_warm_embedder(monkeypatch):
 
 def test_clear_index_cache_keeps_warm_embedder(monkeypatch):
     warm = _install_warm_embedder(monkeypatch)
-    nco_pipeline._INDEX_CACHE["key"] = "stale"
-    nco_pipeline._INDEX_CACHE["index"] = {"docs": []}
+    nco_pipeline._INDEX_CACHE["nco_2015"] = {
+        "fingerprint": "stale",
+        "standard_key": "nco_2015",
+        "index": {"docs": [], "hierarchy": {"docs": []}},
+        "last_used": 0,
+    }
     nco_pipeline.clear_index_cache()
-    assert nco_pipeline._INDEX_CACHE["index"] is None
+    assert nco_pipeline._INDEX_CACHE == {}
     assert nco_embedder._EMBEDDER is warm
 
 
 def test_clear_codes_cache_keeps_warm_embedder(monkeypatch):
     warm = _install_warm_embedder(monkeypatch)
+    nco_pipeline._INDEX_CACHE["nco_2015"] = {
+        "fingerprint": "keep",
+        "standard_key": "nco_2015",
+        "index": {"docs": [], "hierarchy": {"docs": []}},
+        "last_used": 0,
+    }
     nco_matching.clear_codes_cache()
     assert nco_embedder._EMBEDDER is warm
+    assert "nco_2015" in nco_pipeline._INDEX_CACHE
 
 
 def test_idle_unload_skips_while_match_in_progress(monkeypatch):

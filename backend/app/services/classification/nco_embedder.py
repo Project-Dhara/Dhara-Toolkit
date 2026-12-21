@@ -51,6 +51,202 @@ def embedding_family() -> str:
     return ""
 
 
+# Bump when leaf/hierarchy search_text, normalize_embeddings, or query
+# preprocessing changes. Golden tests lock those strings to this version.
+INDEX_PREPROCESS_VERSION = "1"
+
+
+def resolved_embedding_model_id() -> str:
+    """Stable model identity. Local folders use the directory name, not the install path."""
+    raw = (os.environ.get("NCO_EMBEDDING_MODEL") or "").strip()
+    if not raw:
+        return ""
+    try:
+        path = Path(raw)
+        if path.is_dir():
+            return path.name
+    except OSError:
+        pass
+    return raw
+
+
+def runtime_library_versions() -> dict[str, str]:
+    versions = {"sentence_transformers": "", "torch": ""}
+    try:
+        import sentence_transformers
+
+        versions["sentence_transformers"] = str(getattr(sentence_transformers, "__version__", "") or "")
+    except Exception:
+        pass
+    try:
+        import torch
+
+        versions["torch"] = str(getattr(torch, "__version__", "") or "")
+    except Exception:
+        pass
+    return versions
+
+
+def _local_model_dir() -> Optional[Path]:
+    raw = (os.environ.get("NCO_EMBEDDING_MODEL") or "").strip()
+    if not raw:
+        return None
+    path = Path(raw)
+    try:
+        if path.is_dir():
+            return path
+    except OSError:
+        return None
+    return None
+
+
+def effective_max_seq_length() -> Optional[int]:
+    """Configured sequence length. Independent of whether the model is in RAM."""
+    model_dir = _local_model_dir()
+    if model_dir is not None:
+        cfg = model_dir / "sentence_bert_config.json"
+        if cfg.is_file():
+            try:
+                import json
+
+                data = json.loads(cfg.read_text(encoding="utf-8"))
+                value = data.get("max_seq_length")
+                if value is not None:
+                    return int(value)
+            except Exception:
+                pass
+    if _EMBEDDER is not None:
+        value = getattr(_EMBEDDER, "max_seq_length", None)
+        if value is not None:
+            try:
+                return int(value)
+            except (TypeError, ValueError):
+                return None
+    return None
+
+
+def embedding_dtype_name() -> str:
+    try:
+        import torch
+
+        return "float16" if torch.cuda.is_available() else "float32"
+    except Exception:
+        return "float32"
+
+
+def embedding_truncate_dim() -> Optional[int]:
+    raw = (os.environ.get("NCO_EMBEDDING_TRUNCATE_DIM") or "").strip()
+    if raw:
+        try:
+            return int(raw)
+        except ValueError:
+            return None
+    if _EMBEDDER is not None:
+        value = getattr(_EMBEDDER, "truncate_dim", None)
+        if value is not None:
+            try:
+                return int(value)
+            except (TypeError, ValueError):
+                return None
+    return None
+
+
+def embedding_config_fingerprint() -> dict[str, Any]:
+    max_seq = effective_max_seq_length()
+    return {
+        "model": resolved_embedding_model_id(),
+        "revision": (os.environ.get("NCO_EMBEDDING_REVISION") or "").strip(),
+        "family": embedding_family(),
+        "max_seq_length": max_seq,
+        "truncation": max_seq is not None,
+        "dtype": embedding_dtype_name(),
+        "truncate_dim": embedding_truncate_dim(),
+        "preprocess_version": INDEX_PREPROCESS_VERSION,
+        "normalize_embeddings": True,
+        "query_preprocess": "bge_prefix" if embedding_family() == "bge" else "identity",
+    }
+
+
+def nic_standard_key(standard_key: Optional[str] = None) -> bool:
+    key = (standard_key or _active_standard_key()).strip().lower()
+    return key.startswith("nic_")
+
+
+def nic_prebuilt_metadata(
+    *,
+    standard_key: str,
+    fingerprint: str,
+    dim: int,
+    count: int,
+) -> dict[str, Any]:
+    versions = runtime_library_versions()
+    identity = embedding_config_fingerprint()
+    return {
+        "standard_key": standard_key,
+        "model": identity["model"],
+        "revision": identity["revision"],
+        "family": identity["family"],
+        "max_seq_length": identity["max_seq_length"],
+        "truncation": identity["truncation"],
+        "dtype": identity["dtype"],
+        "truncate_dim": identity["truncate_dim"],
+        "preprocess_version": identity["preprocess_version"],
+        "fingerprint": fingerprint,
+        "sentence_transformers": versions["sentence_transformers"],
+        "torch": versions["torch"],
+        "dim": dim,
+        "count": count,
+    }
+
+
+def nic_prebuilt_meta_ok(
+    meta: Optional[dict],
+    *,
+    standard_key: str,
+    fingerprint: Optional[str],
+) -> bool:
+    """NIC-only acceptance. Existing NCO files do not use this check."""
+    if not nic_standard_key(standard_key):
+        return True
+    if not isinstance(meta, dict):
+        logger.warning("NIC prebuilt index missing metadata — ignoring")
+        return False
+    if str(meta.get("standard_key") or "").strip().lower() != standard_key.strip().lower():
+        logger.warning("NIC prebuilt standard_key mismatch — ignoring")
+        return False
+    if not fingerprint or str(meta.get("fingerprint") or "") != str(fingerprint):
+        logger.warning("NIC prebuilt fingerprint mismatch — ignoring")
+        return False
+    versions = runtime_library_versions()
+    if str(meta.get("sentence_transformers") or "") != versions["sentence_transformers"]:
+        logger.warning("NIC prebuilt sentence-transformers version mismatch — ignoring")
+        return False
+    if str(meta.get("torch") or "") != versions["torch"]:
+        logger.warning("NIC prebuilt torch version mismatch — ignoring")
+        return False
+    identity = embedding_config_fingerprint()
+    for field in (
+        "model",
+        "revision",
+        "family",
+        "preprocess_version",
+        "dtype",
+    ):
+        if str(meta.get(field) or "") != str(identity.get(field) or ""):
+            logger.warning("NIC prebuilt %s mismatch — ignoring", field)
+            return False
+    if meta.get("max_seq_length") != identity.get("max_seq_length"):
+        logger.warning("NIC prebuilt max_seq_length mismatch — ignoring")
+        return False
+    if bool(meta.get("truncation")) != bool(identity.get("truncation")):
+        logger.warning("NIC prebuilt truncation mismatch — ignoring")
+        return False
+    if meta.get("truncate_dim") != identity.get("truncate_dim"):
+        logger.warning("NIC prebuilt truncate_dim mismatch — ignoring")
+        return False
+    return True
+
+
 def query_text_for_encode(text: str) -> str:
     """Apply model-specific retrieval instruction to queries only (not passages)."""
     raw = str(text or "")
@@ -358,26 +554,40 @@ def _meta_revision_ok(meta: dict) -> bool:
     return True
 
 
-def load_prebuilt_occupation_embeddings(doc_codes: list[str]):
+def _prebuilt_meta(data) -> Optional[dict]:
+    import json
+
+    meta_raw = data.get("meta_json")
+    if meta_raw is None:
+        return None
+    meta = json.loads(str(meta_raw.item() if hasattr(meta_raw, "item") else meta_raw))
+    return meta if isinstance(meta, dict) else None
+
+
+def load_prebuilt_occupation_embeddings(
+    doc_codes: list[str],
+    *,
+    fingerprint: Optional[str] = None,
+    standard_key: Optional[str] = None,
+):
     """Return float matrix aligned to doc_codes, or None if missing/mismatched."""
-    path = prebuilt_index_path()
+    key = (standard_key or _active_standard_key()).strip().lower() or "unknown"
+    path = prebuilt_index_path(key)
     if path is None:
         return None
     try:
-        import json
-
         import numpy as np
 
         data = np.load(path, allow_pickle=True)
         codes = [str(c) for c in data["codes"].tolist()]
         embeddings = data["embeddings"]
-        meta_raw = data.get("meta_json")
-        if meta_raw is not None:
-            meta = json.loads(
-                str(meta_raw.item() if hasattr(meta_raw, "item") else meta_raw)
-            )
-            if not _meta_revision_ok(meta):
-                return None
+        meta = _prebuilt_meta(data)
+        if meta is not None and not _meta_revision_ok(meta):
+            return None
+        if nic_standard_key(key) and not nic_prebuilt_meta_ok(
+            meta, standard_key=key, fingerprint=fingerprint
+        ):
+            return None
         if codes != list(doc_codes):
             # Allow reordering by code map when lengths match and sets equal.
             if len(codes) != len(doc_codes) or set(codes) != set(doc_codes):
@@ -398,26 +608,30 @@ def load_prebuilt_occupation_embeddings(doc_codes: list[str]):
         return None
 
 
-def load_prebuilt_hierarchy_embeddings(keys: list[str]):
+def load_prebuilt_hierarchy_embeddings(
+    keys: list[str],
+    *,
+    fingerprint: Optional[str] = None,
+    standard_key: Optional[str] = None,
+):
     """Return float matrix aligned to ``level:code`` keys, or None."""
-    path = prebuilt_hierarchy_index_path()
+    key = (standard_key or _active_standard_key()).strip().lower() or "unknown"
+    path = prebuilt_hierarchy_index_path(key)
     if path is None:
         return None
     try:
-        import json
-
         import numpy as np
 
         data = np.load(path, allow_pickle=True)
         stored_keys = [str(c) for c in data["keys"].tolist()]
         embeddings = data["embeddings"]
-        meta_raw = data.get("meta_json")
-        if meta_raw is not None:
-            meta = json.loads(
-                str(meta_raw.item() if hasattr(meta_raw, "item") else meta_raw)
-            )
-            if not _meta_revision_ok(meta):
-                return None
+        meta = _prebuilt_meta(data)
+        if meta is not None and not _meta_revision_ok(meta):
+            return None
+        if nic_standard_key(key) and not nic_prebuilt_meta_ok(
+            meta, standard_key=key, fingerprint=fingerprint
+        ):
+            return None
         if stored_keys != list(keys):
             if len(stored_keys) != len(keys) or set(stored_keys) != set(keys):
                 logger.warning(
@@ -443,6 +657,7 @@ def persist_prebuilt_occupation_embeddings(
     *,
     titles: Optional[list[str]] = None,
     standard_key: Optional[str] = None,
+    fingerprint: Optional[str] = None,
 ) -> Optional[Path]:
     """Write occupation catalogue vectors for later cold starts (same vectors as live encode)."""
     if not _persist_embedding_index_enabled() or embeddings is None or not doc_codes:
@@ -457,14 +672,23 @@ def persist_prebuilt_occupation_embeddings(
         out_dir.mkdir(parents=True, exist_ok=True)
         out = out_dir / f"{key}_index.npz"
         arr = np.asarray(embeddings, dtype=np.float32)
-        meta = {
-            "standard_key": key,
-            "model": (os.environ.get("NCO_EMBEDDING_MODEL") or "").strip(),
-            "revision": (os.environ.get("NCO_EMBEDDING_REVISION") or "").strip(),
-            "family": embedding_family(),
-            "dim": int(arr.shape[1]) if arr.ndim == 2 else 0,
-            "count": len(doc_codes),
-        }
+        dim = int(arr.shape[1]) if arr.ndim == 2 else 0
+        if nic_standard_key(key):
+            meta = nic_prebuilt_metadata(
+                standard_key=key,
+                fingerprint=str(fingerprint or ""),
+                dim=dim,
+                count=len(doc_codes),
+            )
+        else:
+            meta = {
+                "standard_key": key,
+                "model": (os.environ.get("NCO_EMBEDDING_MODEL") or "").strip(),
+                "revision": (os.environ.get("NCO_EMBEDDING_REVISION") or "").strip(),
+                "family": embedding_family(),
+                "dim": dim,
+                "count": len(doc_codes),
+            }
         payload = {
             "embeddings": arr,
             "codes": np.asarray(list(doc_codes), dtype=object),
@@ -488,6 +712,7 @@ def persist_prebuilt_hierarchy_embeddings(
     embeddings: Any,
     *,
     standard_key: Optional[str] = None,
+    fingerprint: Optional[str] = None,
 ) -> Optional[Path]:
     """Write hierarchy node vectors for later cold starts."""
     if not _persist_embedding_index_enabled() or embeddings is None or not keys:
@@ -502,14 +727,24 @@ def persist_prebuilt_hierarchy_embeddings(
         out_dir.mkdir(parents=True, exist_ok=True)
         out = out_dir / f"{key}_hierarchy_index.npz"
         arr = np.asarray(embeddings, dtype=np.float32)
-        meta = {
-            "standard_key": key,
-            "model": (os.environ.get("NCO_EMBEDDING_MODEL") or "").strip(),
-            "revision": (os.environ.get("NCO_EMBEDDING_REVISION") or "").strip(),
-            "family": embedding_family(),
-            "dim": int(arr.shape[1]) if arr.ndim == 2 else 0,
-            "count": len(keys),
-        }
+        dim = int(arr.shape[1]) if arr.ndim == 2 else 0
+        if nic_standard_key(key):
+            meta = nic_prebuilt_metadata(
+                standard_key=key,
+                fingerprint=str(fingerprint or ""),
+                dim=dim,
+                count=len(keys),
+            )
+            meta["kind"] = "hierarchy"
+        else:
+            meta = {
+                "standard_key": key,
+                "model": (os.environ.get("NCO_EMBEDDING_MODEL") or "").strip(),
+                "revision": (os.environ.get("NCO_EMBEDDING_REVISION") or "").strip(),
+                "family": embedding_family(),
+                "dim": dim,
+                "count": len(keys),
+            }
         np.savez_compressed(
             out,
             embeddings=arr,

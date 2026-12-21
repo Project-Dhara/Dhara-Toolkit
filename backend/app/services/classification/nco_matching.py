@@ -26,14 +26,12 @@ LEGACY_NCO_CROSSWALK_ENABLED = False
 
 
 def clear_codes_cache():
-    """Drop in-memory indexes after Settings reloads nco_2015_codes."""
+    """Drop working-set rows and hierarchy registry after Settings reloads nco_2015_codes."""
     global _CODES_CACHE, _NODES_CACHE, _EMBED_CACHE, _HIERARCHY_REGISTRY
     _CODES_CACHE = None
     _NODES_CACHE = None
     _EMBED_CACHE = None
     _HIERARCHY_REGISTRY = None
-    from app.services.classification.nco_pipeline import clear_index_cache
-    clear_index_cache()
 
 
 def set_active_config_key(config_key: str | None) -> None:
