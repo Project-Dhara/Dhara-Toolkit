@@ -38,8 +38,11 @@ backend/.env
 backend/venv/
 frontend/.env
 
-# Desktop installer output (repo root installers/)
-installers/
+# Desktop installer build scratch. Released NSIS installers are tracked with Git LFS.
+installers/win-unpacked/
+installers/builder-debug.yml
+installers/builder-effective-config.yaml
+installers/.icon-ico/
 
 # Cursor IDE (local plans — not project source)
 .cursor/plans/

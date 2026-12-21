@@ -158,7 +158,7 @@ the filename (e.g. `DharaSetup-1.0.1-Windows11-x64.exe`), so older builds remain
 when you bump `package.json`. Uninstalling keeps `%LOCALAPPDATA%\Dhara` unless you answer **No** to
 “Keep your Dhara data?”; silent uninstalls and upgrades always keep it. Default builds bundle CPU
 PyTorch + **google/embeddinggemma-300m** (weights downloaded once at build time with `HF_TOKEN`,
-verified by SHA-256, plus a prebuilt NCO index). Use `-SkipEmbeddings` for a lean TF-IDF-only build.
+verified by SHA-256, plus prebuilt NCO and NIC indexes). Use `-SkipEmbeddings` for a lean TF-IDF-only build.
 
 ## Versioning (SemVer)
 
