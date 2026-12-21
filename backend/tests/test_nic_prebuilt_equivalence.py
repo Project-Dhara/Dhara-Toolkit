@@ -11,7 +11,7 @@ import pytest
 from app.services.classification import nco_matching as matching
 from app.services.classification.nco_pipeline import (
     _hierarchy_docs,
-    _index_content_hash,
+    _nic_vector_fingerprint,
     build_index,
     clear_index_cache,
 )
@@ -89,7 +89,7 @@ def test_prebuilt_vectors_match_live_encode(tmp_path, monkeypatch, standard_key)
         persist_prebuilt_occupation_embeddings,
     )
 
-    fingerprint = _index_content_hash(rows)
+    fingerprint = _nic_vector_fingerprint(rows)
     persist_prebuilt_occupation_embeddings(
         [doc["nco_code"] for doc in live["docs"]],
         live["embeddings"],
@@ -172,7 +172,7 @@ def test_suggest_matches_with_and_without_prebuilt(tmp_path, monkeypatch, standa
         persist_prebuilt_occupation_embeddings,
     )
 
-    fingerprint = _index_content_hash(rows)
+    fingerprint = _nic_vector_fingerprint(rows)
     persist_prebuilt_occupation_embeddings(
         [doc["nco_code"] for doc in live_index["docs"]],
         np.array(live_index["embeddings"], copy=True),

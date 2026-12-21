@@ -460,10 +460,20 @@ def _leaf_search_text(row) -> str:
     ]))
 
 
+def _prebuilt_vector_fingerprint(rows, cache_fingerprint: str, standard_key: str) -> str:
+    """NIC prebuilt acceptance uses catalogue vectors only. NCO keeps the cache stamp."""
+    from app.services.classification.nco_embedder import nic_standard_key
+
+    if nic_standard_key(standard_key):
+        return _nic_vector_fingerprint(rows)
+    return cache_fingerprint
+
+
 def build_index(rows, extra_aliases=None):
     """One search record per occupation, hierarchy attached to the record."""
     fingerprint = _index_content_hash(rows, extra_aliases)
     standard_key = _cache_standard_key()
+    vector_fingerprint = _prebuilt_vector_fingerprint(rows, fingerprint, standard_key)
     docs = []
     by_title = defaultdict(list)
     postings = defaultdict(list)
@@ -557,7 +567,7 @@ def build_index(rows, extra_aliases=None):
 
             prebuilt = load_prebuilt_occupation_embeddings(
                 doc_codes,
-                fingerprint=fingerprint,
+                fingerprint=vector_fingerprint,
                 standard_key=standard_key,
             )
             if prebuilt is not None:
@@ -587,7 +597,7 @@ def build_index(rows, extra_aliases=None):
                     embeddings,
                     titles=[str(d.get("title") or "") for d in docs],
                     standard_key=standard_key,
-                    fingerprint=fingerprint,
+                    fingerprint=vector_fingerprint,
                 )
             except Exception:
                 embeddings = None
@@ -610,7 +620,7 @@ def build_index(rows, extra_aliases=None):
         "standard_key": standard_key,
         "hierarchy": _pack_level_index(
             _hierarchy_docs(rows),
-            fingerprint=fingerprint,
+            fingerprint=vector_fingerprint,
             standard_key=standard_key,
         ),
     }
@@ -767,6 +777,85 @@ def _pack_level_index(docs, fingerprint=None, standard_key=None):
         "fingerprint": fingerprint,
         "standard_key": standard_key,
     }
+
+
+def _fingerprint_text(value) -> str:
+    """Treat missing and blank catalogue fields as the same empty value."""
+    if value is None:
+        return ""
+    return str(value).strip()
+
+
+def _nic_vector_fingerprint(rows) -> str:
+    """Canonical NIC stamp for saved leaf and hierarchy vectors.
+
+    Aliases and database row order are excluded. Both can change without
+    changing the encoded documents. The hash is computed from the rows
+    passed in, not copied from the installer file.
+    """
+    import hashlib
+    import json
+
+    from app.services.classification.nco_embedder import embedding_config_fingerprint
+
+    leaf_records = []
+    for row in rows or []:
+        if not isinstance(row, dict):
+            continue
+        code = _fingerprint_text(row.get("nco_code"))
+        title = _fingerprint_text(row.get("occupation_title"))
+        if not code or not title:
+            continue
+        leaf_records.append(
+            {
+                "code": code,
+                "title": title,
+                "division_code": _fingerprint_text(row.get("division_code")),
+                "division_title": _fingerprint_text(row.get("division_title")),
+                "subdivision_code": _fingerprint_text(row.get("subdivision_code")),
+                "subdivision_title": _fingerprint_text(row.get("subdivision_title")),
+                "group_code": _fingerprint_text(row.get("group_code")),
+                "group_title": _fingerprint_text(row.get("group_title")),
+                "family_code": _fingerprint_text(row.get("family_code")),
+                "family_title": _fingerprint_text(row.get("family_title")),
+                "search_text": _leaf_search_text(row),
+            }
+        )
+    leaf_records.sort(key=lambda item: (item["code"], item["title"], item["search_text"]))
+
+    hierarchy_records = []
+    for doc in _hierarchy_docs(rows):
+        stored = doc.get("row") or {}
+        hierarchy_records.append(
+            {
+                "key": f"{doc.get('level')}:{doc.get('code')}",
+                "level": _fingerprint_text(doc.get("level")),
+                "code": _fingerprint_text(doc.get("code")),
+                "search_text": _fingerprint_text(doc.get("search_text")),
+                "division_code": _fingerprint_text(stored.get("division_code")),
+                "division_title": _fingerprint_text(stored.get("division_title")),
+                "subdivision_code": _fingerprint_text(stored.get("subdivision_code")),
+                "subdivision_title": _fingerprint_text(stored.get("subdivision_title")),
+                "group_code": _fingerprint_text(stored.get("group_code")),
+                "group_title": _fingerprint_text(stored.get("group_title")),
+                "family_code": _fingerprint_text(stored.get("family_code")),
+                "family_title": _fingerprint_text(stored.get("family_title")),
+            }
+        )
+    hierarchy_records.sort(key=lambda item: item["key"])
+
+    payload = json.dumps(
+        {
+            "standard_key": _cache_standard_key(),
+            "embedding": embedding_config_fingerprint(),
+            "leaves": leaf_records,
+            "hierarchy": hierarchy_records,
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+        default=str,
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
 def _index_content_hash(rows, extra_aliases=None) -> str:

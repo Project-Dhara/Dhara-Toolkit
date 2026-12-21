@@ -34,7 +34,7 @@ from app.schemas.pdf import (
 )
 from app.services.jobs.enqueue import dispatch_extraction
 from app.services.jobs.ram_gate import ensure_enough_ram_for_pdf
-from app.services.jobs.pdf_review import persist_approved_and_group
+from app.services.jobs.persist_approved_gate import run_persist_approved
 from app.storage.upload_archive import archive_upload_bytes
 from app.workers.extraction_jobs import (
     _get_pdf_job,
@@ -733,14 +733,17 @@ async def pdf_persist_approved(
 
     creds = resolve_llm_credentials(request, user_email, db=db)
     data = body.model_dump()
+    protocol = request.headers.get(PROTOCOL_HEADER)
     try:
-        return persist_approved_and_group(
+        # Credentials and the review protocol are copied on the request.
+        # The worker opens its own DB session and sets LLM credentials itself.
+        return await run_persist_approved(
             job_id=job_id,
             user_email=user_email,
             credentials=creds,
             tables_overlay=data.get("tables"),
             approved_table_ids=data.get("approved_table_ids"),
-            protocol=request.headers.get(PROTOCOL_HEADER),
+            protocol=protocol,
         )
     except ReviewStoreUnavailable as e:
         raise HTTPException(503, str(e)) from e

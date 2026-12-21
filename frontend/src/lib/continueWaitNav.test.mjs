@@ -27,6 +27,10 @@ const persistGroupSrc = readFileSync(
   resolve(here, '../../../backend/app/services/jobs/pdf_review.py'),
   'utf8',
 )
+const persistGateSrc = readFileSync(
+  resolve(here, '../../../backend/app/services/jobs/persist_approved_gate.py'),
+  'utf8',
+)
 
 function startWait(flag) {
   markContinueWaitMounted(flag, false)
@@ -56,7 +60,10 @@ assert.match(reviewSrc, /continueWaitActiveRef/)
 assert.doesNotMatch(persistFetch, /AbortController/)
 assert.doesNotMatch(persistFetch, /signal:/)
 assert.doesNotMatch(reviewSrc, /persist-approved[\s\S]{0,400}abort\(/)
-assert.match(persistApprovedSrc, /return persist_approved_and_group\(/)
+assert.match(persistApprovedSrc, /await run_persist_approved\(/)
+assert.match(persistGateSrc, /asyncio\.to_thread\(_invoke, call_kwargs\)/)
+assert.match(persistGateSrc, /asyncio\.shield\(/)
+assert.match(persistGateSrc, /pdf_review\.persist_approved_and_group\(\*\*call_kwargs\)/)
 assert.match(persistGroupSrc, /def persist_approved_and_group/)
 
 // Stay on wait screen → Grouping.

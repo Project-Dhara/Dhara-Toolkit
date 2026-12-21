@@ -433,6 +433,45 @@ def test_dotted_non_abbrev_a_s_no_new_autofill_in_non_gate_batch():
             ) or matches["A.S."].get("kind") != "state abbrev"
 
 
+def test_numbered_state_labels_autofill_official_codes():
+    jammu = match_lgd_values(["10. Jammu & Kashmir"])["10. Jammu & Kashmir"]
+    assert jammu.get("entity_type") == "state"
+    assert str(jammu.get("code") or jammu.get("lgd_code")) == "1"
+    assert "Jammu And Kashmir" in str(jammu.get("title") or jammu.get("name_english") or "")
+    assert jammu["auto_fill"] is True
+    assert jammu.get("ambiguous") in (False, None)
+
+    andhra = match_lgd_values(["1. Andhra Pradesh"])["1. Andhra Pradesh"]
+    assert andhra.get("entity_type") == "state"
+    assert str(andhra.get("code") or andhra.get("lgd_code")) == "28"
+    assert andhra["auto_fill"] is True
+
+
+def test_historical_dadra_daman_names_autofill_merged_ut():
+    cases = [
+        "Dadra and Nagar Haveli",
+        "Dadra & Nagar Haveli",
+        "Daman and Diu",
+        "Daman & Diu",
+    ]
+    matches = match_lgd_values(cases)
+    for raw in cases:
+        assert raw in matches, raw
+        m = matches[raw]
+        assert m.get("entity_type") == "state", raw
+        assert str(m.get("code") or m.get("lgd_code")) == "38", raw
+        assert "Dadra And Nagar Haveli And Daman And Diu" in str(
+            m.get("title") or m.get("name_english") or ""
+        )
+        assert m["auto_fill"] is True, raw
+        assert m.get("ambiguous") in (False, None), raw
+
+
+def test_all_india_stays_unmatched():
+    matches = match_lgd_values(["All India"])
+    assert "All India" not in matches
+
+
 def test_kill_switch_disables_state_abbrev_autofill():
     from app.services.classification import lgd_aliases
 

@@ -18,7 +18,11 @@ from openpyxl.worksheet.datavalidation import DataValidation
 
 from app.services.ingestion import legacy_xls
 from app.services.ingestion.legacy_hindi_maps import chanakya_to_unicode, krutidev_to_unicode
-from app.services.ingestion.legacy_xls import LegacyXlsError, normalize_excel_upload
+from app.services.ingestion.legacy_xls import (
+    LegacyXlsError,
+    _xlsx_cached_map,
+    normalize_excel_upload,
+)
 from app.services.ingestion.wizard.extractor import TableExtractor
 
 _LABOUR = Path(
@@ -27,6 +31,7 @@ _LABOUR = Path(
 _TRANSPORT = Path(
     r"C:\Users\Sunny Rahul\Downloads\informationrequiredtransportlabourdeptt_\10.chap10(transport).xls"
 )
+_CHAP11_XLSX = Path(r"C:\Users\Sunny Rahul\Downloads\11.chap11 (1).xlsx")
 _KRUTI_PHRASE = "dkj[kkuksa dh la[;k"
 _CHANAKYA_PHRASE = "ÖæÚUÌ"
 
@@ -262,7 +267,12 @@ def test_xlsx_unsupported_relationship_skips_conversion():
     raw = _add_unsupported_relationship(_xlsx_bytes(build))
     name, data = normalize_excel_upload("unsafe.xlsx", raw)
     assert name == "unsafe.xlsx"
-    assert data == raw
+    assert data != raw
+    wb = openpyxl.load_workbook(io.BytesIO(data))
+    assert wb.active["A1"].value == krutidev_to_unicode(_KRUTI_PHRASE)
+    with zipfile.ZipFile(io.BytesIO(raw)) as orig, zipfile.ZipFile(io.BytesIO(data)) as new:
+        assert orig.read("customXml/item1.xml") == new.read("customXml/item1.xml")
+        assert orig.read("xl/_rels/workbook.xml.rels") == new.read("xl/_rels/workbook.xml.rels")
 
 
 def test_xlsx_image_package_skips_conversion():
@@ -274,14 +284,17 @@ def test_xlsx_image_package_skips_conversion():
     raw = _inject_zip_part(_xlsx_bytes(build), "xl/media/image1.png", b"fakepng")
     name, data = normalize_excel_upload("image.xlsx", raw)
     assert name == "image.xlsx"
-    assert data == raw
+    assert data != raw
+    wb = openpyxl.load_workbook(io.BytesIO(data))
+    assert wb.active["A1"].value == krutidev_to_unicode(_KRUTI_PHRASE)
+    with zipfile.ZipFile(io.BytesIO(raw)) as orig, zipfile.ZipFile(io.BytesIO(data)) as new:
+        assert orig.read("xl/media/image1.png") == new.read("xl/media/image1.png")
 
 
-def _assert_feature_preserved_or_original(raw: bytes, checker) -> None:
+def _assert_feature_preserved(raw: bytes, checker) -> None:
     name, data = normalize_excel_upload("features.xlsx", raw)
     assert name == "features.xlsx"
-    if data == raw:
-        return
+    assert data != raw
     checker(data)
     wb = openpyxl.load_workbook(io.BytesIO(data))
     assert wb.active["A1"].value == krutidev_to_unicode(_KRUTI_PHRASE)
@@ -311,7 +324,7 @@ def test_xlsx_chart_preserved_or_original():
             assert "drawing" in orig.read("xl/worksheets/_rels/sheet1.xml.rels").decode()
             assert "drawing" in new.read("xl/worksheets/_rels/sheet1.xml.rels").decode()
 
-    _assert_feature_preserved_or_original(raw, checker)
+    _assert_feature_preserved(raw, checker)
 
 
 def test_xlsx_conditional_formatting_preserved_or_original():
@@ -329,7 +342,7 @@ def test_xlsx_conditional_formatting_preserved_or_original():
         ranges = [str(item.sqref).replace("$", "").upper() for item in wb.active.conditional_formatting]
         assert ranges in (["B1"], ["B1:B1"])
 
-    _assert_feature_preserved_or_original(raw, checker)
+    _assert_feature_preserved(raw, checker)
 
 
 def test_xlsx_data_validation_preserved_or_original():
@@ -347,7 +360,7 @@ def test_xlsx_data_validation_preserved_or_original():
         wb = openpyxl.load_workbook(io.BytesIO(data))
         assert [str(dv.sqref) for dv in wb.active.data_validations.dataValidation] == ["B1:B2"]
 
-    _assert_feature_preserved_or_original(raw, checker)
+    _assert_feature_preserved(raw, checker)
 
 
 def test_xlsx_named_range_preserved_or_original():
@@ -365,7 +378,7 @@ def test_xlsx_named_range_preserved_or_original():
         assert "MyRange" in wb.defined_names
         assert wb.defined_names["MyRange"].attr_text == "Sheet!$B$1"
 
-    _assert_feature_preserved_or_original(raw, checker)
+    _assert_feature_preserved(raw, checker)
 
 
 def test_xlsx_external_link_preserved_or_original():
@@ -392,9 +405,10 @@ def test_xlsx_external_link_preserved_or_original():
 
     name, data = normalize_excel_upload("links.xlsx", raw)
     assert name == "links.xlsx"
-    if data == raw:
-        return
+    assert data != raw
     checker(data)
+    wb = openpyxl.load_workbook(io.BytesIO(data))
+    assert wb.active["A1"].value == krutidev_to_unicode(_KRUTI_PHRASE)
 
 
 def test_xlsx_formula_preserved_on_successful_conversion():
@@ -417,7 +431,7 @@ def test_xlsx_formula_preserved_on_successful_conversion():
     assert cached.active["B1"].value == original_cached.active["B1"].value
 
 
-def test_xlsx_cached_formula_values_block_unsafe_rewrite():
+def test_xlsx_cached_formula_values_are_kept_on_conversion():
     def build(wb):
         ws = wb.active
         ws["A1"] = 10
@@ -430,7 +444,12 @@ def test_xlsx_cached_formula_values_block_unsafe_rewrite():
     assert cached.active["B1"].value == 11
     name, data = normalize_excel_upload("cached.xlsx", raw)
     assert name == "cached.xlsx"
-    assert data == raw
+    assert data != raw
+    wb = openpyxl.load_workbook(io.BytesIO(data), data_only=False)
+    assert wb.active["B1"].value == "=A1+1"
+    assert wb.active["C1"].value == krutidev_to_unicode(_KRUTI_PHRASE)
+    converted_cached = openpyxl.load_workbook(io.BytesIO(data), data_only=True)
+    assert converted_cached.active["B1"].value == 11
 
 
 def test_xlsx_ordinary_extraction_matches_original():
@@ -467,8 +486,8 @@ def test_xlsx_mixed_extraction_keeps_unconverted_cells():
     assert converted.active["B2"].value == original.active["B2"].value
     assert converted.active["A1"].value == original.active["A1"].value
     assert converted.active["B1"].value == original.active["B1"].value
-    if data != raw:
-        assert converted.active["A2"].value == krutidev_to_unicode(_KRUTI_PHRASE)
+    assert data != raw
+    assert converted.active["A2"].value == krutidev_to_unicode(_KRUTI_PHRASE)
 
 
 @pytest.mark.skipif(not _LABOUR.is_file(), reason="labour sample .xls not on disk")
@@ -494,3 +513,111 @@ def test_transport_xls_chanakya_headers():
     ws = wb[wb.sheetnames[0]]
     assert "परिवहन" in str(ws["A1"].value or "")
     assert "वाहन" in str(ws["B4"].value or "")
+
+
+def _with_shared_strings(raw: bytes, shared: list[str], cells: dict[str, int]) -> bytes:
+    with zipfile.ZipFile(io.BytesIO(raw), "r") as zin:
+        sheet = zin.read("xl/worksheets/sheet1.xml").decode()
+        content_types = zin.read("[Content_Types].xml").decode()
+        rels = zin.read("xl/_rels/workbook.xml.rels").decode()
+    for coord, index in cells.items():
+        sheet = sheet.replace(
+            f'<c r="{coord}" s="1" t="inlineStr"><is><t>{shared[index]}</t></is></c>',
+            f'<c r="{coord}" s="1" t="s"><v>{index}</v></c>',
+        )
+        # Font style ids differ across cells; match any style attribute.
+        sheet = sheet.replace(
+            f'<c r="{coord}" t="inlineStr"><is><t>{shared[index]}</t></is></c>',
+            f'<c r="{coord}" t="s"><v>{index}</v></c>',
+        )
+    sst_items = "".join(f"<si><t>{text}</t></si>" for text in shared)
+    sst = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+        f'count="{len(cells)}" uniqueCount="{len(shared)}">{sst_items}</sst>'
+    )
+    if "sharedStrings" not in content_types:
+        content_types = content_types.replace(
+            "</Types>",
+            '<Override PartName="/xl/sharedStrings.xml" '
+            'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>'
+            "</Types>",
+        )
+    if "sharedStrings" not in rels:
+        rels = rels.replace(
+            "</Relationships>",
+            '<Relationship Id="rIdSharedStrings" '
+            'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" '
+            'Target="sharedStrings.xml"/></Relationships>',
+        )
+    updated = _replace_zip_part(raw, "xl/worksheets/sheet1.xml", sheet.encode())
+    updated = _replace_zip_part(updated, "[Content_Types].xml", content_types.encode())
+    updated = _replace_zip_part(updated, "xl/_rels/workbook.xml.rels", rels.encode())
+    return _inject_zip_part(updated, "xl/sharedStrings.xml", sst.encode())
+
+
+def test_xlsx_shared_string_splits_when_fonts_differ():
+    def build(wb):
+        ws = wb.active
+        ws["A1"] = _KRUTI_PHRASE
+        ws["A1"].font = Font(name="Kruti Dev 010")
+        ws["B1"] = _KRUTI_PHRASE
+        ws["B1"].font = Font(name="Calibri")
+
+    raw = _with_shared_strings(_xlsx_bytes(build), [_KRUTI_PHRASE], {"A1": 0, "B1": 0})
+    original = openpyxl.load_workbook(io.BytesIO(raw))
+    assert original.active["A1"].value == _KRUTI_PHRASE
+    assert original.active["B1"].value == _KRUTI_PHRASE
+    _name, data = normalize_excel_upload("shared.xlsx", raw)
+    assert data != raw
+    wb = openpyxl.load_workbook(io.BytesIO(data))
+    assert wb.active["A1"].value == krutidev_to_unicode(_KRUTI_PHRASE)
+    assert wb.active["B1"].value == _KRUTI_PHRASE
+
+
+def test_xlsx_extra_metadata_part_does_not_block_conversion():
+    def build(wb):
+        ws = wb.active
+        ws["A1"] = _KRUTI_PHRASE
+        ws["A1"].font = Font(name="Kruti Dev 010")
+
+    raw = _inject_zip_part(_xlsx_bytes(build), "xl/metadata", b"google-metadata")
+    with zipfile.ZipFile(io.BytesIO(raw), "r") as zin:
+        content_types = zin.read("[Content_Types].xml").decode()
+        rels = zin.read("xl/_rels/workbook.xml.rels").decode()
+    content_types = content_types.replace(
+        "</Types>",
+        '<Override PartName="/xl/metadata" ContentType="application/binary"/></Types>',
+    )
+    rels = rels.replace(
+        "</Relationships>",
+        '<Relationship Id="rIdMetadata" '
+        'Type="http://customschemas.google.com/relationships/workbookmetadata" '
+        'Target="metadata"/></Relationships>',
+    )
+    raw = _replace_zip_part(raw, "[Content_Types].xml", content_types.encode())
+    raw = _replace_zip_part(raw, "xl/_rels/workbook.xml.rels", rels.encode())
+    _name, data = normalize_excel_upload("metadata.xlsx", raw)
+    assert data != raw
+    wb = openpyxl.load_workbook(io.BytesIO(data))
+    assert wb.active["A1"].value == krutidev_to_unicode(_KRUTI_PHRASE)
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        assert archive.read("xl/metadata") == b"google-metadata"
+
+
+@pytest.mark.skipif(not _CHAP11_XLSX.is_file(), reason="chap11 sample .xlsx not on disk")
+def test_chap11_xlsx_converts_unicode_and_keeps_caches():
+    raw = _CHAP11_XLSX.read_bytes()
+    name, data = normalize_excel_upload(_CHAP11_XLSX.name, raw)
+    assert name == _CHAP11_XLSX.name
+    assert data != raw
+    wb = openpyxl.load_workbook(io.BytesIO(data), rich_text=True)
+    assert "शिक्षा" in str(wb["11.1"]["A1"].value or "")
+    assert str(wb["11.1"]["A3"].value or "") == "वर्ष"
+    assert str(wb["11.1"]["B3"].value or "") == "कुल जनसंख्या"
+    assert wb["11.1"]["H1"].value == "XI. EDUCATION"
+    assert _xlsx_cached_map(raw) == _xlsx_cached_map(data)
+    with zipfile.ZipFile(io.BytesIO(raw)) as orig, zipfile.ZipFile(io.BytesIO(data)) as new:
+        assert orig.read("xl/metadata") == new.read("xl/metadata")
+        assert orig.read("xl/calcChain.xml") == new.read("xl/calcChain.xml")
+        assert orig.read("xl/styles.xml") == new.read("xl/styles.xml")

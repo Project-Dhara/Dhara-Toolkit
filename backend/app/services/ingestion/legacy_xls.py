@@ -1,7 +1,7 @@
 """Upload-time normalize: legacy Hindi fonts → Unicode (font-aware).
 
-``.xls`` is rewritten as Unicode ``.xlsx``. ``.xlsx`` is rewritten only when
-Kruti Dev or Chanakya runs can be converted without dropping workbook features.
+``.xls`` is rewritten as Unicode ``.xlsx``. ``.xlsx`` keeps the original package
+and rewrites only Kruti Dev or Chanakya text.
 Does not change Excel extraction. Call before dispatch_extraction so the
 existing openpyxl pipeline receives a normal workbook.
 """
@@ -12,7 +12,6 @@ import io
 import logging
 import posixpath
 import re
-import warnings
 import zipfile
 from copy import copy
 from dataclasses import dataclass, field
@@ -454,13 +453,6 @@ _XLSX_FEATURE_REL_TYPES = frozenset(
         "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink",
     }
 )
-_XLSX_LOAD_WARNINGS = (
-    "drawingml support is incomplete",
-    "unable to read chart",
-    "pillow not installed",
-    "will be removed because it cannot be read",
-    "image format is not supported",
-)
 _XLSX_UNSAFE_DRAWING_TAGS = frozenset({"pic", "sp", "cxnsp", "contentpart", "grpsp"})
 
 
@@ -873,31 +865,277 @@ def _xlsx_features_preserved(original: bytes, rewritten: bytes) -> bool:
     return True
 
 
+_SSML_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+_REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+_XML_SPACE = "{http://www.w3.org/XML/1998/namespace}space"
+
+
+def _xlsx_skip(filename: str, content: bytes, reason: str) -> tuple[str, bytes]:
+    logger.info("legacy_xlsx_normalize skipped original=%r reason=%s", filename, reason)
+    return filename, content
+
+
+def _xlsx_qn(tag: str) -> str:
+    return f"{{{_SSML_NS}}}{tag}"
+
+
+def _xlsx_register_namespaces(xml_bytes: bytes) -> None:
+    for _event, (prefix, uri) in ET.iterparse(io.BytesIO(xml_bytes), events=("start-ns",)):
+        ET.register_namespace(prefix, uri)
+
+
+def _xlsx_serialize_xml(root: ET.Element, original: bytes) -> bytes:
+    _xlsx_register_namespaces(original)
+    payload = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+    original_decl = original.split(b"?>", 1)[0] if original.startswith(b"<?xml") else b""
+    if b"standalone" in original_decl and b"standalone" not in payload.split(b"?>", 1)[0]:
+        payload = payload.replace(b"?>", b' standalone="yes"?>', 1)
+    return payload
+
+
+def _xlsx_zip_name(archive: zipfile.ZipFile, wanted: str) -> Optional[str]:
+    wanted_norm = wanted.replace("\\", "/").lower()
+    for name in archive.namelist():
+        if name.replace("\\", "/").lower() == wanted_norm:
+            return name
+    return None
+
+
+def _xlsx_sheet_paths(archive: zipfile.ZipFile) -> dict[str, str]:
+    workbook_name = _xlsx_zip_name(archive, "xl/workbook.xml")
+    rels_name = _xlsx_zip_name(archive, "xl/_rels/workbook.xml.rels")
+    if not workbook_name or not rels_name:
+        raise ValueError("workbook relationships missing")
+    rels_root = ET.fromstring(archive.read(rels_name))
+    targets: dict[str, str] = {}
+    for node in rels_root:
+        if _xml_local(node.tag) != "relationship":
+            continue
+        rel_id = node.attrib.get("Id") or ""
+        target = (node.attrib.get("Target") or "").replace("\\", "/")
+        if not rel_id or not target:
+            continue
+        if target.startswith("/"):
+            resolved = target.lstrip("/")
+        else:
+            resolved = posixpath.normpath(posixpath.join("xl", target)).replace("\\", "/")
+        targets[rel_id] = resolved
+    workbook_root = ET.fromstring(archive.read(workbook_name))
+    paths: dict[str, str] = {}
+    for node in workbook_root.iter():
+        if _xml_local(node.tag) != "sheet":
+            continue
+        title = node.attrib.get("name") or ""
+        rel_id = node.attrib.get(f"{{{_REL_NS}}}id") or node.attrib.get("id") or ""
+        path = targets.get(rel_id)
+        zip_name = _xlsx_zip_name(archive, path) if path else None
+        if title and zip_name:
+            paths[title] = zip_name
+    if not paths:
+        raise ValueError("worksheet paths missing")
+    return paths
+
+
+def _xlsx_cell_map(sheet_root: ET.Element) -> dict[str, ET.Element]:
+    found: dict[str, ET.Element] = {}
+    for node in sheet_root.iter():
+        if _xml_local(node.tag) == "c" and node.attrib.get("r"):
+            found[node.attrib["r"]] = node
+    return found
+
+
+def _xlsx_child(node: ET.Element, tag: str) -> Optional[ET.Element]:
+    for child in node:
+        if _xml_local(child.tag) == tag:
+            return child
+    return None
+
+
+def _xlsx_text_nodes(container: ET.Element) -> list[ET.Element]:
+    runs = [child for child in container if _xml_local(child.tag) == "r"]
+    if runs:
+        nodes = []
+        for run in runs:
+            text_node = _xlsx_child(run, "t")
+            if text_node is None:
+                raise ValueError("rich-text run missing text")
+            nodes.append(text_node)
+        return nodes
+    text_node = _xlsx_child(container, "t")
+    if text_node is None:
+        raise ValueError("string container missing text")
+    return [text_node]
+
+
+def _xlsx_set_text_node(node: ET.Element, text: str) -> None:
+    node.text = text
+    if text[:1].isspace() or text[-1:].isspace():
+        node.set(_XML_SPACE, "preserve")
+
+
+def _xlsx_apply_converted_text(container: ET.Element, value: Any) -> None:
+    nodes = _xlsx_text_nodes(container)
+    if isinstance(value, CellRichText):
+        texts = [run.text if isinstance(run, TextBlock) else str(run) for run in value]
+    else:
+        texts = ["" if value is None else str(value)]
+    if len(nodes) != len(texts):
+        raise ValueError("rich-text run count mismatch")
+    for node, text in zip(nodes, texts):
+        _xlsx_set_text_node(node, text or "")
+
+
+def _xlsx_clone(node: ET.Element) -> ET.Element:
+    return ET.fromstring(ET.tostring(node, encoding="utf-8"))
+
+
+def _xlsx_rewrite_zip(content: bytes, replacements: dict[str, bytes]) -> bytes:
+    out = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(content), "r") as zin, zipfile.ZipFile(out, "w") as zout:
+        for info in zin.infolist():
+            payload = replacements.get(info.filename, zin.read(info.filename))
+            zout.writestr(info, payload)
+    return out.getvalue()
+
+
+def _xlsx_converted_payload(value: Any) -> tuple[Any, ...]:
+    if isinstance(value, CellRichText):
+        return ("rich", tuple(_xlsx_run_signature(value)))
+    return ("plain", "" if value is None else str(value))
+
+
+def _xlsx_patch_converted_text(content: bytes, wb: openpyxl.Workbook, converted_refs: set[tuple[str, str]]) -> bytes:
+    with zipfile.ZipFile(io.BytesIO(content), "r") as archive:
+        sheet_paths = _xlsx_sheet_paths(archive)
+        replacements: dict[str, bytes] = {}
+        sheet_roots: dict[str, ET.Element] = {}
+        sheet_originals: dict[str, bytes] = {}
+        sheet_cells: dict[str, dict[str, ET.Element]] = {}
+        for title, zip_name in sheet_paths.items():
+            original_xml = archive.read(zip_name)
+            root = ET.fromstring(original_xml)
+            sheet_roots[title] = root
+            sheet_originals[title] = original_xml
+            sheet_cells[title] = _xlsx_cell_map(root)
+
+        sst_name = _xlsx_zip_name(archive, "xl/sharedStrings.xml")
+        sst_original = archive.read(sst_name) if sst_name else None
+        sst_root = ET.fromstring(sst_original) if sst_original is not None else None
+        sst_items = [child for child in list(sst_root) if _xml_local(child.tag) == "si"] if sst_root is not None else []
+
+        sst_users: dict[int, list[tuple[str, str]]] = {}
+        for title, cells in sheet_cells.items():
+            for coord, cell_node in cells.items():
+                if (cell_node.attrib.get("t") or "") != "s":
+                    continue
+                value_node = _xlsx_child(cell_node, "v")
+                if value_node is None or value_node.text is None:
+                    continue
+                sst_users.setdefault(int(value_node.text), []).append((title, coord))
+
+        converted_by_sst: dict[int, list[tuple[str, str]]] = {}
+        inline_converted: list[tuple[str, str]] = []
+        for title, coord in converted_refs:
+            cell_node = sheet_cells.get(title, {}).get(coord)
+            if cell_node is None:
+                raise ValueError(f"converted cell missing from sheet xml: {title}!{coord}")
+            cell_type = cell_node.attrib.get("t") or ""
+            if cell_type == "s":
+                value_node = _xlsx_child(cell_node, "v")
+                if value_node is None or value_node.text is None:
+                    raise ValueError(f"shared-string index missing: {title}!{coord}")
+                converted_by_sst.setdefault(int(value_node.text), []).append((title, coord))
+            elif cell_type == "inlineStr":
+                inline_converted.append((title, coord))
+            else:
+                raise ValueError(f"unsupported converted cell type {cell_type!r}: {title}!{coord}")
+
+        sst_changed = False
+        sheets_changed: set[str] = set()
+
+        for sst_index, converted_cells in converted_by_sst.items():
+            if sst_root is None or sst_index < 0 or sst_index >= len(sst_items):
+                raise ValueError(f"shared string {sst_index} missing")
+            users = sst_users.get(sst_index, [])
+            payloads = {
+                _xlsx_converted_payload(wb[title][coord].value) for title, coord in converted_cells
+            }
+            all_users_converted = len(users) == len(converted_cells) and set(users) == set(converted_cells)
+            if all_users_converted and len(payloads) == 1:
+                sample_title, sample_coord = converted_cells[0]
+                _xlsx_apply_converted_text(sst_items[sst_index], wb[sample_title][sample_coord].value)
+                sst_changed = True
+                continue
+
+            payload_to_index: dict[tuple[Any, ...], int] = {}
+            for title, coord in converted_cells:
+                payload = _xlsx_converted_payload(wb[title][coord].value)
+                new_index = payload_to_index.get(payload)
+                if new_index is None:
+                    cloned = _xlsx_clone(sst_items[sst_index])
+                    _xlsx_apply_converted_text(cloned, wb[title][coord].value)
+                    sst_root.append(cloned)
+                    sst_items.append(cloned)
+                    new_index = len(sst_items) - 1
+                    payload_to_index[payload] = new_index
+                    sst_changed = True
+                value_node = _xlsx_child(sheet_cells[title][coord], "v")
+                if value_node is None:
+                    raise ValueError(f"shared-string index missing: {title}!{coord}")
+                value_node.text = str(new_index)
+                sheets_changed.add(title)
+
+        for title, coord in inline_converted:
+            inline = _xlsx_child(sheet_cells[title][coord], "is")
+            if inline is None:
+                raise ValueError(f"inline string missing: {title}!{coord}")
+            _xlsx_apply_converted_text(inline, wb[title][coord].value)
+            sheets_changed.add(title)
+
+        if sst_changed and sst_root is not None and sst_name and sst_original is not None:
+            unique_count = len([child for child in sst_root if _xml_local(child.tag) == "si"])
+            sst_root.set("uniqueCount", str(unique_count))
+            replacements[sst_name] = _xlsx_serialize_xml(sst_root, sst_original)
+        for title in sheets_changed:
+            replacements[sheet_paths[title]] = _xlsx_serialize_xml(sheet_roots[title], sheet_originals[title])
+
+    if not replacements:
+        raise ValueError("no xlsx text parts were rewritten")
+    return _xlsx_rewrite_zip(content, replacements), set(replacements)
+
+
+def _xlsx_untouched_parts_match(original: bytes, rewritten: bytes, changed_names: set[str]) -> bool:
+    with zipfile.ZipFile(io.BytesIO(original), "r") as orig, zipfile.ZipFile(io.BytesIO(rewritten), "r") as new:
+        if set(orig.namelist()) != set(new.namelist()):
+            return False
+        changed = {name.replace("\\", "/").lower() for name in changed_names}
+        for name in orig.namelist():
+            if name.replace("\\", "/").lower() in changed:
+                continue
+            if orig.read(name) != new.read(name):
+                return False
+    return True
+
+
 def _normalize_xlsx_upload(filename: str, content: bytes) -> tuple[str, bytes]:
     if not content:
         return filename, content
     unsafe = _xlsx_package_unsafe_reason(content)
     # Unreadable packages stay on today's later extract path.
     if unsafe == "not-zip" or unsafe == "missing-workbook":
-        return filename, content
+        return _xlsx_skip(filename, content, unsafe)
 
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        wb = openpyxl.load_workbook(
-            io.BytesIO(content),
-            rich_text=True,
-            keep_links=True,
-            data_only=False,
-        )
-    for warning in caught:
-        message = str(warning.message).lower()
-        if any(marker in message for marker in _XLSX_LOAD_WARNINGS):
-            return filename, content
+    wb = openpyxl.load_workbook(
+        io.BytesIO(content),
+        rich_text=True,
+        keep_links=True,
+        data_only=False,
+    )
 
     with zipfile.ZipFile(io.BytesIO(content)) as archive:
         package_rich = _xlsx_package_has_rich_text(archive)
     if package_rich and not _xlsx_loaded_has_rich_text(wb):
-        return filename, content
+        return _xlsx_skip(filename, content, "rich-text-unreadable")
 
     converted_refs: set[tuple[str, str]] = set()
     for ws in wb.worksheets:
@@ -907,8 +1145,6 @@ def _normalize_xlsx_upload(filename: str, content: bytes) -> tuple[str, bytes]:
                     converted_refs.add((ws.title, cell.coordinate))
 
     if not converted_refs:
-        return filename, content
-    if unsafe:
         return filename, content
 
     unconverted = _xlsx_snapshot_unconverted(wb, converted_refs)
@@ -924,24 +1160,23 @@ def _normalize_xlsx_upload(filename: str, content: bytes) -> tuple[str, bytes]:
         if (ws.title, cell.coordinate) in converted_refs
     }
 
-    buf = io.BytesIO()
-    wb.save(buf)
-    rewritten = buf.getvalue()
-
+    rewritten, changed_names = _xlsx_patch_converted_text(content, wb, converted_refs)
+    if not _xlsx_untouched_parts_match(content, rewritten, changed_names):
+        return _xlsx_skip(filename, content, "untouched-part-changed")
     if not _xlsx_features_preserved(content, rewritten):
-        return filename, content
-    # Reload the pre-save converted workbook state from the rewritten bytes.
+        return _xlsx_skip(filename, content, "preservation-failed")
+
     check_wb = openpyxl.load_workbook(
         io.BytesIO(rewritten), rich_text=True, keep_links=True, data_only=False
     )
     for ref, (text, runs, was_rich) in expected_converted.items():
         cell = check_wb[ref[0]][ref[1]]
         if _xlsx_plain_text(cell.value) != text:
-            return filename, content
+            return _xlsx_skip(filename, content, f"converted-mismatch:{ref[0]}!{ref[1]}")
         if was_rich and not isinstance(cell.value, CellRichText):
-            return filename, content
+            return _xlsx_skip(filename, content, f"rich-text-lost:{ref[0]}!{ref[1]}")
         if was_rich and _xlsx_run_signature(cell.value) != runs:
-            return filename, content
+            return _xlsx_skip(filename, content, f"rich-text-mismatch:{ref[0]}!{ref[1]}")
     for ref, expected in unconverted.items():
         cell = check_wb[ref[0]][ref[1]]
         got = (
@@ -951,7 +1186,7 @@ def _normalize_xlsx_upload(filename: str, content: bytes) -> tuple[str, bytes]:
             _xlsx_run_signature(cell.value),
         )
         if got != expected:
-            return filename, content
+            return _xlsx_skip(filename, content, f"unconverted-mismatch:{ref[0]}!{ref[1]}")
 
     logger.info(
         "legacy_xlsx_normalize original=%r sha256=%s converted=%d",
