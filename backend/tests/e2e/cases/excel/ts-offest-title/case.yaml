@@ -2,8 +2,9 @@ id: ts-offest-title
 scenario: excel
 input: TS_Offest Title.xlsx
 upload_type: excel
-status: smoke
+status: verified
 source: Team functional-testing folder (DHARA Toolkit Functional testing data); synthetic edge case
+expected: offest_title.zip
 expect:
   tables: 1
   shapes:

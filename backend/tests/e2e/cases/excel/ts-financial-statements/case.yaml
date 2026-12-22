@@ -2,8 +2,9 @@ id: ts-financial-statements
 scenario: excel
 input: TS_Financial Statements.xlsx
 upload_type: excel
-status: smoke
+status: verified
 source: Team functional-testing folder (DHARA Toolkit Functional testing data); synthetic edge case
+expected: financial_statements.zip
 expect:
   tables: 1
   shapes:

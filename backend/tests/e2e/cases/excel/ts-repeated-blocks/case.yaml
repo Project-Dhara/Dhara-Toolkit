@@ -2,8 +2,9 @@ id: ts-repeated-blocks
 scenario: excel
 input: TS_Repeated Blocks.xlsx
 upload_type: excel
-status: smoke
+status: verified
 source: Team functional-testing folder (DHARA Toolkit Functional testing data); synthetic edge case
+expected: repeated_blocks.zip
 expect:
   tables: 3
   shapes:

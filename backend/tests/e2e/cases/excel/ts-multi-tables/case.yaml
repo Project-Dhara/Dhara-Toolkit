@@ -2,8 +2,9 @@ id: ts-multi-tables
 scenario: excel
 input: TS_Multi Tables.xlsx
 upload_type: excel
-status: smoke
+status: verified
 source: Team functional-testing folder (DHARA Toolkit Functional testing data); synthetic edge case
+expected: multi_tables.zip
 expect:
   tables: 3
   shapes:

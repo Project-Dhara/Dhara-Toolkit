@@ -2,8 +2,9 @@ id: ts-threelevel-headers
 scenario: excel
 input: TS_Threelevel headers.xlsx
 upload_type: excel
-status: smoke
+status: verified
 source: Team functional-testing folder (DHARA Toolkit Functional testing data); synthetic edge case
+expected: threelevel_header.zip
 expect:
   tables: 1
   shapes:

@@ -2,8 +2,9 @@ id: ts-timetable-blocks
 scenario: excel
 input: TS_Timetable Blocks.xlsx
 upload_type: excel
-status: smoke
+status: verified
 source: Team functional-testing folder (DHARA Toolkit Functional testing data); synthetic edge case
+expected: timetable_blocks.zip
 expect:
   tables: 1
   shapes:
