@@ -163,7 +163,7 @@ def case_params(cases: list[Case]) -> list:
 
 # A case's time budget is BUDGET_FACTOR times its measured run, and never
 # under BUDGET_FLOOR_S, so CI noise on small cases cannot fail the suite.
-BUDGET_FACTOR = 2.5
+BUDGET_FACTOR = 2.0
 BUDGET_FLOOR_S = 20
 
 

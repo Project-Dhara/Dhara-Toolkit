@@ -3,7 +3,7 @@ scenario: pdf
 input: 12.pdf
 upload_type: pdf
 status: snapshot
-budget_s: 118
+budget_s: 83
 source: Team functional-testing folder (DHARA Toolkit Functional testing data); Delhi CRS annual report 2012
 expected: expected.zip
 known_issues:

@@ -141,7 +141,7 @@ must still cover everything the full file exercises:
 Every case has a `budget_s`: how long it may take from upload to the
 downloaded catalogue ZIP. `test_case_within_budget` fails when a case goes
 over, so a change that makes extraction slower shows up in its PR (the timing
-of each run is in `.e2e-observed/<case_id>.timing.json`). A budget is 2.5× a
+of each run is in `.e2e-observed/<case_id>.timing.json`). A budget is 2× a
 measured run and at least 20 s (`BUDGET_FACTOR`, `BUDGET_FLOOR_S` in
 `harness/cases.py`), so CI noise does not fail small cases. To set or reset
 budgets after an intended change (say why in the PR):
