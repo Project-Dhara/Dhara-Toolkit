@@ -1,0 +1,16 @@
+id: ts-indented-hierarchy-blocks
+scenario: excel
+input: TS_Indented Hierarchy Blocks.xlsx
+upload_type: excel
+status: verified
+budget_s: 20
+source: Team functional-testing folder (DHARA Toolkit Functional testing data); synthetic edge case
+expected: indented_hierarchy_block.zip
+expect:
+  tables: 1
+  shapes:
+  - - 12
+    - 5
+known_issues:
+- 'Team testing verdict (Dec 2026): structure and cell content incorrect (indent levels flattened). Shape
+  asserted; hierarchy not asserted.'

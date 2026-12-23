@@ -14,6 +14,9 @@ import sys  # noqa: E402
 
 import pytest  # noqa: E402
 
+# Postgres fixtures (pg_url, pg_engine, pg_user) for integration/ and e2e/.
+pytest_plugins = ["tests.support.postgres"]
+
 _NCO_MATCHING = "app.services.classification.nco_matching"
 
 

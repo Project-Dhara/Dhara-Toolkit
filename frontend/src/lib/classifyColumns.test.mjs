@@ -27,7 +27,7 @@ import {
 
 const here = dirname(fileURLToPath(import.meta.url))
 const fixture = JSON.parse(readFileSync(
-  resolve(here, '../../../backend/tests/fixtures/classify_header_rules.json'),
+  resolve(here, '../../../backend/tests/fixtures/classification/classify_header_rules.json'),
   'utf8',
 ))
 

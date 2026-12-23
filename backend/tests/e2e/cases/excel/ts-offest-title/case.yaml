@@ -1,0 +1,16 @@
+id: ts-offest-title
+scenario: excel
+input: TS_Offest Title.xlsx
+upload_type: excel
+status: verified
+budget_s: 20
+source: Team functional-testing folder (DHARA Toolkit Functional testing data); synthetic edge case
+expected: offest_title.zip
+expect:
+  tables: 1
+  shapes:
+  - - 15
+    - 5
+known_issues:
+- 'Team testing verdict (Dec 2026): cell content partially correct; a $ sign is missing in one column
+  (not asserted).'

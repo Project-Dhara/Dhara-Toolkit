@@ -1,0 +1,16 @@
+id: ts-rowspan-merges
+scenario: excel
+input: TS_RowSpan Merges.xlsx
+upload_type: excel
+status: verified
+budget_s: 20
+source: Team functional-testing folder (DHARA Toolkit Functional testing data); synthetic edge case
+expected: rowspan_merge.zip
+expect:
+  tables: 1
+  shapes:
+  - - 14
+    - 6
+known_issues:
+- 'Team testing verdict (Dec 2026): cell content partially correct; merged row labels change format (not
+  asserted).'

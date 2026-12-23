@@ -1,0 +1,10 @@
+id: ts-report-banner-form
+scenario: excel
+input: TS_Report Banner Form.xlsx
+upload_type: excel
+status: smoke
+budget_s: 20
+source: Team functional-testing folder (DHARA Toolkit Functional testing data); synthetic edge case
+known_issues:
+- 'Team testing verdict (Dec 2026): structure and row count incorrect. Re-run Dec 2026 gives a 2-row banner
+  table plus a 6-row audit table; the right split is a team decision, so nothing is asserted yet.'

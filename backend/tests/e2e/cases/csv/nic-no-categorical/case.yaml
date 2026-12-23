@@ -1,0 +1,9 @@
+id: nic-no-categorical
+scenario: csv
+input: NIC_Test_No_Categorical_Variables.csv
+upload_type: csv
+status: smoke
+budget_s: 20
+source: Team functional-testing folder (DHARA Toolkit Functional testing data)
+checks:
+- csv_fidelity

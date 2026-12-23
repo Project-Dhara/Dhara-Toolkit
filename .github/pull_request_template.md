@@ -16,7 +16,7 @@ Closes #
 ## Definition of Done
 
 - [ ] A test covers this change. For a bug fix, the test fails before the fix and passes after it.
-- [ ] Any file that triggered a bug is added under `backend/tests/fixtures/` with its expected output.
+- [ ] Any file that triggered a bug is added as a test input with its expected output: an e2e case under `backend/tests/e2e/cases/`, or a fixture under `backend/tests/fixtures/` for a unit test.
 - [ ] CI (`ci-gate`) is green.
 - [ ] No test was deleted, skipped or marked `xfail` to get CI green. If one was, say which and why, and link a ticket:
 - [ ] UI change: before/after screenshots attached below.

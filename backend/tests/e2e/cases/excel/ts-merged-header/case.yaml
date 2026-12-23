@@ -1,0 +1,13 @@
+id: ts-merged-header
+scenario: excel
+input: TS_Merged Header.xlsx
+upload_type: excel
+status: verified
+budget_s: 20
+source: Team functional-testing folder (DHARA Toolkit Functional testing data); synthetic edge case
+expected: merged_header.zip
+expect:
+  tables: 1
+  shapes:
+  - - 5
+    - 9

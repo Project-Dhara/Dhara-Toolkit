@@ -1,0 +1,10 @@
+id: d12-d18
+scenario: excel
+input: "Infant & Mother Death D12-D18-Final.xlsx"
+upload_type: excel
+status: verified
+budget_s: 20
+source: Team functional-testing folder (DHARA Toolkit Functional testing data)
+expected: d12-d18.zip
+known_issues:
+  - Code/Definition columns are not compared.

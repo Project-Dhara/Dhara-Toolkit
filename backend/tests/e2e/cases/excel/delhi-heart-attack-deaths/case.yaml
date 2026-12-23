@@ -1,0 +1,8 @@
+id: delhi-heart-attack-deaths
+scenario: excel
+input: DEATHS_IN_DELHI_DUE_TO_HEART_ATTACK_2001-2013.xlsx
+upload_type: excel
+status: verified
+budget_s: 20
+source: Team functional-testing folder (DHARA Toolkit Functional testing data)
+expected: death_delhi_heart_attack.zip

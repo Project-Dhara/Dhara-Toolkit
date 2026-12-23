@@ -1,0 +1,10 @@
+id: 8rate
+scenario: excel
+input: "8Rate.xlsx"
+upload_type: excel
+status: verified
+budget_s: 20
+source: Team functional-testing folder (DHARA Toolkit Functional testing data)
+expected: expected.zip
+known_issues:
+  - Code/Definition columns are not compared.

@@ -1,0 +1,8 @@
+id: towns-vital-statistics
+scenario: excel
+input: VITAL_STATISTICS_FOR_TOWNS_WITH_POPULATION_30000_AND_ABOVE.xlsx
+upload_type: excel
+status: verified
+budget_s: 20
+source: Team functional-testing folder (DHARA Toolkit Functional testing data)
+expected: vital_statics_for_towns_with_pop_30000_and_above.zip
