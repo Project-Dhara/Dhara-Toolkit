@@ -24,6 +24,14 @@ def test_every_case_yaml_is_valid():
             assert case.expected_path.is_file(), f"{case.id}: missing {case.expected}"
 
 
+def test_every_case_has_a_time_budget():
+    missing = [c.id for c in all_cases() if not c.budget_s]
+    assert not missing, (
+        f"cases without budget_s: {missing}; record them with DHARA_E2E_RECORD_BUDGETS=1 "
+        "(tests/e2e/README.md)"
+    )
+
+
 def test_no_orphan_files_in_case_folders():
     cases = {c.folder: c for c in all_cases()}
     orphans = []

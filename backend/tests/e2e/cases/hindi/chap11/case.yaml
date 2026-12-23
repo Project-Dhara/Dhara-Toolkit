@@ -3,6 +3,7 @@ scenario: hindi
 input: 11.chap11.xlsx
 upload_type: excel
 status: known_fail
+budget_s: 20
 source: Team functional-testing folder (DHARA Toolkit Functional testing data); legacy Hindi fonts
 checks:
 - hindi_converted

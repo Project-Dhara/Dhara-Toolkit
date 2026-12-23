@@ -3,6 +3,7 @@ scenario: csv
 input: NIC_Matching_Test_Dataset_No_Codes (1).csv
 upload_type: csv
 status: smoke
+budget_s: 20
 source: Team functional-testing folder (DHARA Toolkit Functional testing data)
 checks:
 - csv_fidelity

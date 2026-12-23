@@ -3,5 +3,6 @@ scenario: excel
 input: Still Birth Table-2024.xlsx
 upload_type: excel
 status: verified
+budget_s: 20
 source: Team functional-testing folder (DHARA Toolkit Functional testing data)
 expected: still_birth_2024.zip

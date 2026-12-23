@@ -3,5 +3,6 @@ scenario: pdf
 input: testing-2.pdf
 upload_type: pdf
 status: verified
+budget_s: 31
 expected: testing-2.zip
 source: Team functional-testing folder (DHARA Toolkit Functional testing data)

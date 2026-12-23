@@ -3,6 +3,7 @@ scenario: excel
 input: TS_Indented Hierarchy Blocks.xlsx
 upload_type: excel
 status: verified
+budget_s: 20
 source: Team functional-testing folder (DHARA Toolkit Functional testing data); synthetic edge case
 expected: indented_hierarchy_block.zip
 expect:

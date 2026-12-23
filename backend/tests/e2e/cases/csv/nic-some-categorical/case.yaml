@@ -3,6 +3,7 @@ scenario: csv
 input: NIC_Test_Some_Categorical_Variables.csv
 upload_type: csv
 status: snapshot
+budget_s: 20
 source: Team functional-testing folder (DHARA Toolkit Functional testing data)
 expected: expected.zip
 checks: [csv_fidelity]

@@ -75,6 +75,8 @@ class FlowResult:
     zip_bytes: bytes = b""
     llm_autofill_skipped: bool = True
     notes: list[str] = field(default_factory=list)
+    extraction_s: float = 0.0  # upload until extraction finished
+    total_s: float = 0.0  # upload until the catalogue ZIP is downloaded
 
 
 class Steward:
@@ -330,11 +332,14 @@ class Steward:
 
         ``classify(steward, metadata_ids)`` runs between push and publish.
         """
+        started = time.monotonic()
         job_id = self.upload(path, upload_type)
         status = self.wait_for_extraction(job_id)
+        extraction_s = time.monotonic() - started
         tables = self.extracted_tables(job_id) if status.get("status") in _DONE else []
-        result = FlowResult(job_id=job_id, tables=tables, metadata_ids=[])
+        result = FlowResult(job_id=job_id, tables=tables, metadata_ids=[], extraction_s=extraction_s)
         if not tables:
+            result.total_s = time.monotonic() - started
             return result
         self.continue_review(job_id, tables)
         groups, unmatched = self.grouping(job_id)
@@ -345,4 +350,5 @@ class Steward:
             classify(self, result.metadata_ids)
         self.publish(job_id, result.metadata_ids)
         result.zip_bytes = self.download(result.metadata_ids)
+        result.total_s = time.monotonic() - started
         return result

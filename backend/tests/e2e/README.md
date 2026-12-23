@@ -41,6 +41,7 @@ scenario: excel              # = parent folder
 input: TS_Dirty Data.xlsx    # file in this folder (or `generate:` for synthetic inputs)
 upload_type: excel           # csv | excel | pdf (legacy .xls uploads as excel)
 status: known_fail           # verified | snapshot | smoke | known_fail
+budget_s: 20                 # seconds from upload to downloaded ZIP (recorded, see below)
 source: Team functional-testing folder (DHARA Toolkit Functional testing data)
 expected: expected.zip       # verified / snapshot only
 checks: [csv_fidelity]       # optional: csv_fidelity, hindi_converted, hindi_glyphs
@@ -108,7 +109,8 @@ case the app gets wrong stays `known_fail` with its issue number.
 2. Write `case.yaml` with `status: smoke`, the source, and any `expect` facts you
    can read off the file (table count, shapes, a few exact rows).
 3. If the app gets it wrong, use `status: known_fail` with a `reason`.
-4. Run it. `tests/e2e/test_case_files.py` (no database) checks the folder is valid.
+4. Record its time budget (below) and run it. `tests/e2e/test_case_files.py`
+   (no database) checks the folder is valid.
 
 ### Keep every case fast
 
@@ -133,6 +135,45 @@ must still cover everything the full file exercises:
   the exact `shapes` plus the first and last row of each sheet in
   `rows_contain`, so dropped or shifted rows still fail. Synthetic ones are
   built by `tests/e2e/harness/generate.py` (`sales`: 500 + 10,000 rows).
+
+### Time budgets
+
+Every case has a `budget_s`: how long it may take from upload to the
+downloaded catalogue ZIP. `test_case_within_budget` fails when a case goes
+over, so a change that makes extraction slower shows up in its PR (the timing
+of each run is in `.e2e-observed/<case_id>.timing.json`). A budget is 2.5× a
+measured run and at least 20 s (`BUDGET_FACTOR`, `BUDGET_FLOOR_S` in
+`harness/cases.py`), so CI noise does not fail small cases. To set or reset
+budgets after an intended change (say why in the PR):
+
+```bash
+DHARA_E2E_RECORD_BUDGETS=1 pytest -k "within_budget and <case_id>" tests/e2e/test_catalogue.py
+```
+
+Lower a budget after making something faster, so the gain is kept.
+
+## Variants of verified cases
+
+`harness/variants.py` rewrites every verified, formula-free Excel input in
+ways that must not change the right answer, and
+`test_variant_matches_verified_output` checks each variant gives the same
+cells and merges as the base case's reviewed ZIP (metadata is not compared;
+titles may follow sheet names). Transforms:
+
+- `offset`: the content starts 4 rows down and 3 columns right;
+- `rename_sheets`: sheets are called `Data 1`, `Data 2`, ...;
+- `restyle`: another font face and size, wider columns (bold, italic and
+  indent kept, since they carry meaning);
+- `blank_sheet`: an empty sheet comes before the data;
+- `formatted_tail`: borders and fills on empty cells below and right of the
+  data, which also stretches the sheet's used range.
+
+So a new verified case gets five more tests for free. Variants are built in a
+temp dir (`DHARA_E2E_CACHE_DIR`), never committed; a variant ID is
+`<case_id>~<transform>`. When the app gets a variant wrong, file an issue
+and add the variant to `KNOWN_FAILING` in `harness/variants.py` (strict
+xfail). Inputs with formulas are skipped: openpyxl drops cached formula
+values on save, so they would load as empty.
 
 ## Not in the repo
 

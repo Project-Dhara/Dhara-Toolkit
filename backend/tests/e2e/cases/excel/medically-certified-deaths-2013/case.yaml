@@ -3,5 +3,6 @@ scenario: excel
 input: Medically_Certified_Deaths_By_Cause_and_Sex_2013_According_to_the_National_List_.xlsx
 upload_type: excel
 status: verified
+budget_s: 20
 source: Team functional-testing folder (DHARA Toolkit Functional testing data)
 expected: med_cert_death_by_cause_and_sex.zip

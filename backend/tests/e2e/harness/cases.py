@@ -6,6 +6,7 @@ holding the input file (original name, byte for byte), ``case.yaml`` and, for
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
@@ -23,7 +24,7 @@ CHECKS = ("csv_fidelity", "hindi_converted", "hindi_glyphs")
 _KEYS = {
     "id", "scenario", "input", "upload_type", "status", "source", "expected",
     "checks", "known_failing_checks", "expect", "known_issues", "reason",
-    "notes", "generate",
+    "notes", "generate", "budget_s",
 }
 _EXPECT_KEYS = {"tables", "shapes", "min_tables", "rows_contain", "devanagari_cells_min"}
 
@@ -44,6 +45,7 @@ class Case:
     expect: dict[str, Any] = field(default_factory=dict)
     known_issues: tuple[str, ...] = ()
     reason: str = ""
+    budget_s: Optional[int] = None
 
     @property
     def input_path(self) -> Path:
@@ -106,6 +108,9 @@ def load_case(folder: Path) -> Case:
             _fail(folder, f"unknown generator {raw['generate']!r}; known: {sorted(GENERATORS)}")
     elif not (folder / raw["input"]).is_file():
         _fail(folder, f"input file {raw['input']!r} is missing from the case folder")
+    budget = raw.get("budget_s")
+    if budget is not None and (isinstance(budget, bool) or not isinstance(budget, int) or budget <= 0):
+        _fail(folder, "budget_s must be a whole number of seconds above 0")
     expect = dict(raw.get("expect") or {})
     bad_expect = set(expect) - _EXPECT_KEYS
     if bad_expect:
@@ -125,6 +130,7 @@ def load_case(folder: Path) -> Case:
         expect=expect,
         known_issues=tuple(raw.get("known_issues") or ()),
         reason=raw.get("reason") or "",
+        budget_s=budget,
     )
 
 
@@ -153,3 +159,22 @@ def case_params(cases: list[Case]) -> list:
             marks.append(pytest.mark.xfail(strict=True, reason=case.reason))
         params.append(pytest.param(case, id=case.id, marks=marks))
     return params
+
+
+# A case's time budget is BUDGET_FACTOR times its measured run, and never
+# under BUDGET_FLOOR_S, so CI noise on small cases cannot fail the suite.
+BUDGET_FACTOR = 2.5
+BUDGET_FLOOR_S = 20
+
+
+def budget_for(seconds: float) -> int:
+    return max(BUDGET_FLOOR_S, math.ceil(seconds * BUDGET_FACTOR))
+
+
+def write_budget(case: Case, budget_s: int) -> None:
+    """Set ``budget_s`` in the case's case.yaml, leaving the other lines as written."""
+    path = case.folder / "case.yaml"
+    lines = [ln for ln in path.read_text(encoding="utf-8").splitlines() if not ln.startswith("budget_s:")]
+    at = next(i for i, ln in enumerate(lines) if ln.startswith("status:")) + 1
+    lines.insert(at, f"budget_s: {budget_s}")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")

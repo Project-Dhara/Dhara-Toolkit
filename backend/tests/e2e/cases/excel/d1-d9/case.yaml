@@ -3,6 +3,7 @@ scenario: excel
 input: "DEATH TABLES D1-D9-Final.xlsx"
 upload_type: excel
 status: verified
+budget_s: 20
 source: Team functional-testing folder (DHARA Toolkit Functional testing data)
 expected: d1-d9.zip
 known_issues:

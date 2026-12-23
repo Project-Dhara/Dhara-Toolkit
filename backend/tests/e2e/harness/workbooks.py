@@ -156,7 +156,9 @@ def pair_books(expected: list[Book], observed: list[Book]) -> list[tuple[Book, B
     return pairs
 
 
-def assert_catalogue_matches(expected_payload: bytes, observed_payload: bytes) -> None:
+def assert_catalogue_matches(
+    expected_payload: bytes, observed_payload: bytes, *, compare_metadata: bool = True
+) -> None:
     expected = load_zip_workbooks(expected_payload)
     observed = load_zip_workbooks(observed_payload)
     assert len(observed) == len(expected), (
@@ -171,6 +173,8 @@ def assert_catalogue_matches(expected_payload: bytes, observed_payload: bytes) -
         assert merges(obs.ws, exp.source_max_col) == merges(exp.ws, exp.source_max_col), (
             f"{where}: merged cells differ"
         )
+        if not compare_metadata:
+            continue
         assert list(obs.metadata) == list(exp.metadata), f"{where}: metadata fields differ"
         skip = LLM_META_FIELDS | VOLATILE_META_FIELDS
         diffs = {

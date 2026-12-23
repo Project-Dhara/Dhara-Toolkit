@@ -3,6 +3,7 @@ scenario: hindi
 input: 6.chap6c (labour).xls
 upload_type: excel
 status: smoke
+budget_s: 20
 source: Team functional-testing folder (DHARA Toolkit Functional testing data); legacy Hindi fonts
 checks:
 - hindi_converted

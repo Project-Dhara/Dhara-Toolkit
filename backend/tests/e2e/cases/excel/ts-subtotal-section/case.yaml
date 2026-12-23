@@ -3,6 +3,7 @@ scenario: excel
 input: TS_Subtotal Section.xlsx
 upload_type: excel
 status: known_fail
+budget_s: 20
 source: Team functional-testing folder (DHARA Toolkit Functional testing data); synthetic edge case
 expect:
   tables: 1

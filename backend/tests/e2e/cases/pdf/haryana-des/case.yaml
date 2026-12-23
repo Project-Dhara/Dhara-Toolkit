@@ -3,6 +3,7 @@ scenario: pdf
 input: 2021021845-HaryanaDES.pdf
 upload_type: pdf
 status: known_fail
+budget_s: 20
 source: Team functional-testing folder (DHARA Toolkit Functional testing data)
 expect:
   min_tables: 1

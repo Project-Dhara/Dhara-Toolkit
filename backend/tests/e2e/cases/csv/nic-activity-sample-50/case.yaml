@@ -3,6 +3,7 @@ scenario: csv
 input: NIC_Activity_Values_Sample_50.csv
 upload_type: csv
 status: smoke
+budget_s: 20
 source: Hand-written NIC activity values (Dec 2026)
 checks:
 - csv_fidelity
