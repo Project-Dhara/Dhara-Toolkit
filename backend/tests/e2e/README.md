@@ -95,6 +95,13 @@ change (review the diff, and say why in the PR):
 DHARA_E2E_RECORD=1 pytest -k "<case_id>" tests/e2e/test_catalogue.py
 ```
 
+Record expected outputs only this way, never by exporting from the app's UI:
+a UI export carries a different instance's IDs and product names, so the test
+fails on metadata even when every cell is right. To promote a case to
+`verified`, record it, have a person check the tables against the source file,
+then change the status. Never record a known bug as the expected output: a
+case the app gets wrong stays `known_fail` with its issue number.
+
 ## Adding a case
 
 1. Make a folder `cases/<scenario>/<case_id>/` and copy the file in unchanged.

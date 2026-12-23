@@ -2,7 +2,8 @@ id: '14'
 scenario: pdf
 input: 14-pages.pdf
 upload_type: pdf
-status: smoke
+status: verified
+expected: 14.zip
 source: "Team functional-testing folder (DHARA Toolkit Functional testing data): pages 1, 4, 12, 23, 25, 26, 32, 52, 53, 54, 95, 96
   of 14.pdf"
 notes: >-

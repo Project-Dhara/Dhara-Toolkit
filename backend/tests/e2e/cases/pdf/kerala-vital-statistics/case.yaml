@@ -2,7 +2,8 @@ id: 'kerala-vital-statistics'
 scenario: pdf
 input: 1796-Kerala-Vital-Statistics-pages.pdf
 upload_type: pdf
-status: smoke
+status: verified
+expected: kerala_vital_statistics.zip
 source: "Team functional-testing folder (DHARA Toolkit Functional testing data): pages 1, 9, 11, 12, 13, 14, 22, 24, 33, 65, 66, 105, 113
   of 1796-Kerala Vital Statistics.pdf"
 notes: >-

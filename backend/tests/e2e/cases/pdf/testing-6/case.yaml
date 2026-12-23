@@ -2,5 +2,6 @@ id: testing-6
 scenario: pdf
 input: testing-6.pdf
 upload_type: pdf
-status: smoke
+status: verified
+expected: testing-6.zip
 source: Team functional-testing folder (DHARA Toolkit Functional testing data)

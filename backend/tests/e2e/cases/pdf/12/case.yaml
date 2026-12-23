@@ -6,5 +6,5 @@ status: snapshot
 source: Team functional-testing folder (DHARA Toolkit Functional testing data); Delhi CRS annual report 2012
 expected: expected.zip
 known_issues:
-  - expected.zip was recorded from the app without an LLM key (Dec 2026; source cells and merges identical to the PR #154 recording). Not yet reviewed by a person.
-  - "Distribution of Vital Events By Type: Male/Female cells look shifted (Deaths row shows 25404 under both Male and Female). Needs a person to check against page and correct expected.zip."
+  - expected.zip was re-recorded by the harness on 23 Dec 2026, after the repeated-leaf export fix (375dfaf, bbf16fa) replaced duplicated values with the right ones. Not yet reviewed by a person.
+  - "Distribution of Vital Events By Type: the Deaths rows put the Female value (25404, 14604) in the blank column after Male, so Female is empty. Needs a person to check against the page and correct expected.zip."

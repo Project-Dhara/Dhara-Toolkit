@@ -2,7 +2,8 @@ id: 'births-deaths-2024'
 scenario: pdf
 input: births_death_report_2024-pages.pdf
 upload_type: pdf
-status: smoke
+status: verified
+expected: birth_death_24.zip
 source: "Team functional-testing folder (DHARA Toolkit Functional testing data): pages 1, 2, 5, 17, 18, 26, 27, 35, 58, 108, 109
   of births_death_report_2024.pdf"
 notes: >-
