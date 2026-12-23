@@ -148,6 +148,11 @@ if ($SkipEmbeddings) {
   }
   & $PyExe $BundleScript --out $ModelsDir --cache (Join-Path $Cache 'models') @writeManifest
   if ($LASTEXITCODE -ne 0) { throw 'bundle_nco_embedding_model.py failed' }
+  $NicBundleScript = Join-Path $PSScriptRoot 'bundle_nic_embedding_indexes.py'
+  if (-not (Test-Path $NicBundleScript)) { throw "Missing $NicBundleScript" }
+  Write-Host 'Building NIC 2008/2025 prebuilt indexes with the runtime encode path...'
+  & $PyExe $NicBundleScript --model $ModelsDir --data (Join-Path $BackendSrc 'data')
+  if ($LASTEXITCODE -ne 0) { throw 'bundle_nic_embedding_indexes.py failed' }
   if (Test-Path (Join-Path $modelsRoot '.skip-embeddings')) {
     Remove-Item -Force (Join-Path $modelsRoot '.skip-embeddings')
   }

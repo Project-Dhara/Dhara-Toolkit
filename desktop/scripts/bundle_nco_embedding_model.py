@@ -53,8 +53,18 @@ def _iter_model_files(model_dir: Path):
             continue
         if rel.startswith(".cache/") or "/.cache/" in rel:
             continue
-        # Prebuilt index is generated locally — not part of Hub manifest.
-        if name in ("nco_index.npz", "nco_index.meta.json"):
+        # Prebuilt indexes are generated locally — not part of Hub manifest.
+        if name in (
+            "nco_index.npz",
+            "nco_index.meta.json",
+            "nco_hierarchy_index.npz",
+            "nic_2008_index.npz",
+            "nic_2008_index.meta.json",
+            "nic_2008_hierarchy_index.npz",
+            "nic_2025_index.npz",
+            "nic_2025_index.meta.json",
+            "nic_2025_hierarchy_index.npz",
+        ):
             continue
         yield rel, path
 

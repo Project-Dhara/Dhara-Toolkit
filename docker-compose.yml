@@ -56,6 +56,9 @@ services:
       MALLOC_ARENA_MAX: "2"
       # NCO local embeddings (also readable from backend/.env).
       NCO_EMBEDDING_MODEL: ${NCO_EMBEDDING_MODEL:-google/embeddinggemma-300m}
+      # Docker Suggest enqueues a worker job; the UI polls until done/error.
+      DHARA_NCO_ASYNC_JOBS: "1"
+      DHARA_DATA_DIR: /backend/data
       # Persist Hugging Face Hub files on the bind-mounted backend tree.
       # HF_TOKEN still comes from backend/.env; the cache does not replace it.
       HF_HOME: /backend/data/hf_cache
@@ -117,6 +120,15 @@ services:
       MALLOC_ARENA_MAX: "2"
       DHARA_WORKER_POLL_SECONDS: "1.5"
       NCO_EMBEDDING_MODEL: ${NCO_EMBEDDING_MODEL:-google/embeddinggemma-300m}
+      DHARA_DATA_DIR: /backend/data
+      DHARA_PERSIST_EMBEDDING_INDEX: "1"
+      # Reject keyword-only Suggest jobs when Gemma is configured.
+      DHARA_NCO_REQUIRE_SEMANTIC: "1"
+      # After a completed extract, respawn the NCO child so EmbeddingGemma
+      # loads during metadata review. Desktop does not set this flag.
+      DHARA_NCO_WARM_AFTER_EXTRACT: "1"
+      DHARA_NCO_CHILD_IDLE_SEC: "7200"
+      NCO_EMBEDDING_IDLE_SEC: "7200"
       HF_HOME: /backend/data/hf_cache
       # Do not set HF_TOKEN here — empty ${HF_TOKEN:-} would blank backend/.env.
     env_file:
@@ -128,6 +140,12 @@ services:
     volumes:
       - ./backend:/backend
     command: ["python", "-m", "app.workers.job_worker"]
+    # One-time catalogue index build after Gemma is in backend/data/hf_cache.
+    # Stop the warm worker first on an 8 GB host so two Gemma loads do not overlap:
+    #   docker compose stop worker
+    #   docker compose run --rm worker python -m scripts.build_embedding_indexes --standards nco_2015,nic_2008,nic_2025
+    #   docker compose start worker
+    # First download needs HF_TOKEN in backend/.env after accepting the Gemma license.
 
   frontend:
     build:

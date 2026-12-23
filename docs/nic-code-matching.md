@@ -85,7 +85,7 @@ Hierarchy nodes for NIC are loaded from pre-built JSON (not inferred from leaves
 
 Only **one** standard’s leaf set is in the working table at a time. Switching NIC 2008 → NIC 2025 reloads rows and rebuilds indexes on the next match.
 
-**API entry:** `POST /api/catalogue/match-nco` (name is historical) accepts `standard_id` and runs the same pipeline for NIC. Desktop mode may enqueue **`nco_match_jobs`** with the same loader.
+**API entry:** `POST /api/catalogue/match-nco` (name is historical) accepts `standard_id` and runs the same pipeline for NIC. Desktop (`DHARA_DESKTOP=1`) and Docker Compose (`DHARA_NCO_ASYNC_JOBS=1`) enqueue **`nco_match_jobs`** with the same loader. Host-run non-Docker, non-desktop Suggest still returns the sync `{matches}` body.
 
 ---
 
@@ -258,9 +258,11 @@ Suggest latency on a long-running server is usually **cold start** (load ~300M p
 1. `NCO_EMBEDDING_IDLE_SEC=0` — never unload the model inside the NCO child.
 2. `DHARA_NCO_CHILD_IDLE_SEC=0` — never kill the warm child for idle TTL (otherwise the child respawns and reloads Gemma).
 3. Persist weights: accept the Gemma license, set `HF_TOKEN`, keep `HF_HOME` on EBS **or** point `NCO_EMBEDDING_MODEL` at a local folder and set `HF_HUB_OFFLINE=1`.
-4. `DHARA_PERSIST_EMBEDDING_INDEX=1` and persist `$DHARA_DATA_DIR/embedding_indexes/`. Once per deploy / standard refresh:
+4. `DHARA_PERSIST_EMBEDDING_INDEX=1` and persist `$DHARA_DATA_DIR/embedding_indexes/`. Once per deploy / standard refresh, build inside the Compose worker environment so `HF_HOME`, `DHARA_DATA_DIR`, model revision, and fingerprints match Suggest:
    ```bash
-   python -m scripts.build_embedding_indexes --standards nic_2025,nic_2008,nco_2015
+   docker compose stop worker
+   docker compose run --rm worker python -m scripts.build_embedding_indexes --standards nco_2015,nic_2008,nic_2025
+   docker compose start worker
    ```
 5. Keep the **job worker** process up; do not use `DHARA_UVICORN_RELOAD=1` in prod.
 6. On worker start the NCO child **pre-spawns** and calls `load_embedder()` when `NCO_EMBEDDING_MODEL` is set so the first interactive Suggest is not the loader.

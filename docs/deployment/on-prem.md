@@ -56,8 +56,24 @@ make down      # stop (keeps volume)
 make clean     # stop and delete volumes
 ```
 
-Compose services: `postgres` (`pgvector/pgvector:pg16`), `backend`, `frontend`.
+Compose services: `postgres` (`pgvector/pgvector:pg16`), `backend`, `worker`, `frontend`.
 Backend `DATABASE_URL` is forced to the Compose service hostname `postgres`.
+
+### Docker Suggest embeddings
+
+Compose Suggest NCO/NIC enqueues a worker job (`DHARA_NCO_ASYNC_JOBS=1`). The UI polls until the job is `done` or `error`. Keyword-only results are stored as errors when `DHARA_NCO_REQUIRE_SEMANTIC=1` on the worker.
+
+Gemma weights persist in host `backend/data/hf_cache` (`HF_HOME=/backend/data/hf_cache` on API and worker). Catalogue vectors persist in `backend/data/embedding_indexes` when the worker has `DHARA_PERSIST_EMBEDDING_INDEX=1` and `DHARA_DATA_DIR=/backend/data`.
+
+After accepting the Gemma license, set `HF_TOKEN` in `backend/.env`. The first Suggest or worker warmup downloads the model. Then build indexes in the worker environment without overlapping the warm child:
+
+```bash
+docker compose stop worker
+docker compose run --rm worker python -m scripts.build_embedding_indexes --standards nco_2015,nic_2008,nic_2025
+docker compose start worker
+```
+
+Keep `HF_TOKEN` in `backend/.env` only. Do not put it in Compose. Do not enable `HF_HUB_OFFLINE` until the cache directory is populated.
 
 ## 2. Production-shaped single container
 

@@ -145,6 +145,9 @@ _STATE_QUERY_PREFIX_RE = re.compile(
     r"^(?:nct(?:\s+of)?|state\s+of|ut\s+of|union\s+territory(?:\s+of)?)\s+",
     re.IGNORECASE,
 )
+# Numbered table labels such as ``1. Andhra Pradesh`` or ``10. Jammu & Kashmir``.
+_STATE_QUERY_SERIAL_RE = re.compile(r"^\d{1,3}\s*[.)\-:]\s+")
+_STATE_QUERY_LETTER_RE = re.compile(r"[A-Za-z]")
 
 
 def strip_parentheticals(name: str) -> str:
@@ -789,26 +792,93 @@ class Directory:
             return self._pack(raw, fuzzy, "fuzzy name", limit)
 
         similar = self._similar_records(raw)
-        if similar:
-            return self._pack(raw, similar, "similar name", suggestions)
+        similar_packed = (
+            self._pack(raw, similar, "similar name", suggestions) if similar else None
+        )
+        # Unique similar-name hits stay on today's path. Numbered labels such as
+        # ``1. Andhra Pradesh`` can tie two states here, which would otherwise
+        # skip the miss-only state fallback.
+        if similar_packed and (
+            self._packed_unique_code(similar_packed)
+            or not self._state_label_needs_cleanup(raw)
+        ):
+            return similar_packed
 
-        # State-only fuzzy / historical spelling fallback. Runs only when the
-        # general cascade found nothing, so district / village / alias hits
-        # (and their ranking) stay unchanged.
+        # State-only fuzzy / historical spelling fallback. Runs when the
+        # general cascade found nothing, or when a cleaned numbered / ``&``
+        # label produced only non-unique similar-name hits.
         state_hits, state_kind = self._state_fuzzy_records(raw)
         if state_hits:
-            return self._pack(raw, state_hits, state_kind, limit)
+            state_packed = self._pack(raw, state_hits, state_kind, limit)
+            if similar_packed is None or self._packed_unique_code(state_packed):
+                return state_packed
+
+        if similar_packed:
+            return similar_packed
 
         return {"query": raw, "kind": None, "total": 0, "matches": []}
+
+    def _packed_unique_code(self, packed: dict) -> bool:
+        codes = {
+            str(hit.get("lgd_code") or "").strip()
+            for hit in (packed.get("matches") or [])
+            if str(hit.get("lgd_code") or "").strip()
+        }
+        return len(codes) == 1
+
+    def _state_label_needs_cleanup(self, query: str) -> bool:
+        raw = str(query or "").strip()
+        if not raw:
+            return False
+        if "&" in raw:
+            return True
+        serial_stripped = _STATE_QUERY_SERIAL_RE.sub("", raw).strip()
+        return bool(
+            serial_stripped
+            and serial_stripped != raw
+            and _STATE_QUERY_LETTER_RE.search(serial_stripped)
+        )
 
     def _state_query_forms(self, query: str) -> list[str]:
         raw = str(query or "").strip()
         if not raw:
             return []
-        forms = [raw]
-        stripped = _STATE_QUERY_PREFIX_RE.sub("", raw).strip()
-        if stripped and normalize_name(stripped) != normalize_name(raw):
-            forms.append(stripped)
+        forms: list[str] = []
+        seen: set[str] = set()
+
+        def add(text: str) -> None:
+            candidate = str(text or "").strip()
+            if not candidate:
+                return
+            key = normalize_name(candidate)
+            if not key or key in seen:
+                return
+            seen.add(key)
+            forms.append(candidate)
+
+        seeds = [raw]
+        serial_stripped = _STATE_QUERY_SERIAL_RE.sub("", raw).strip()
+        if (
+            serial_stripped
+            and serial_stripped != raw
+            and _STATE_QUERY_LETTER_RE.search(serial_stripped)
+        ):
+            seeds.append(serial_stripped)
+
+        for seed in seeds:
+            add(seed)
+            prefix_stripped = _STATE_QUERY_PREFIX_RE.sub("", seed).strip()
+            if prefix_stripped and normalize_name(prefix_stripped) != normalize_name(seed):
+                add(prefix_stripped)
+            if "&" in seed:
+                ampersand = re.sub(r"\s+", " ", seed.replace("&", " and ")).strip()
+                add(ampersand)
+                ampersand_prefix = _STATE_QUERY_PREFIX_RE.sub("", ampersand).strip()
+                if (
+                    ampersand_prefix
+                    and normalize_name(ampersand_prefix) != normalize_name(ampersand)
+                ):
+                    add(ampersand_prefix)
         return forms
 
     def _state_fuzzy_records(self, query: str) -> tuple[list[dict], str]:

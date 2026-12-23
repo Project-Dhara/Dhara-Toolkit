@@ -263,8 +263,9 @@ async def match_nco(
     Local hybrid retrieval scores the whole list. The chat model is used only
     for a few ambiguous rows, and only to choose among retrieved codes.
 
-    On desktop (``DHARA_DESKTOP=1``) returns a ``job_id`` immediately; the worker
-    runs matching. Docker / non-desktop keeps the sync ``{matches, …}`` body.
+    On desktop (``DHARA_DESKTOP=1``) or Docker async jobs
+    (``DHARA_NCO_ASYNC_JOBS=1``) returns a ``job_id`` immediately; the worker
+    runs matching. Other non-desktop hosts keep the sync ``{matches, …}`` body.
     """
     import os
 
@@ -295,6 +296,12 @@ async def match_nco(
     )
     extractor = _extractor_for(request, user_email, db=db) if nco_llm_on else None
     desktop = (os.environ.get("DHARA_DESKTOP") or "").strip() in ("1", "true", "yes")
+    async_jobs = (os.environ.get("DHARA_NCO_ASYNC_JOBS") or "").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+        "on",
+    )
 
     if requested_standard_id is None:
         standard_row = db.execute(
@@ -306,7 +313,7 @@ async def match_nco(
     else:
         standard_id = requested_standard_id
 
-    if desktop:
+    if desktop or async_jobs:
         from app.api.dependencies import resolve_llm_credentials
         from app.services.classification.nco_match_jobs import (
             enqueue_or_attach,

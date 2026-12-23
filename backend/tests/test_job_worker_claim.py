@@ -60,6 +60,43 @@ def test_claim_next_queued_job_skips_batch_children():
     session.flush.assert_called()
 
 
+def test_queued_extract_peek_is_read_only_and_skips_batch_children():
+    parent = SimpleNamespace(
+        job_id="parent",
+        status="queued",
+        reviews={},
+        source_type="pdf",
+    )
+    child = SimpleNamespace(
+        job_id="child",
+        status="queued",
+        reviews={"__parent_batch_id": "batch1"},
+        source_type="pdf",
+    )
+    session = MagicMock()
+    session.scalars.return_value.all.return_value = [child, parent]
+
+    assert pdf_jobs_repo.has_queued_top_level_extract_job(session) is True
+    assert parent.status == "queued"
+    assert child.status == "queued"
+    session.flush.assert_not_called()
+
+
+def test_queued_extract_peek_ignores_batch_children_alone():
+    child = SimpleNamespace(
+        job_id="child",
+        status="queued",
+        reviews={"__parent_batch_id": "batch1"},
+        source_type="pdf",
+    )
+    session = MagicMock()
+    session.scalars.return_value.all.return_value = [child]
+
+    assert pdf_jobs_repo.has_queued_top_level_extract_job(session) is False
+    assert child.status == "queued"
+    session.flush.assert_not_called()
+
+
 def test_dispatch_extraction_queues_without_inline(monkeypatch):
     monkeypatch.delenv("DHARA_INLINE_JOBS", raising=False)
     with (

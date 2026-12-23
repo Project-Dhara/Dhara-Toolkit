@@ -1,7 +1,7 @@
 {
   "name": "dhara-desktop",
   "productName": "Dhara",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Dhara Desktop — local data stewardship toolkit for Windows (bundled runtime)",
   "author": "Data DHARA",
   "license": "Apache-2.0",

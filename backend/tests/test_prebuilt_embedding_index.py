@@ -18,18 +18,24 @@ def test_persist_and_load_occupation_roundtrip(tmp_path, monkeypatch):
     codes = ["0112", "011201"]
     vectors = np.asarray([[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]], dtype=np.float32)
     path = emb.persist_prebuilt_occupation_embeddings(
-        codes, vectors, titles=["Growing of rice", "Paddy"], standard_key="nic_2025"
+        codes,
+        vectors,
+        titles=["Growing of rice", "Paddy"],
+        standard_key="nic_2025",
+        fingerprint="fp-nic-2025",
     )
     assert path is not None
     assert path.name == "nic_2025_index.npz"
     assert path.is_file()
 
-    loaded = emb.load_prebuilt_occupation_embeddings(codes)
+    loaded = emb.load_prebuilt_occupation_embeddings(codes, fingerprint="fp-nic-2025")
     assert loaded is not None
     assert np.allclose(loaded, vectors)
 
     # Reorder request still aligns.
-    loaded2 = emb.load_prebuilt_occupation_embeddings(list(reversed(codes)))
+    loaded2 = emb.load_prebuilt_occupation_embeddings(
+        list(reversed(codes)), fingerprint="fp-nic-2025"
+    )
     assert loaded2 is not None
     assert np.allclose(loaded2[0], vectors[1])
     assert np.allclose(loaded2[1], vectors[0])
@@ -63,8 +69,9 @@ def test_mismatch_codes_ignored(tmp_path, monkeypatch):
         ["a", "b"],
         np.asarray([[1.0], [2.0]], dtype=np.float32),
         standard_key="nic_2008",
+        fingerprint="fp-nic-2008",
     )
-    assert emb.load_prebuilt_occupation_embeddings(["a", "c"]) is None
+    assert emb.load_prebuilt_occupation_embeddings(["a", "c"], fingerprint="fp-nic-2008") is None
 
 
 def test_persist_disabled_writes_nothing(tmp_path, monkeypatch):
