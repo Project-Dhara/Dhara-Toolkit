@@ -3,7 +3,7 @@ scenario: pdf
 input: reportesdp2025-26-p20.pdf
 upload_type: pdf
 status: known_fail
-budget_s: 60
+budget_s: 20
 source: "Delhi DES, Estimates of State Domestic Product 2011-12 to 2025-26 (reportesdp2025-26.pdf, attached to issue #190): PDF page 20 (printed page 10) only"
 notes: >-
   Two tables: Statement 1.1 (Sector Wise Growth of Economy at constant prices; a two-level
@@ -19,4 +19,5 @@ expect:
   - ["Constant", "343798", "366628", "392908", "428355", "475623", "511765", "542015", "565327", "586168", "533634", "572051", "614371", "673523", "715475", "776479"]
 reason: 'Statement 1.1 on this page comes out with the wrong columns, and values sit under the wrong columns. Issue #190.'
 known_issues:
-- 'Reported in issue #190. expect facts read off the page by hand; budget_s is provisional until a CI run records it.'
+- 'Reported in issue #190. expect facts read off the page by hand.'
+- 'CI run on 24 Dec 2026 (PR #203): one table of 8 rows x 15 columns; Statement 1.1 has 10 data rows and Statement 1.2 is missing.'

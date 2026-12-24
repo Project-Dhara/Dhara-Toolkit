@@ -3,7 +3,7 @@ scenario: pdf
 input: finaldgovtreport2026-27-p25-p27.pdf
 upload_type: pdf
 status: known_fail
-budget_s: 60
+budget_s: 20
 source: "Delhi DES, Analysis of Budgetary Transactions of Delhi Government 2026-27 (finaldgovtreport2026-27.pdf, attached to issue #193): PDF pages 25 and 27 (printed pages 10 and 12)"
 notes: >-
   Page 1 is Statement 3.1 (Distribution of Gross Receipts), page 2 is Statement 3.2
@@ -19,4 +19,5 @@ expect:
   - ["13", "Repayment of Loan to Central Government"]
 reason: 'No tables are generated for Statement 3.1 and Statement 3.2. Issue #193.'
 known_issues:
-- 'Reported in issue #193. expect facts read off the pages by hand; budget_s is provisional until a CI run records it.'
+- 'Reported in issue #193. expect facts read off the pages by hand.'
+- 'CI run on 24 Dec 2026 (PR #203): no tables extracted from either page.'

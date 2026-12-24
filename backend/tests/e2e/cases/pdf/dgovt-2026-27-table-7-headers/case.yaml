@@ -2,22 +2,20 @@ id: dgovt-2026-27-table-7-headers
 scenario: pdf
 input: finaldgovtreport2026-27-p57.pdf
 upload_type: pdf
-status: known_fail
-budget_s: 60
+status: smoke
+budget_s: 20
 source: "Delhi DES, Analysis of Budgetary Transactions of Delhi Government 2026-27 (finaldgovtreport2026-27.pdf, attached to issue #192): PDF page 57 only (Table 7)"
 notes: >-
   Table 7, Industry and Asset wise Capital Formation of DEs 2024-25 (Actual): a spanning
   title row over 15 columns (Sl. No., Items, 12 industries, Total). Several industry
   columns are blank on detail rows but filled on subtotal rows, so a value or header that
   slides one column over shows up in the rows below. The ticket does not name the
-  misaligned tables; this page is a likely one. If this case passes before a fix, pick
-  the tables that fail with the reporter and replace it.
+  misaligned tables; this page was a guess and extracts correctly.
 expect:
   tables: 1
   rows_contain:
   - ["2.2", "Other Structures", "29", "0", "0", "", "0", "0", "", "0", "0", "0", "0", "", "29"]
   - ["3.2", "ICT Equipment", "0", "15", "0", "", "0", "0", "", "0", "0", "0", "0", "", "15"]
   - ["", "Gross Capital Formation", "29", "15", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "44"]
-reason: 'Table headers are misaligned with their columns in this report. Issue #192.'
 known_issues:
-- 'Reported in issue #192, which does not list the affected tables; Table 7 chosen as a likely one. expect facts read off the page by hand; budget_s is provisional until a CI run records it.'
+- 'Table 7 extracts correctly in CI (24 Dec 2026, PR #203), so it does not reproduce issue #192. Kept as a smoke check; #192 still needs a failing case for the tables the reporter saw misaligned.'
