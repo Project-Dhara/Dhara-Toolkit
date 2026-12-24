@@ -1,0 +1,23 @@
+id: esdp-2025-26-statement-1-1
+scenario: pdf
+input: reportesdp2025-26-p20.pdf
+upload_type: pdf
+status: known_fail
+budget_s: 20
+source: "Delhi DES, Estimates of State Domestic Product 2011-12 to 2025-26 (reportesdp2025-26.pdf, attached to issue #190): PDF page 20 (printed page 10) only"
+notes: >-
+  Two tables: Statement 1.1 (Sector Wise Growth of Economy at constant prices; a two-level
+  header, year over Delhi / All India, 14 value columns) and Statement 1.2 (GSDP at Current
+  and Constant Prices; one row each, 15 year columns). The "3. GROSS STATE DOMESTIC PRODUCT"
+  band between them is a section heading, not a table.
+expect:
+  tables: 2
+  rows_contain:
+  - ["3. Manufacturing", "4.96", "-3.0", "0.05", "3.1", "-11.53", "10.0", "18.42", "-1.7", "4.77", "12.3", "5.88", "4.5", "8.37", "7.0"]
+  - ["5. Construction", "-2.19", "1.6", "-6.47", "-4.6", "30.07", "19.9", "12.31", "9.1", "8.38", "10.4", "8.56", "9.4", "5.62", "7.0"]
+  - ["Current", "343798", "391388", "443960", "494803", "550804", "616085", "677900", "738389", "792911", "744277", "870627", "1000023", "1113646", "1212851", "1327055"]
+  - ["Constant", "343798", "366628", "392908", "428355", "475623", "511765", "542015", "565327", "586168", "533634", "572051", "614371", "673523", "715475", "776479"]
+reason: 'Statement 1.1 on this page comes out with the wrong columns, and values sit under the wrong columns. Issue #190.'
+known_issues:
+- 'Reported in issue #190. expect facts read off the page by hand.'
+- 'CI run on 24 Dec 2026 (PR #203): one table of 8 rows x 15 columns; Statement 1.1 has 10 data rows and Statement 1.2 is missing.'
