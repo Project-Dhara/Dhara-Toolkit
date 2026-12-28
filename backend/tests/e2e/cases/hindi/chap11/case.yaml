@@ -7,4 +7,5 @@ budget_s: 20
 source: Team functional-testing folder (DHARA Toolkit Functional testing data); legacy Hindi fonts
 checks:
 - hindi_converted
+- hindi_glyphs
 notes: Legacy-font .xlsx converted to Unicode in place on upload (app/services/ingestion/legacy_xls.py). Issue #161.

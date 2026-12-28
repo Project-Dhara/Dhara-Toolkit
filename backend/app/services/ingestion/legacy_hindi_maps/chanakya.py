@@ -220,14 +220,16 @@ _CHANAKYA_PAIRS: list[tuple[str, str]] = [
     ('8', '८'),
     ('9', '९'),
     ('®', '0'),
-    ('v', '1'),
-    ('w', '2'),
+    # Seen as glyphs, not digits, in real Chanakya text (#162):
+    # çÚUvàææ° → रिक्शाएं, â¢wØæ → संख्या, âU{Õç‹ÏÌ → सम्बन्धित, ©U}æÚU → उत्तर.
+    ('v', 'क्'),
+    ('w', 'ख्'),
     ('x', '3'),
     ('y', '4'),
     ('z', '5'),
-    ('{', '6'),
+    ('{', 'म्'),
     ('|', '7'),
-    ('}', '8'),
+    ('}', 'त्त्'),
     ('~', '9'),
     ('्ो', 'े'),
     ('्ौ', 'ै'),
@@ -245,6 +247,24 @@ _CHANAKYA_PAIRS: list[tuple[str, str]] = [
 ]
 
 
+def _is_consonant(ch: str) -> bool:
+    return "\u0915" <= ch <= "\u0939" or "\u0958" <= ch <= "\u095f"
+
+
+def _cluster_end(s: str, start: int) -> int:
+    """Index just past the consonant cluster starting at *start* (क्त, स्त्र, क़)."""
+    if start >= len(s):
+        return start
+    j = start + 1
+    while True:
+        while j < len(s) and s[j] == "\u093c":  # nukta
+            j += 1
+        if j + 1 < len(s) and s[j] == "\u094d" and _is_consonant(s[j + 1]):
+            j += 2
+            continue
+        return j
+
+
 def chanakya_to_unicode(text: str) -> str:
     """Convert Softkey Chanakya-encoded text to Unicode Devanagari."""
     if not text:
@@ -254,16 +274,14 @@ def chanakya_to_unicode(text: str) -> str:
         if src:
             s = s.replace(src, dst)
     s = s.replace("Z", "üं")
-    # ç (short i) typed before the following character — move after it as ि
+    # ç (short i) is typed before the syllable it belongs to — move it after
+    # the whole consonant cluster as ि (क्ति, not कि्त).
     while True:
         i = s.find("ç")
         if i < 0:
             break
-        if i + 1 >= len(s):
-            s = s[:i] + "ि"
-            break
-        right = s[i + 1]
-        s = s[:i] + right + "ि" + s[i + 2 :]
+        j = _cluster_end(s, i + 1)
+        s = s[:i] + s[i + 1 : j] + "ि" + s[j:]
     # ü is reph typed after the syllable — move र् before the preceding consonant
     _matras = set("ांिीुूृेैोौॉँः़्")
     while "ü" in s:
