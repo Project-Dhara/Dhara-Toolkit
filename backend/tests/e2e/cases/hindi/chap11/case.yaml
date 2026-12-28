@@ -2,12 +2,18 @@ id: chap11
 scenario: hindi
 input: 11.chap11.xlsx
 upload_type: excel
-status: known_fail
+status: verified
+expected: expected.zip
 budget_s: 20
 source: Team functional-testing folder (DHARA Toolkit Functional testing data); legacy Hindi fonts
 checks:
 - hindi_converted
-reason: 'Legacy-font .xlsx is not converted: normalize_excel_upload only handles .xls, so Chanakya/Kruti
-  Dev text reaches the catalogue as Latin-1 glyph soup. Issue #161.'
+- hindi_glyphs
 known_issues:
-- 'Known unsupported case named in ticket #147.'
+- 'Issue #156: the 11.3 (ख)/(ग)/(घ) sheets split off one-column "११.३ कक्षा" fragments and repeated header blocks.
+  expected.zip records that split as it is today; the Hindi text in it is what is verified. Re-record when #156 is fixed.'
+notes: 'Legacy-font .xlsx converted to Unicode in place on upload (app/services/ingestion/legacy_xls.py). Issue #161.
+  Human-verified 2026-12-28 in the app (PR #205): table 11.1 (वर्ष, कुल जनसंख्या from mixed Chanakya/Kruti Dev runs,
+  साक्षर व्यक्ति from an Arial-styled cell, कुल/पुरुष/स्त्री) reads correctly, numbers unchanged; 11.3 (ख) titles read
+  कक्षाओं (Kruti Dev vkas, was कक्षाआें). Catalogue titles are now stable across runs: identical fragment sheets are
+  paired by metadata in harness/workbooks.py, not by ZIP order.'

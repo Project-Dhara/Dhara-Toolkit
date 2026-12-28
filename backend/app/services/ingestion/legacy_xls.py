@@ -1,7 +1,9 @@
-"""Upload-time normalize: legacy BIFF .xls → Unicode .xlsx (font-aware).
+"""Upload-time normalize: legacy-font Hindi → Unicode (font-aware).
 
-Does not change Excel extraction. Call before dispatch_extraction so the
-existing openpyxl pipeline receives a normal .xlsx workbook.
+Legacy BIFF .xls is rewritten as a Unicode .xlsx; .xlsx/.xlsm that use Kruti
+Dev / Chanakya fonts are converted in place. Does not change Excel extraction.
+Call before dispatch_extraction so the existing openpyxl pipeline receives a
+normal Unicode workbook.
 """
 from __future__ import annotations
 
@@ -9,12 +11,15 @@ import hashlib
 import io
 import logging
 import re
+import zipfile
+from copy import copy
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
 
 import openpyxl
 import xlrd
+from openpyxl.cell.rich_text import CellRichText, TextBlock
 from openpyxl.utils import get_column_letter
 from xlrd import XL_CELL_BOOLEAN, XL_CELL_DATE, XL_CELL_EMPTY, XL_CELL_ERROR, XL_CELL_NUMBER, XL_CELL_TEXT
 from xlrd.xldate import xldate_as_datetime
@@ -380,14 +385,196 @@ def _convert_xls_bytes(content: bytes, original_filename: str) -> tuple[str, byt
     return normalized_name, xlsx_bytes
 
 
+# ---------------------------------------------------------------------------
+# .xlsx / .xlsm: same legacy-font detection, converted in place.
+# ---------------------------------------------------------------------------
+
+# Font names as they appear in styles.xml (<name val=…>) and rich-text runs
+# (<rFont val=…>) in sharedStrings.xml.
+_XML_FONT_NAME_RE = re.compile(rb'<(?:name|rFont)\s+val="([^"]*)"')
+# Font that renders Unicode Devanagari; replaces a legacy cell font once its
+# text has been converted, so the workbook also reads correctly when opened.
+_UNICODE_DEVANAGARI_FONT = "Mangal"
+
+
+def _is_xlsx_filename(filename: str) -> bool:
+    name = (filename or "").lower()
+    return name.endswith(".xlsx") or name.endswith(".xlsm")
+
+
+def _xlsx_legacy_font_names(content: bytes) -> set[str]:
+    """Cheap pre-check: Kruti Dev / Chanakya font names the package declares.
+
+    Reads only styles.xml and sharedStrings.xml, so ordinary workbooks (the
+    vast majority) skip the full load and are passed through byte-for-byte.
+    """
+    found: set[str] = set()
+    try:
+        with zipfile.ZipFile(io.BytesIO(content)) as zf:
+            names = set(zf.namelist())
+            for part in ("xl/styles.xml", "xl/sharedStrings.xml"):
+                if part not in names:
+                    continue
+                for m in _XML_FONT_NAME_RE.finditer(zf.read(part)):
+                    font = m.group(1).decode("utf-8", "replace")
+                    if _font_family(font):
+                        found.add(font)
+    except zipfile.BadZipFile:
+        # Not our job to validate the workbook; extraction reports bad files.
+        return set()
+    return found
+
+
+def _looks_like_chanakya_glyphs(text: str) -> bool:
+    """True for Chanakya-encoded Hindi in a cell styled with a non-legacy font.
+
+    Chanakya stores Devanagari as Latin-1 letters (U+00A1–U+00FF), so text made
+    mostly of them is glyph soup, not a European language. Kruti Dev uses plain
+    ASCII letters and cannot be told apart from English this way.
+    """
+    chars = [ch for ch in text if not ch.isspace()]
+    high = sum(1 for ch in chars if "\u00a1" <= ch <= "\u00ff")
+    return high >= 3 and high * 10 >= len(chars) * 4
+
+
+def _unicode_font_like(font):
+    """Copy of *font* with a Unicode Devanagari face, other attributes kept."""
+    new = copy(font)
+    new.name = _UNICODE_DEVANAGARI_FONT
+    return new
+
+
+def _span_font(text: str, font_name: Optional[str], chanakya_fallback: Optional[str]) -> Optional[str]:
+    """Legacy font to decode *text* with, or None to leave it as it is.
+
+    A span styled with a legacy font uses that font. A span styled with an
+    ordinary font, in a workbook that declares Chanakya, is decoded as Chanakya
+    only when it is clearly Chanakya glyph soup (a mislabelled cell).
+    """
+    if _font_family(font_name or "") is not None:
+        return font_name
+    if chanakya_fallback and _looks_like_chanakya_glyphs(text):
+        return chanakya_fallback
+    return None
+
+
+def _decode_xlsx_cell(
+    cell, sheet_name: str, stats: _ConvertStats, chanakya_fallback: Optional[str] = None
+) -> Optional[str]:
+    """Return the converted text for *cell*, or None when nothing changed."""
+    value = cell.value
+    cell_font = cell.font.name if cell.font is not None else None
+    cell_ref = f"{sheet_name}!{cell.coordinate}"
+
+    if isinstance(value, CellRichText):
+        parts: list[str] = []
+        converted_any = False
+        for block in value:
+            if isinstance(block, TextBlock):
+                text = block.text
+                run_font = block.font.rFont if block.font is not None and block.font.rFont else cell_font
+            else:
+                text = str(block)
+                run_font = cell_font
+            font = _span_font(text, run_font, chanakya_fallback) if text else None
+            if font is None:
+                parts.append(text)
+                continue
+            decoded = _decode_span(text, font, stats, cell_ref)
+            converted_any = converted_any or decoded != text
+            parts.append(decoded)
+        return "".join(parts) if converted_any else None
+
+    if isinstance(value, str) and value:
+        font = _span_font(value, cell_font, chanakya_fallback)
+        if font is not None:
+            decoded = _decode_span(value, font, stats, cell_ref)
+            return decoded if decoded != value else None
+    return None
+
+
+def _convert_xlsx_bytes(content: bytes, filename: str, legacy_fonts: set[str]) -> tuple[str, bytes]:
+    """Convert legacy-font text in an .xlsx/.xlsm to Unicode, keeping the file name.
+
+    Cells are read with cached values (``data_only``), as the .xls path does, so
+    formulas in a converted workbook become their last computed values.
+    Workbooks with nothing to convert are returned unchanged.
+    """
+    keep_vba = filename.lower().endswith(".xlsm")
+    try:
+        wb = openpyxl.load_workbook(io.BytesIO(content), data_only=True, rich_text=True, keep_vba=keep_vba)
+    except Exception as e:
+        raise LegacyXlsError(f"Could not open workbook for legacy-font conversion: {e}") from e
+
+    chanakya_fallback = next((f for f in sorted(legacy_fonts) if _font_family(f) == "chanakya"), None)
+    stats = _ConvertStats()
+    for ws in wb.worksheets:
+        stats.sheet_names.append(ws.title)
+        for row in ws.iter_rows():
+            for cell in row:
+                decoded = _decode_xlsx_cell(cell, ws.title, stats, chanakya_fallback)
+                if decoded is None:
+                    if isinstance(cell.value, (str, CellRichText)):
+                        stats.unchanged += 1
+                    continue
+                cell.value = decoded
+                if _font_family(cell.font.name or "") is not None:
+                    cell.font = _unicode_font_like(cell.font)
+                stats.converted += 1
+                if len(stats.sample_converted) < 5:
+                    stats.sample_converted.append((ws.title, cell.row - 1, cell.column - 1, decoded))
+
+    if not stats.converted:
+        return filename, content
+
+    try:
+        buf = io.BytesIO()
+        wb.save(buf)
+        out = buf.getvalue()
+        check = openpyxl.load_workbook(io.BytesIO(out), data_only=True)
+    except Exception as e:
+        raise LegacyXlsError(f"Legacy-font .xlsx conversion failed: {e}") from e
+    if list(check.sheetnames) != stats.sheet_names:
+        raise LegacyXlsError("Sheet names changed during legacy-font .xlsx conversion")
+    for sheet_name, rowx, colx, expected in stats.sample_converted:
+        got = check[sheet_name].cell(row=rowx + 1, column=colx + 1).value
+        if got != expected:
+            raise LegacyXlsError(
+                f"Converted cell mismatch at {sheet_name}!"
+                f"{get_column_letter(colx + 1)}{rowx + 1}: {got!r} != {expected!r}"
+            )
+
+    logger.info(
+        "legacy_xlsx_normalize filename=%r sha256=%s legacy_fonts=%s converted=%d "
+        "unchanged=%d flagged=%d flagged_refs=%s",
+        filename,
+        hashlib.sha256(content).hexdigest(),
+        sorted(stats.legacy_fonts),
+        stats.converted,
+        stats.unchanged,
+        stats.flagged,
+        stats.flagged_refs[:20],
+    )
+    return filename, out
+
+
 def normalize_excel_upload(filename: str, content: bytes) -> tuple[str, bytes]:
-    """If *filename* is `.xls`, convert to Unicode `.xlsx`; otherwise return unchanged.
+    """Convert legacy-font (Kruti Dev / Chanakya) Hindi to Unicode at upload.
+
+    - ``.xls``: always rewritten as a Unicode ``.xlsx``.
+    - ``.xlsx`` / ``.xlsm``: converted in place when it uses a legacy font;
+      otherwise returned unchanged.
+    - Anything else: returned unchanged.
 
     Raises:
         LegacyXlsError: malformed, unsupported, or failed conversion.
     """
-    if not _is_xls_filename(filename):
-        return filename, content
-    if not content:
-        raise LegacyXlsError("Uploaded .xls file is empty")
-    return _convert_xls_bytes(content, filename)
+    if _is_xls_filename(filename):
+        if not content:
+            raise LegacyXlsError("Uploaded .xls file is empty")
+        return _convert_xls_bytes(content, filename)
+    if _is_xlsx_filename(filename) and content:
+        legacy_fonts = _xlsx_legacy_font_names(content)
+        if legacy_fonts:
+            return _convert_xlsx_bytes(content, filename, legacy_fonts)
+    return filename, content

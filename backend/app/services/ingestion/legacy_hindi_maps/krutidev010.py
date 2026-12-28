@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import re
 
+from .abbreviation import restore_abbreviation_sign
+
 # Ordered replacements (multi-char first). Source: LTRC kru2uni k2u table.
 _K2U: list[tuple[str, str]] = [
     ("\xf1", "\u0970"),
@@ -328,4 +330,15 @@ def krutidev_to_unicode(text: str) -> str:
     s = s.replace("\u094d\u0930\u094d", "\u0930\u094d")
     s = s.replace("\u094d\u094d", "\u094d")
     s = s.replace("\u094d ", " ")
-    return s
+    # An independent vowel never takes a vowel sign: आ + े / ै is a typed
+    # ओ / औ, sometimes with the nasal sign keyed in between (vkas -> ओं).
+    s = _AA_PLUS_E.sub(_merge_aa_plus_e, s)
+    return restore_abbreviation_sign(s)
+
+
+_AA_PLUS_E = re.compile("\u0906([\u0901\u0902]?)([\u0947\u0948])")
+
+
+def _merge_aa_plus_e(m: re.Match) -> str:
+    vowel = "\u0913" if m.group(2) == "\u0947" else "\u0914"
+    return vowel + m.group(1)
