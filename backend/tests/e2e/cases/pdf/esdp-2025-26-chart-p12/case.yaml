@@ -1,0 +1,19 @@
+id: esdp-2025-26-chart-p12
+scenario: pdf
+input: reportesdp2025-26-p22.pdf
+upload_type: pdf
+status: smoke
+budget_s: 20
+source: "Delhi DES, Estimates of State Domestic Product 2011-12 to 2025-26 (reportesdp2025-26.pdf, attached to issue #189): PDF page 22 (printed page 12) only"
+notes: >-
+  The page holds a bar chart (Net State Domestic Product, values printed on the bars)
+  and one real table below it, Statement 1.4: Per Capita Income of Delhi and All India.
+  The chart must not come out as a table.
+expect:
+  tables: 1
+  rows_contain:
+  - ["2011-12", "185001", "63462", "185001", "63462"]
+  - ["2020-21", "322311", "127244", "228162", "86034"]
+  - ["2025-26", "531610", "219575", "305433", "121968"]
+known_issues:
+- 'Issue #189 reports the chart on this page being parsed as a table, but this page on its own extracts correctly in CI (24 Dec 2026, PR #203): only Statement 1.4 comes out. Kept as a smoke check; #189 still needs a failing case once the conditions that trigger it are known.'

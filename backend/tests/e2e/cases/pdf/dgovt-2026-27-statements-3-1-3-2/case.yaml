@@ -1,0 +1,23 @@
+id: dgovt-2026-27-statements-3-1-3-2
+scenario: pdf
+input: finaldgovtreport2026-27-p25-p27.pdf
+upload_type: pdf
+status: known_fail
+budget_s: 20
+source: "Delhi DES, Analysis of Budgetary Transactions of Delhi Government 2026-27 (finaldgovtreport2026-27.pdf, attached to issue #193): PDF pages 25 and 27 (printed pages 10 and 12)"
+notes: >-
+  Page 1 is Statement 3.1 (Distribution of Gross Receipts), page 2 is Statement 3.2
+  (Distribution of Gross Expenditure / Outlay). Most value cells hold the amount with its
+  percentage below it, so the facts below only use rows with a single value per cell, or
+  the row's S. No. and label.
+expect:
+  min_tables: 2
+  rows_contain:
+  - ["10", "Loan from GOI / Public Debt", "14200", "619625", "1958000"]
+  - ["11", "Recovery of Loan & Advances", "4797", "53432", "48793"]
+  - ["9", "Capital Transfers"]
+  - ["13", "Repayment of Loan to Central Government"]
+reason: 'No tables are generated for Statement 3.1 and Statement 3.2. Issue #193.'
+known_issues:
+- 'Reported in issue #193. expect facts read off the pages by hand.'
+- 'CI run on 24 Dec 2026 (PR #203): no tables extracted from either page.'
