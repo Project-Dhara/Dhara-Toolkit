@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-const { NMDS_CONCEPT_TEMPLATE, NMDS_TEMPLATE_HEADERS, nmdsTemplateRows } = await import('./nmdsConcepts.ts')
+const { NMDS_CONCEPT_TEMPLATE, NMDS_TEMPLATE_HEADERS, nmdsTemplateRows } = await import('./nmdsConcepts.js')
 
 test('blank NMDS template lists every concept, with empty details', () => {
   const [header, ...rows] = nmdsTemplateRows()
