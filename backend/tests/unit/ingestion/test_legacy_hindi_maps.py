@@ -59,6 +59,19 @@ def test_krutidev_abbreviation_mark_not_numbers(kruti, unicode):
     assert krutidev_to_unicode(kruti) == unicode
 
 
+@pytest.mark.parametrize(
+    ("kruti", "unicode"),
+    [
+        ("d{kkvkas", "कक्षाओं"),  # ं keyed before े (chap11 table 11.3)
+        ("d{kkvksa", "कक्षाओं"),
+        ("vkSj", "और"),
+        ("vkb", "आइ"),  # आ alone is unchanged
+    ],
+)
+def test_krutidev_aa_plus_e_sign_is_o(kruti, unicode):
+    assert krutidev_to_unicode(kruti) == unicode
+
+
 def test_chanakya_abbreviation_mark():
     # ® is the 0 key in Chanakya; after a letter it is the abbreviation mark.
     assert chanakya_to_unicode("çÜ®") == "लि॰"
