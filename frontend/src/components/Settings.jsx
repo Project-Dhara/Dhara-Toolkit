@@ -24,6 +24,7 @@ import {
   getCustomDataCategories,
   addCustomDataCategory,
   DATASET_ID_SEPARATOR,
+  isDatasetIdConfigComplete,
 } from '../lib/settingsConfig'
 import { SDG_TOPICS } from '../lib/sdgConcepts'
 import { isNmdsMandatoryItem, NMDS_TOPICS } from '../lib/nmdsConcepts'
@@ -657,6 +658,8 @@ export default function Settings({
   const [datasetIdConfig, setDatasetIdConfig] = useState(getDatasetIdConfig)
   const [savedDatasetIdConfig, setSavedDatasetIdConfig] = useState(getDatasetIdConfig)
   const [customDataCategories, setCustomDataCategories] = useState(getCustomDataCategories)
+  // Field-level "required" hints appear only after the steward has touched a field.
+  const [datasetIdTouched, setDatasetIdTouched] = useState({})
   const [extraRequiredFields, setExtraRequiredFields] = useState(
     () => normalizeMetadataRequiredFields(getMetadataRequiredFields()),
   )
@@ -686,6 +689,7 @@ export default function Settings({
   }, [initialTab])
 
   const setDatasetIdField = (key) => (e) => setDatasetIdConfig((prev) => ({ ...prev, [key]: e.target.value }))
+  const touchDatasetIdField = (key) => () => setDatasetIdTouched((prev) => ({ ...prev, [key]: true }))
 
   const setField = (key) => (e) => {
     const value = e.target.value
@@ -739,6 +743,19 @@ export default function Settings({
         : 'settings-key-status-none'
 
   const datasetIdDirty = JSON.stringify(datasetIdConfig) !== JSON.stringify(savedDatasetIdConfig)
+  // Prefix, separator and data category are all mandatory: never save a partial config.
+  const datasetIdComplete = isDatasetIdConfigComplete(datasetIdConfig)
+  const prefixMissing = !String(datasetIdConfig.prefix || '').trim()
+  const statisticsMissing = !String(datasetIdConfig.statistics || '').trim()
+  const datasetIdMissingLabels = [
+    prefixMissing ? 'Prefix' : null,
+    statisticsMissing ? 'Data Category' : null,
+  ].filter(Boolean)
+  const datasetIdStatus = !datasetIdComplete
+    ? `${datasetIdMissingLabels.join(' and ')} ${datasetIdMissingLabels.length > 1 ? 'are' : 'is'} required`
+    : datasetIdDirty
+      ? 'Unsaved changes'
+      : 'Configuration saved'
   const requiredFieldsDirty = JSON.stringify(extraRequiredFields) !== JSON.stringify(savedRequiredFields)
   const nmdsFieldsDirty = JSON.stringify(nmdsRequiredFields) !== JSON.stringify(savedNmdsRequiredFields)
   const sdgFieldsDirty = JSON.stringify(sdgRequiredFields) !== JSON.stringify(savedSdgRequiredFields)
@@ -769,7 +786,15 @@ export default function Settings({
   }, [activeTab, loadStandards])
 
   const saveDatasetIdConfig = () => {
-    const next = { ...datasetIdConfig, statistics: String(datasetIdConfig.statistics || '').trim() }
+    if (!isDatasetIdConfigComplete(datasetIdConfig)) {
+      setDatasetIdTouched({ prefix: true, statistics: true })
+      return
+    }
+    const next = {
+      ...datasetIdConfig,
+      prefix: String(datasetIdConfig.prefix || '').trim(),
+      statistics: String(datasetIdConfig.statistics || '').trim(),
+    }
     persistDatasetIdConfig(next)
     setDatasetIdConfig(next)
     setSavedDatasetIdConfig(next)
@@ -1035,22 +1060,29 @@ export default function Settings({
             <div className="-mt-2.5 text-sm text-ink-soft">Controls how new dataset IDs are generated.</div>
             <div className="grid grid-cols-2 gap-4">
               <div className="flex flex-col gap-1.5">
-                <label className={fieldLabelClass}>
+                <label className={fieldLabelClass} htmlFor="dataset-id-prefix">
                   Prefix <span className="text-coral" aria-hidden="true">*</span>
                 </label>
                 <input
-                  className={`${inputClass} placeholder:text-ink-soft/60`}
+                  id="dataset-id-prefix"
+                  className={`${inputClass} placeholder:text-ink-soft/60 ${datasetIdTouched.prefix && prefixMissing ? 'border-coral' : ''}`}
                   type="text"
                   required
                   aria-required="true"
+                  aria-invalid={datasetIdTouched.prefix && prefixMissing ? 'true' : undefined}
+                  aria-describedby="dataset-id-prefix-help"
                   placeholder="e.g. DDI_DEL_DES"
                   value={datasetIdConfig.prefix}
                   onChange={setDatasetIdField('prefix')}
+                  onBlur={touchDatasetIdField('prefix')}
                 />
-                <div className="text-[12px] text-ink-muted">
-                  Catalogue code, state, and department only.
-                  Leave empty until you set it — nothing is preselected.
-                </div>
+                {datasetIdTouched.prefix && prefixMissing ? (
+                  <div id="dataset-id-prefix-help" className="text-[12px] text-coral">Prefix is required.</div>
+                ) : (
+                  <div id="dataset-id-prefix-help" className="text-[12px] text-ink-muted">
+                    Catalogue code, state, and department, joined by underscores (e.g. DDI_DEL_DES).
+                  </div>
+                )}
               </div>
               <div className="flex flex-col gap-1.5">
                 <label className={fieldLabelClass}>
@@ -1063,30 +1095,38 @@ export default function Settings({
                   aria-readonly="true"
                   value={DATASET_ID_SEPARATOR}
                 />
+                <div className="text-[12px] text-ink-muted">Fixed — every dataset ID uses an underscore.</div>
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className={fieldLabelClass}>
+                <label className={fieldLabelClass} htmlFor="dataset-id-data-category">
                   Data Category <span className="text-coral" aria-hidden="true">*</span>
                 </label>
                 <input
-                  className={inputClass}
+                  id="dataset-id-data-category"
+                  className={`${inputClass} ${datasetIdTouched.statistics && statisticsMissing ? 'border-coral' : ''}`}
                   type="text"
                   list="dataset-id-data-category-options"
                   required
                   aria-required="true"
+                  aria-invalid={datasetIdTouched.statistics && statisticsMissing ? 'true' : undefined}
                   placeholder="Select or type a data category"
                   value={datasetIdConfig.statistics}
                   onChange={setDatasetIdField('statistics')}
+                  onBlur={touchDatasetIdField('statistics')}
                 />
                 <datalist id="dataset-id-data-category-options">
                   {[...STATISTICS_OPTIONS, ...customDataCategories].map((opt) => (
                     <option key={opt} value={opt} />
                   ))}
                 </datalist>
-                <div className="text-[12px] text-ink-muted">
-                  Pick from the list or type your own. Short form goes in the ID
-                  (e.g. Vital Statistics → VS; custom names use their initials). Nothing preselected.
-                </div>
+                {datasetIdTouched.statistics && statisticsMissing ? (
+                  <div className="text-[12px] text-coral">Data Category is required.</div>
+                ) : (
+                  <div className="text-[12px] text-ink-muted">
+                    Pick from the list or type your own. Short form goes in the ID
+                    (e.g. Vital Statistics → VS; custom names use their initials).
+                  </div>
+                )}
               </div>
             </div>
             <div className="rounded-lg border border-line bg-[#FFFCF6] px-3 py-2.5 text-[12.5px] text-ink-soft">
@@ -1107,17 +1147,20 @@ export default function Settings({
                 ({statisticsShortForm(datasetIdConfig.statistics)}). The Prefix field is the first three
                 parts; Data Category is chosen above. Every dataset gets its own unique ID with this start.
                 Assigned at extraction, shown in Preview, kept at publish.
-                {!String(datasetIdConfig.prefix || '').trim()
-                || !String(datasetIdConfig.separator || '').trim()
-                || !String(datasetIdConfig.statistics || '').trim()
-                  ? ' Set prefix and data category above to use your own start in new IDs.'
+                {!datasetIdComplete
+                  ? ' Uploads stay blocked until Prefix and Data Category are saved.'
                   : ''}
               </span>
             </div>
             <div className="flex items-center gap-3.5">
-              <Button disabled={!datasetIdDirty} onClick={saveDatasetIdConfig}>Save configuration</Button>
-              <span className={datasetIdDirty ? statusToneClass.warn : statusToneClass.ok}>
-                {datasetIdDirty ? 'Unsaved changes' : 'Configuration saved'}
+              <Button disabled={!datasetIdDirty || !datasetIdComplete} onClick={saveDatasetIdConfig}>
+                Save configuration
+              </Button>
+              <span
+                className={!datasetIdComplete || datasetIdDirty ? statusToneClass.warn : statusToneClass.ok}
+                role="status"
+              >
+                {datasetIdStatus}
               </span>
             </div>
           </>
