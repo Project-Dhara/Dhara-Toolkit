@@ -474,23 +474,17 @@ async def get_dashboard(user: CurrentUser = Depends(require_user)):
             if str(r.get("metadata_id") or "") not in job_linked_metadata_ids
         ]
 
-    awaiting_pdf = sum(
-        1 for r in pdf_rows
-        if r.get("status_key") not in ("failed", "published")
-    )
-    published_pdf = sum(1 for r in pdf_rows if r.get("status_key") == "published")
-    awaiting_cat = sum(
-        1 for r in catalogue_rows
-        if r.get("status_key") not in ("failed", "published")
-    )
-    published_cat = sum(1 for r in catalogue_rows if r.get("status_key") == "published")
-
     rows = list(pdf_rows) + catalogue_rows
     stats = dict(base.get("stats") or {})
     # One "dataset" on the dashboard = one uploaded file (or Excel/SQL group).
+    # Every upload is in exactly one of awaiting review / published / failed,
+    # so those three cards always add up to the Uploads card (#127).
+    failed = sum(1 for r in rows if r.get("status_key") == "failed")
+    published = sum(1 for r in rows if r.get("status_key") == "published")
     stats["datasets"] = len(rows)
-    stats["awaiting_review"] = awaiting_pdf + awaiting_cat
-    stats["published"] = published_pdf + published_cat
+    stats["awaiting_review"] = len(rows) - failed - published
+    stats["published"] = published
+    stats["failed"] = failed
 
     def _sort_key(r):
         u = r.get("updated_at")

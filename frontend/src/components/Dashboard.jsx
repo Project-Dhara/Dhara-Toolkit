@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, ArrowRight, CheckCircle2, Clock, Database, Package } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Clock, Database, Package } from 'lucide-react'
 import Button from './ui/Button'
 import { useApp } from '../context/AppContext'
 
@@ -13,6 +13,8 @@ const STAT_META = [
   { key: 'data_products', label: 'Data products', color: '#73A942', Icon: Package },
   { key: 'awaiting_review', label: 'Awaiting review', color: '#D95B68', Icon: Clock },
   { key: 'published', label: 'Published', color: '#12403E', Icon: CheckCircle2 },
+  // Awaiting review + Published + Failed = Uploads.
+  { key: 'failed', label: 'Failed', color: '#9B2C2C', Icon: AlertTriangle },
 ]
 
 function barColor(pct) {
@@ -98,7 +100,7 @@ export default function Dashboard({ onStartFlow }) {
         <Button variant="primary" onClick={onStartFlow}>Upload datasets</Button>
       </div>
 
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-5 gap-3">
         {STAT_META.map((s) => (
           <div
             className="dhara-tab dhara-surface group flex cursor-default items-center justify-between gap-3 rounded-2xl border-line/90 bg-surface px-4 py-3.5 hover:border-teal/35 hover:bg-sage hover:shadow-[0_8px_24px_rgba(18,64,62,0.08)]"
