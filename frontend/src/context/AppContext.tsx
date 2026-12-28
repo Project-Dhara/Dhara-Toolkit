@@ -95,8 +95,6 @@ type AppContextValue = {
   authChecked: boolean
   user: StoredUser
   setUser: (u: StoredUser) => void
-  showKyds: boolean
-  setShowKyds: (v: boolean) => void
   settings: Settings
   keySaved: boolean
   llmCryptoError: boolean
@@ -184,7 +182,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [authChecked, setAuthChecked] = useState(false)
   const [loggedIn, setLoggedIn] = useState(false)
   const [user, setUser] = useState<StoredUser>(EMPTY_USER)
-  const [showKyds, setShowKyds] = useState(false)
   const [settings, setSettings] = useState<Settings>({
     provider: '',
     apiKey: '',
@@ -497,7 +494,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setSession(data.token, nextUser)
     setUser(nextUser)
     setLoggedIn(true)
-    setShowKyds(true)
     clearWorkspaceCaches()
     void (async () => {
       const status = await fetchLlmKeyStatus()
@@ -517,13 +513,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setKeySaved(false)
     setLlmCryptoError(false)
     setLoggedIn(false)
-    setShowKyds(false)
     clearWorkspaceCaches()
   }
 
   const value: AppContextValue = {
     loggedIn, authChecked, user, setUser,
-    showKyds, setShowKyds,
     settings, keySaved, llmCryptoError,
     onSettingsChange: handleSettingsChange,
     onSaveKey: handleSaveKey,

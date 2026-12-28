@@ -7,6 +7,13 @@ const EMPTY_KYDS_PLACEHOLDERS = new Set(['-', '—', '–', 'n/a', 'na', 'none',
 /** Set when the steward saves KYDS in this browser tab/session. */
 const KYDS_SAVED_SESSION_KEY = 'dhara_kyds_saved_v1'
 
+/**
+ * Set once the KYDS form has been offered automatically for the current upload
+ * session (filled or skipped), so it does not reopen on every page. Cleared
+ * with the rest of the console session when a new upload starts.
+ */
+const KYDS_PROMPTED_SESSION_KEY = 'dhara_kyds_prompted_v1'
+
 function isMeaningfulKydsValue(value) {
   if (Array.isArray(value)) return value.length > 0
   const text = String(value ?? '').trim()
@@ -40,6 +47,30 @@ export function markKydsSavedThisSession() {
 export function clearKydsSavedThisSession() {
   try {
     sessionStorage.removeItem(KYDS_SAVED_SESSION_KEY)
+  } catch {
+    // best-effort
+  }
+}
+
+export function wasKydsPromptedThisSession() {
+  try {
+    return sessionStorage.getItem(KYDS_PROMPTED_SESSION_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function markKydsPromptedThisSession() {
+  try {
+    sessionStorage.setItem(KYDS_PROMPTED_SESSION_KEY, '1')
+  } catch {
+    // best-effort
+  }
+}
+
+export function clearKydsPromptedThisSession() {
+  try {
+    sessionStorage.removeItem(KYDS_PROMPTED_SESSION_KEY)
   } catch {
     // best-effort
   }

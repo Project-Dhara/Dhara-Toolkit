@@ -1322,7 +1322,7 @@ export default function PdfReview({ jobId, filename, onDone }) {
           </div>
         </div>
         <div className="flex flex-none flex-wrap items-center justify-end gap-2.5">
-          <KydsSummaryCard variant="corner" />
+          <KydsSummaryCard variant="corner" autoPrompt />
         </div>
       </div>
 

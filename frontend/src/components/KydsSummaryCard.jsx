@@ -7,8 +7,10 @@ import { withAuthHeaders } from '../lib/auth'
 import { notifyKydsChanged, onKydsChanged } from '../lib/kydsEvents'
 import {
   isKydsFilled,
+  markKydsPromptedThisSession,
   markKydsSavedThisSession,
   resetMineKyds,
+  wasKydsPromptedThisSession,
   wasKydsSavedThisSession,
 } from '../lib/kydsFilled'
 
@@ -21,11 +23,24 @@ import {
 // widget -- a "Fill KYDS" button when nothing is filled yet, or a small pill
 // (name + Edit) once any field has a value -- for pages that show the KYDS
 // state alongside their header instead of as a full-width card.
-export default function KydsSummaryCard({ variant = 'card' }) {
+//
+// `autoPrompt` opens the form once per upload session, right after the
+// dataset has been uploaded (KYDS describes that dataset, so it is not asked
+// at login). Skipping still leaves the "Fill KYDS" button in the corner.
+export default function KydsSummaryCard({ variant = 'card', autoPrompt = false }) {
   const [kydsEntry, setKydsEntry] = useState(null)
   const [kydsLoading, setKydsLoading] = useState(true)
   const [editingKyds, setEditingKyds] = useState(false)
   const [creatingKyds, setCreatingKyds] = useState(false)
+
+  useEffect(() => {
+    if (!autoPrompt || kydsLoading) return
+    if (wasKydsPromptedThisSession()) return
+    markKydsPromptedThisSession()
+    if (isKydsFilled(kydsEntry?.responses)) return
+    if (kydsEntry?.id) setEditingKyds(true)
+    else setCreatingKyds(true)
+  }, [autoPrompt, kydsLoading, kydsEntry])
 
   useEffect(() => {
     let cancelled = false
@@ -109,7 +124,8 @@ export default function KydsSummaryCard({ variant = 'card' }) {
         </Button>
         {fillModalOpen && (
           <KydsModal
-            editing={Boolean(kydsEntry?.id) && editingKyds}
+            // Filling a blank row is a first fill, not an edit (title + "Skip for now").
+            editing={false}
             initialForm={kydsEntry?.responses || null}
             onSkip={() => {
               setCreatingKyds(false)
