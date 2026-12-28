@@ -10,4 +10,4 @@ checks:
 - hindi_glyphs
 expect:
   devanagari_cells_min: 95
-notes: Chanakya glyphs for क्, ख्, म्, त्त् mapped (were digits). Issue #162.
+notes: 'Chanakya glyphs for क्, ख्, म्, त्त् mapped (were digits). Issue #162. Human-verified 2026-12-28 in the app (PR #205): tables 10.1 (आटो रिक्शाएं, टैक्सियां against Auto Rickshaws, Taxis) and 10.3 (कुल टेलीफोन (संख्या)) read correctly, numbers unchanged. Not yet verified: लि0 in table 10.2(ख) should be लि॰ (Chanakya ® read as a digit).'

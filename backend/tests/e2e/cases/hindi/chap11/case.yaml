@@ -8,4 +8,4 @@ source: Team functional-testing folder (DHARA Toolkit Functional testing data); 
 checks:
 - hindi_converted
 - hindi_glyphs
-notes: Legacy-font .xlsx converted to Unicode in place on upload (app/services/ingestion/legacy_xls.py). Issue #161.
+notes: 'Legacy-font .xlsx converted to Unicode in place on upload (app/services/ingestion/legacy_xls.py). Issue #161. Human-verified 2026-12-28 in the app (PR #205): table 11.1 (वर्ष, कुल जनसंख्या from mixed Chanakya/Kruti Dev runs, साक्षर व्यक्ति from an Arial-styled cell, कुल/पुरुष/स्त्री) reads correctly, numbers unchanged. Not yet verified: catalogue metadata titles vary between runs, so no expected ZIP is recorded.'
