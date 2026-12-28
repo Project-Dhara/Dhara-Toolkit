@@ -152,7 +152,7 @@ def _pdf_dashboard_row(
         return {
             **base,
             "readiness_pct": 100,
-            "status": "Published",
+            "status": "Finalised",
             "status_key": "published",
             "action": "View",
             "href": _step_href(7),

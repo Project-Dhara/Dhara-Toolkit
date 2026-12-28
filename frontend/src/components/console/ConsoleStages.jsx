@@ -31,7 +31,7 @@ export const STAGE_DEFS = [
   },
   {
     name: 'Dataset Publication', firstStep: 7, sub: 'API, MCP, catalogue',
-    subs: [{ step: 7, label: 'Publish' }],
+    subs: [{ step: 7, label: 'Finalise' }],
   },
 ]
 

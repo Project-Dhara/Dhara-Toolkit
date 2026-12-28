@@ -141,7 +141,7 @@ export function ReviewBadge({ needed, reason }) {
     return (
       <Badge
         tone="ok"
-        title="Automated checks can miss things, so we recommend a quick review before you publish"
+        title="Automated checks can miss things, so we recommend a quick review before you finalise"
       >
         No issues found
       </Badge>

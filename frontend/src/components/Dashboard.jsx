@@ -12,8 +12,8 @@ const STAT_META = [
   { key: 'datasets', label: 'Uploads', color: '#F2C230', Icon: Database },
   { key: 'data_products', label: 'Data products', color: '#73A942', Icon: Package },
   { key: 'awaiting_review', label: 'Awaiting review', color: '#D95B68', Icon: Clock },
-  { key: 'published', label: 'Published', color: '#12403E', Icon: CheckCircle2 },
-  // Awaiting review + Published + Failed = Uploads.
+  { key: 'published', label: 'Finalised', color: '#12403E', Icon: CheckCircle2 },
+  // Awaiting review + Finalised + Failed = Uploads.
   { key: 'failed', label: 'Failed', color: '#9B2C2C', Icon: AlertTriangle },
 ]
 
@@ -24,7 +24,7 @@ function barColor(pct) {
 }
 
 function statusClass(status) {
-  if (status === 'Published') return 'bg-sage text-teal'
+  if (status === 'Finalised') return 'bg-sage text-teal'
   if (status === 'Failed' || status === 'No tables extracted') {
     return 'bg-[#f8d7da] text-[#842029]'
   }

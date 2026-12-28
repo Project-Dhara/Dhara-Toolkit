@@ -121,7 +121,7 @@ def list_dashboard(session: Session, user_email: str) -> dict:
         # Catalogue-visible after Console Publish (same rule as PDF job rows).
         # Draft after Metadata Save stays in review; readiness % still uses fill.
         if is_catalogue_published:
-            status = "Published"
+            status = "Finalised"
             status_key = "published"
             pct = 100
             action = "View"

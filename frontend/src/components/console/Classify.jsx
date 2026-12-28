@@ -1394,7 +1394,7 @@ export default function Classify({
       title: 'Classification is incomplete',
       body: (
         <div className="flex flex-col gap-2">
-          <p className="m-0">You can still publish, but the following is unfinished:</p>
+          <p className="m-0">You can still finalise, but the following is unfinished:</p>
           <ul className="m-0 list-disc space-y-1 pl-5">
             {issues.map((line) => <li key={line}>{line}</li>)}
           </ul>
@@ -1959,7 +1959,7 @@ export default function Classify({
       titlePlaceNames.map((value) => ({ value, code: '', definition: '' })),
     )
     if (!seedTargets.length) {
-      setTitlePlacesLgdError('Publish a metadata group before suggesting LGD for title places.')
+      setTitlePlacesLgdError('Save a metadata group before suggesting LGD for title places.')
       return
     }
     const metaId = seedTargets[0]._metadataId
@@ -2280,7 +2280,7 @@ export default function Classify({
               <span className="min-w-0 text-[13px] text-[#8E9398]">
                 {publishError
                   ? publishError
-                  : 'No classification columns for this dataset — continue to publish.'}
+                  : 'No classification columns for this dataset — continue to finalise.'}
               </span>
               <Button
                 className="flex-none"
@@ -2289,7 +2289,7 @@ export default function Classify({
               >
                 {publishing ? 'Continuing…' : (
                   <span className="inline-flex items-center gap-1.5">
-                    Continue to publish
+                    Continue to finalise
                     <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden />
                   </span>
                 )}
@@ -2320,13 +2320,13 @@ export default function Classify({
               {publishError
                 ? publishError
                 : classReady
-                  ? 'Catalogue already saved — continue to the publication confirmation.'
+                  ? 'Catalogue already saved — continue to finalise this release.'
                   : ''}
             </span>
             <Button className="flex-none" disabled={publishing} onClick={publishRelease}>
               {publishing ? 'Continuing…' : (
                 <span className="inline-flex items-center gap-1.5">
-                  Continue to publish
+                  Continue to finalise
                   <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden />
                 </span>
               )}
@@ -2349,7 +2349,7 @@ export default function Classify({
         <ConfirmDialog
           title={publishConfirm.title}
           body={publishConfirm.body}
-          continueLabel="Publish anyway"
+          continueLabel="Finalise anyway"
           onCancel={() => setPublishConfirm(null)}
           onContinue={runPublish}
         />
