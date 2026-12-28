@@ -99,7 +99,8 @@ type AppContextValue = {
   keySaved: boolean
   llmCryptoError: boolean
   onSettingsChange: (next: Settings) => void
-  onSaveKey: (override?: Settings) => void
+  /** Resolves true once the credential is stored (or cleared), false on failure. */
+  onSaveKey: (override?: Settings) => Promise<boolean>
   login: (data: LoginData) => void
   signOut: () => void
   dashboard: DashboardData | null
@@ -393,7 +394,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setLlmCryptoError(false)
   }
 
-  const handleSaveKey = (override?: Settings) => {
+  const handleSaveKey = (override?: Settings): Promise<boolean> => {
     const fromForm = override && typeof override === 'object' && 'apiKey' in override
       ? override
       : null
@@ -401,7 +402,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const provider = normalizeProvider(String(next.provider || '').trim())
     // None: clear stored credential (POST empty api_key — same as backend clear path).
     if (!provider) {
-      void (async () => {
+      return (async () => {
         try {
           const res = await fetch('/api/llm-key', withAuthHeaders({
             method: 'POST',
@@ -415,7 +416,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           }))
           if (!res.ok) {
             setKeySaved(false)
-            return
+            return false
           }
           clearLegacyLlmKeyStorage()
           setLlmProvider('')
@@ -426,11 +427,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
           if (status) {
             applyLlmStatus(status, setSettings, setKeySaved, setLlmCryptoError)
           }
+          return true
         } catch {
           setKeySaved(false)
+          return false
         }
       })()
-      return
     }
     const selfHosted = provider === 'self-hosted'
     // Cloud providers must not keep a leftover Ollama base_url/model — that
@@ -444,7 +446,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       key = 'ollama'
     }
 
-    void (async () => {
+    return (async () => {
       try {
         const res = await fetch('/api/llm-key', withAuthHeaders({
           method: 'POST',
@@ -458,7 +460,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }))
         if (!res.ok) {
           setKeySaved(false)
-          return
+          return false
         }
         clearLegacyLlmKeyStorage()
         // Reload from DB so the visible key always comes from Postgres.
@@ -477,8 +479,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
           setKeySaved(Boolean(key))
           setLlmCryptoError(false)
         }
+        return true
       } catch {
         setKeySaved(false)
+        return false
       }
     })()
   }
