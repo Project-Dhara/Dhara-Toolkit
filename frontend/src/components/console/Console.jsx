@@ -274,7 +274,7 @@ export default function Console({ hasKey, onGoSettings, onGoDashboard, onGoCatal
             </div>
             {step >= 1 && step <= 4 && (
               <div className="flex flex-none flex-shrink-0 flex-wrap items-center justify-end gap-2.5">
-                <KydsSummaryCard variant="corner" />
+                <KydsSummaryCard variant="corner" autoPrompt={step === 2 && previewTables.length > 0} />
               </div>
             )}
           </div>

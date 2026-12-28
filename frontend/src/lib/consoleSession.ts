@@ -1,4 +1,4 @@
-import { clearKydsSavedThisSession, resetMineKyds } from './kydsFilled'
+import { clearKydsPromptedThisSession, clearKydsSavedThisSession, resetMineKyds } from './kydsFilled'
 import { clearSuggestWorkspace } from './suggestSession'
 
 const CONSOLE_RETURN_PATH_KEY = 'dhara_console_return_path'
@@ -122,6 +122,7 @@ export function clearUserWorkspaceBrowserState() {
   clearSuggestWorkspace()
   removeSessionKeysByPrefix(CONSOLE_TABLE_EDIT_PREFIX)
   clearKydsSavedThisSession()
+  clearKydsPromptedThisSession()
   try {
     for (const key of WORKSPACE_LOCAL_KEYS) {
       localStorage.removeItem(key)

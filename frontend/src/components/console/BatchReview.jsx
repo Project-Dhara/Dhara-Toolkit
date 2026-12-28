@@ -26,6 +26,7 @@ import Button from '../ui/Button'
 import Combobox from '../ui/Combobox'
 import ErrorBanner from '../ui/ErrorBanner'
 import Toast from '../ui/Toast'
+import LlmSetupDialog from '../llm/LlmSetupDialog'
 import { STATUS_TRANSITIONS } from '../../lib/consoleStatusTransitions'
 import { seedConceptFieldsFromGroup } from '../../lib/seedConceptFieldsFromGroup'
 
@@ -110,10 +111,12 @@ export default function BatchReview({
   onCancel,
   pdfJobId = null,
   onMatchResultChange,
-  onGoSettings,
 }) {
   const { keySaved, settings } = useApp()
   const hasLlmKey = keySaved
+  // Set up a cloud key or local model in place; once saved, keySaved flips
+  // and the auto-run effect below starts auto-fill.
+  const [llmSetupOpen, setLlmSetupOpen] = useState(false)
   const isSelfHosted = String(settings?.provider || '').toLowerCase() === 'self-hosted'
   const conceptConfig = useMemo(() => getConceptStandardConfig(getMetadataStandard()), [])
   const sheetColumns = useMemo(() => {
@@ -316,11 +319,11 @@ export default function BatchReview({
       } else if (filled.cancelled) {
         setToast({ type: 'warn', message: filled.toast || 'Auto-fill cancelled.' })
       } else if (filled.matchResult.llm_autofill_skipped_no_key) {
-        setToast({ type: 'warn', message: filled.toast || 'LLM key not configured — autofill did not run.' })
+        setToast({ type: 'warn', message: filled.toast || 'AI assistance is not set up, so auto-fill did not run.' })
       } else if (filled.toast) {
         setToast({ type: llmCount > 0 ? 'success' : 'warn', message: filled.toast })
       } else if (llmCount > 0) {
-        setToast({ type: 'success', message: 'Metadata auto-fill completed with your saved LLM key.' })
+        setToast({ type: 'success', message: 'Metadata auto-fill completed.' })
       } else {
         setToast({ type: 'warn', message: 'Autofill ran but no catalogue fields were filled. You can still enter them manually.' })
       }
@@ -552,7 +555,7 @@ export default function BatchReview({
             ? `Auto-filling group ${autofillProgress.current} of ${autofillProgress.total}${
               autofillProgress.label ? `: ${autofillProgress.label}` : ''
             }…`
-            : 'Auto-filling metadata with your saved LLM key…')
+            : 'Auto-filling metadata…')
       return {
         tone: 'pending',
         title: 'AI autofill in progress',
@@ -571,8 +574,8 @@ export default function BatchReview({
         tone: 'missing',
         title: 'AI autofill did not run',
         body: keyNotConfigured
-          ? 'LLM key not configured — no fields were AI-filled. Set an API key in Settings, or fill every field below by hand.'
-          : 'Previous auto-fill was skipped because no LLM key was set. Retry with your saved key, or fill the fields below by hand.',
+          ? 'AI assistance is not set up, so no fields were filled automatically. Set it up below (or in Settings → AI assistance), or fill every field by hand.'
+          : 'Auto-fill was skipped earlier because AI assistance was not set up. Retry now, or fill the fields below by hand.',
       }
     }
     if (autofillErrors.length > 0 && llmFilledGroupCount > 0) {
@@ -968,12 +971,19 @@ export default function BatchReview({
               )}
             </div>
           )}
-          {keyNotConfigured && onGoSettings && (
+          {keyNotConfigured && (
             <div className="mt-3 flex flex-wrap items-center gap-2.5">
-              <Button type="button" onClick={onGoSettings}>Open Settings</Button>
-              <span className="text-[13px] opacity-90">Add your LLM API key, then return here — auto-fill will retry.</span>
+              <Button type="button" onClick={() => setLlmSetupOpen(true)}>Set up AI auto-fill</Button>
+              <span className="text-[13px] opacity-90">
+                Choose a cloud key or the local model — auto-fill starts as soon as it is saved.
+              </span>
             </div>
           )}
+          <LlmSetupDialog
+            open={llmSetupOpen}
+            onClose={() => setLlmSetupOpen(false)}
+            onConfigured={() => setLlmSetupOpen(false)}
+          />
           {!keyNotConfigured && onMatchResultChange && (groupsNeedAiFill || refilling) && (
             <div className="mt-3 flex flex-wrap items-center gap-2.5">
               <Button

@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { CheckCircle2, Clock, X } from 'lucide-react'
 import Button from './ui/Button'
 import { METADATA_COLUMNS } from './console/MetadataSheetGrid'
@@ -24,17 +24,15 @@ import {
   getCustomDataCategories,
   addCustomDataCategory,
   DATASET_ID_SEPARATOR,
+  isDatasetIdConfigComplete,
 } from '../lib/settingsConfig'
 import { SDG_TOPICS } from '../lib/sdgConcepts'
 import { isNmdsMandatoryItem, NMDS_TOPICS } from '../lib/nmdsConcepts'
 import { withAuthHeaders } from '../lib/auth'
 import FileUpload from './FileUpload'
 import GemmaTermsDialog from './GemmaTermsDialog'
+import LlmSetupPanel from './llm/LlmSetupPanel'
 
-const PROVIDERS = [
-  { value: 'openai', label: 'OpenAI' },
-  { value: 'self-hosted', label: 'Self-hosted' },
-]
 const ROLES = ['Administrator', 'Data Steward', 'Data User']
 
 function LicensesCard() {
@@ -155,414 +153,6 @@ function DesktopSupportCard({ fieldLabelClass: _fieldLabelClass }) {
   )
 }
 
-const LOCAL_MODEL_FALLBACK = {
-  modelId: 'gemma3:1b',
-  baseUrl: 'http://127.0.0.1:11434/v1',
-  approxSizeLabel: '~800 MB',
-}
-
-/**
- * Desktop-only guided flow for optional Gemma 3 1B via bundled (or system) Ollama.
- * Never auto-saves LLM credentials — only fills the form on explicit click.
- */
-const OLLAMA_IPC_TIMEOUT_MS = 20000
-
-function withTimeout(promise, ms, label) {
-  return Promise.race([
-    promise,
-    new Promise((_, reject) => {
-      setTimeout(() => reject(new Error(`${label} timed out after ${Math.round(ms / 1000)}s`)), ms)
-    }),
-  ])
-}
-
-function LocalModelCard({ applyLocalModel }) {
-  const [status, setStatus] = useState(null)
-  const [checking, setChecking] = useState(true)
-  const [starting, setStarting] = useState(false)
-  const [pull, setPull] = useState(null)
-  const [confirmPull, setConfirmPull] = useState(false)
-  const [testNote, setTestNote] = useState('')
-  const [testing, setTesting] = useState(false)
-  const [fillNote, setFillNote] = useState('')
-  const [termsStatus, setTermsStatus] = useState(null)
-  const [termsDialogOpen, setTermsDialogOpen] = useState(false)
-  const pendingPullAfterAccept = useRef(false)
-
-  const defaults = status?.defaults || LOCAL_MODEL_FALLBACK
-  const modelId = defaults.modelId || LOCAL_MODEL_FALLBACK.modelId
-  const bundled = Boolean(status?.bundled)
-
-  /** Probe only — does not spawn Ollama (keeps Settings responsive). */
-  const refreshStatus = useCallback(async () => {
-    setChecking(true)
-    try {
-      const s = await withTimeout(
-        Promise.resolve(window.dharaDesktop?.ollama?.status?.()),
-        OLLAMA_IPC_TIMEOUT_MS,
-        'Ollama status',
-      )
-      setStatus(s || null)
-    } catch (err) {
-      setStatus((prev) => prev || {
-        reachable: false,
-        bundled: true,
-        error: err instanceof Error ? err.message : 'Could not check Ollama status.',
-        defaults: LOCAL_MODEL_FALLBACK,
-      })
-    } finally {
-      setChecking(false)
-    }
-  }, [])
-
-  /** Explicit start — may spawn bundled ollama serve. */
-  const startOllama = useCallback(async () => {
-    setStarting(true)
-    setChecking(true)
-    try {
-      const ensureFn = window.dharaDesktop?.ollama?.ensure
-      const s = await withTimeout(
-        Promise.resolve(
-          typeof ensureFn === 'function'
-            ? ensureFn()
-            : window.dharaDesktop?.ollama?.status?.(),
-        ),
-        OLLAMA_IPC_TIMEOUT_MS,
-        'Starting Ollama',
-      )
-      setStatus(s || null)
-    } catch (err) {
-      setStatus((prev) => ({
-        ...(prev || {}),
-        reachable: false,
-        bundled: prev?.bundled ?? true,
-        defaults: prev?.defaults || LOCAL_MODEL_FALLBACK,
-        error: err instanceof Error ? err.message : 'Could not start Ollama.',
-      }))
-    } finally {
-      setStarting(false)
-      setChecking(false)
-    }
-  }, [])
-
-  const startPull = useCallback(async () => {
-    setTestNote('')
-    setFillNote('')
-    try {
-      // Ensure Ollama is up before pull (user intent).
-      if (typeof window.dharaDesktop?.ollama?.ensure === 'function') {
-        try {
-          const s = await withTimeout(
-            Promise.resolve(window.dharaDesktop.ollama.ensure()),
-            OLLAMA_IPC_TIMEOUT_MS,
-            'Starting Ollama',
-          )
-          if (s) setStatus(s)
-        } catch {
-          /* pullStart will surface errors */
-        }
-      }
-      const ps = await window.dharaDesktop?.ollama?.pullStart?.()
-      if (ps) setPull(ps)
-      if (ps?.phase === 'success') void refreshStatus()
-    } catch (err) {
-      setPull({
-        phase: 'error',
-        percent: null,
-        status: 'error',
-        error: err instanceof Error ? err.message : String(err),
-      })
-    }
-  }, [refreshStatus])
-
-  useEffect(() => {
-    void refreshStatus()
-    let cancelled = false
-    ;(async () => {
-      try {
-        const ps = await window.dharaDesktop?.ollama?.pullStatus?.()
-        if (!cancelled && ps) setPull(ps)
-      } catch {
-        /* ignore */
-      }
-    })()
-    const unsub = window.dharaDesktop?.ollama?.onPullProgress?.((payload) => {
-      setPull(payload)
-      if (payload?.phase === 'success') {
-        void refreshStatus()
-      }
-    })
-    return () => {
-      cancelled = true
-      if (typeof unsub === 'function') unsub()
-    }
-  }, [refreshStatus])
-
-  const pulling = pull?.phase === 'pulling'
-  const reachable = Boolean(status?.reachable)
-  const versionOk = status?.versionOk !== false
-  const modelPresent = Boolean(status?.modelPresent)
-  const diskOk = status?.diskOk !== false
-
-  const onDownload = async () => {
-    if (!confirmPull) {
-      setConfirmPull(true)
-      return
-    }
-    setConfirmPull(false)
-    setTestNote('')
-    setFillNote('')
-    try {
-      const terms = await window.dharaDesktop?.gemma?.termsStatus?.()
-      setTermsStatus(terms || null)
-      if (terms && !terms.accepted) {
-        pendingPullAfterAccept.current = true
-        setTermsDialogOpen(true)
-        return
-      }
-      await startPull()
-    } catch (err) {
-      setPull({
-        phase: 'error',
-        percent: null,
-        status: 'error',
-        error: err instanceof Error ? err.message : String(err),
-      })
-    }
-  }
-
-  const onCancelPull = async () => {
-    try {
-      const ps = await window.dharaDesktop?.ollama?.pullCancel?.()
-      if (ps) setPull(ps)
-    } catch {
-      /* ignore */
-    }
-  }
-
-  const onUseModel = () => {
-    applyLocalModel({
-      provider: 'self-hosted',
-      baseUrl: defaults.baseUrl || LOCAL_MODEL_FALLBACK.baseUrl,
-      model: modelId,
-      apiKeyPlaceholder: 'ollama',
-    })
-    setFillNote('Form filled. Click “Save key” above to persist.')
-  }
-
-  const onTest = async () => {
-    setTesting(true)
-    setTestNote('Loading the model into memory — this can take a minute on CPU.')
-    try {
-      const r = await withTimeout(
-        Promise.resolve(window.dharaDesktop?.ollama?.testConnection?.()),
-        90_000,
-        'Connection test',
-      )
-      if (!r) {
-        setTestNote('Could not run the connection test.')
-        return
-      }
-      if (r.ok) {
-        let msg = `Connection OK (${r.latencyMs} ms).`
-        if (r.ramWarning) msg += ` ${r.ramWarning}`
-        setTestNote(msg)
-      } else {
-        setTestNote(r.error || 'Connection test failed.')
-      }
-    } catch (err) {
-      setTestNote(err instanceof Error ? err.message : String(err))
-    } finally {
-      setTesting(false)
-    }
-  }
-
-  const percent = typeof pull?.percent === 'number' ? pull.percent : null
-
-  return (
-    <div className="flex flex-col gap-[18px] rounded-2xl border border-line/90 bg-surface p-6">
-      <div className="flex flex-col gap-1">
-        <div className="text-[16px] font-semibold tracking-tight text-ink">
-          Run a local model (optional)
-        </div>
-        <div className="text-sm text-ink-soft">
-          Use Gemma 3 1B on your PC via Ollama. Dhara ships Ollama and starts it when you choose
-          Start below; the model (~800 MB) downloads on first use. Cloud keys are still recommended on
-          8 GB machines.
-        </div>
-      </div>
-
-      {checking && !status && !starting ? (
-        <div className="text-[13px] text-ink-soft">Checking local Ollama…</div>
-      ) : null}
-
-      {starting ? (
-        <div className="text-[13px] text-ink-soft">Starting local Ollama…</div>
-      ) : null}
-
-      {!checking && !starting && !reachable ? (
-        <div className="flex flex-col gap-3">
-          <div className="text-[13px] text-ink-soft">
-            {bundled
-              ? (status?.error
-                || 'Local Ollama is not running. Click Start when you want to use a local model.')
-              : `Ollama is not available at ${defaults.baseUrl?.replace(/\/v1$/, '') || 'http://127.0.0.1:11434'}. This build has no bundled runtime — install Ollama yourself, start it, then check again.`}
-          </div>
-          <div className="flex flex-wrap gap-3">
-            {!bundled ? (
-              <Button
-                variant="secondary"
-                onClick={() => { void window.dharaDesktop?.ollama?.openDownloadPage?.() }}
-              >
-                Open Ollama download page
-              </Button>
-            ) : null}
-            {bundled ? (
-              <Button onClick={() => { void startOllama() }} disabled={starting}>
-                Start local Ollama
-              </Button>
-            ) : null}
-            <Button variant="secondary" onClick={() => { void refreshStatus() }} disabled={starting}>
-              Check again
-            </Button>
-          </div>
-        </div>
-      ) : null}
-
-      {reachable && !versionOk ? (
-        <div className="flex flex-col gap-3">
-          <div className="text-[13px] text-coral">
-            {status?.versionWarning ||
-              'Please update Ollama to 0.6 or newer to use Gemma 3 1B.'}
-          </div>
-          <div className="flex flex-wrap gap-3">
-            {!bundled ? (
-              <Button
-                variant="secondary"
-                onClick={() => { void window.dharaDesktop?.ollama?.openDownloadPage?.() }}
-              >
-                Open Ollama download page
-              </Button>
-            ) : null}
-            <Button variant="secondary" onClick={() => { void refreshStatus() }}>
-              Check again
-            </Button>
-          </div>
-        </div>
-      ) : null}
-
-      {reachable && versionOk && status?.versionWarning ? (
-        <div className="text-[13px] text-ink-soft">{status.versionWarning}</div>
-      ) : null}
-
-      {reachable && versionOk && !modelPresent && !pulling && pull?.phase !== 'success' ? (
-        <div className="flex flex-col gap-3">
-          {!diskOk ? (
-            <div className="text-[13px] text-coral">
-              {status?.diskMessage || 'Not enough free disk space to download the model.'}
-            </div>
-          ) : null}
-          {confirmPull ? (
-            <div className="text-[13px] text-ink-soft">
-              This downloads about {defaults.approxSizeLabel || '~800 MB'}. Continue only if you have
-              enough disk space and a stable network.
-            </div>
-          ) : (
-            <div className="text-[13px] text-ink-soft">
-              Download <span className="font-medium text-ink">{modelId}</span> (
-              {defaults.approxSizeLabel || '~800 MB'}) to use a local CPU model.
-            </div>
-          )}
-          {pull?.phase === 'error' || pull?.phase === 'cancelled' ? (
-            <div className="text-[13px] text-coral">
-              {pull.error ||
-                'Download interrupted. It is safe to retry — Ollama will resume.'}
-            </div>
-          ) : null}
-          <div className="flex flex-wrap gap-3">
-            <Button
-              onClick={() => { void onDownload() }}
-              disabled={!diskOk}
-            >
-              {confirmPull ? `Download ${modelId}` : `Prepare ${modelId} download`}
-            </Button>
-            {confirmPull ? (
-              <Button variant="secondary" onClick={() => setConfirmPull(false)}>
-                Cancel
-              </Button>
-            ) : null}
-            <Button variant="secondary" onClick={() => { void refreshStatus() }}>
-              Refresh status
-            </Button>
-          </div>
-        </div>
-      ) : null}
-
-      {pulling ? (
-        <div className="flex flex-col gap-3">
-          <div className="text-[13px] text-ink-soft">
-            Downloading {modelId}… {pull?.status || ''}
-            {percent != null ? ` (${percent}%)` : ''}
-          </div>
-          <div className="h-2 w-full overflow-hidden rounded-full bg-line">
-            <div
-              className="h-full rounded-full bg-teal transition-all duration-300"
-              style={{
-                width: percent != null ? `${percent}%` : '30%',
-                opacity: percent != null ? 1 : 0.5,
-              }}
-            />
-          </div>
-          <Button variant="secondary" onClick={() => { void onCancelPull() }}>
-            Cancel download
-          </Button>
-        </div>
-      ) : null}
-
-      {reachable && versionOk && (modelPresent || pull?.phase === 'success') ? (
-        <div className="flex flex-col gap-3">
-          <div className="text-[13px] text-green">
-            {modelId} is available in Ollama.
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <Button onClick={onUseModel}>Use this model in the form</Button>
-            <Button variant="secondary" disabled={testing} onClick={() => { void onTest() }}>
-              {testing ? 'Testing…' : 'Test connection'}
-            </Button>
-            <Button variant="secondary" onClick={() => { void refreshStatus() }}>
-              Refresh status
-            </Button>
-          </div>
-          {fillNote ? <div className="text-[13px] text-ink-soft">{fillNote}</div> : null}
-          {testNote ? <div className="text-[13px] text-ink-soft">{testNote}</div> : null}
-        </div>
-      ) : null}
-
-      <GemmaTermsDialog
-        open={termsDialogOpen}
-        status={termsStatus}
-        allowDecline
-        onAccepted={() => {
-          setTermsDialogOpen(false)
-          const shouldPull = pendingPullAfterAccept.current
-          pendingPullAfterAccept.current = false
-          if (shouldPull) void startPull()
-        }}
-        onDeclined={() => {
-          setTermsDialogOpen(false)
-          pendingPullAfterAccept.current = false
-          setPull({
-            phase: 'error',
-            percent: null,
-            status: 'error',
-            error: 'Gemma terms declined — local model download requires acceptance.',
-          })
-        }}
-      />
-    </div>
-  )
-}
-
 /** Accordion groups for metadata sheet required-field toggles (same UI as NMDS). */
 const METADATA_SHEET_SECTIONS = [
   {
@@ -627,21 +217,15 @@ function defaultNameFromFile(file) {
   return file.name.replace(/\.csv$/i, '').replace(/[_-]+/g, ' ').trim()
 }
 
-// LLM provider/key + user info. API key is loaded decrypted from Postgres via
-// GET /api/llm-key (AppContext); classification standards also in Postgres.
+// AI assistance (LlmSetupPanel) + dataset, metadata and classification config.
+// Classification standards live in Postgres.
 const VALID_TABS = new Set(CONFIG_TABS.map((t) => t.key))
 
 export default function Settings({
-  settings,
-  onSettingsChange,
-  keySaved,
-  llmCryptoError = false,
-  onSaveKey,
   user,
   onUserChange,
   initialTab,
 }) {
-  const [local, setLocal] = useState(settings)
   const [standards, setStandards] = useState([])
   // Read-only bundled code lists (e.g. Delhi LGD) — pre-configured, not selectable or removable.
   const [referenceStandards, setReferenceStandards] = useState([])
@@ -657,6 +241,8 @@ export default function Settings({
   const [datasetIdConfig, setDatasetIdConfig] = useState(getDatasetIdConfig)
   const [savedDatasetIdConfig, setSavedDatasetIdConfig] = useState(getDatasetIdConfig)
   const [customDataCategories, setCustomDataCategories] = useState(getCustomDataCategories)
+  // Field-level "required" hints appear only after the steward has touched a field.
+  const [datasetIdTouched, setDatasetIdTouched] = useState({})
   const [extraRequiredFields, setExtraRequiredFields] = useState(
     () => normalizeMetadataRequiredFields(getMetadataRequiredFields()),
   )
@@ -676,69 +262,29 @@ export default function Settings({
   const [metadataStandard, setMetadataStandard] = useState(getMetadataStandard)
   const [savedMetadataStandard, setSavedMetadataStandard] = useState(getMetadataStandard)
 
-  // AppContext loads the decrypted key from GET /api/llm-key — keep the form in sync.
-  useEffect(() => {
-    setLocal(settings)
-  }, [settings])
-
   useEffect(() => {
     if (VALID_TABS.has(initialTab)) setActiveTab(initialTab)
   }, [initialTab])
 
   const setDatasetIdField = (key) => (e) => setDatasetIdConfig((prev) => ({ ...prev, [key]: e.target.value }))
+  const touchDatasetIdField = (key) => () => setDatasetIdTouched((prev) => ({ ...prev, [key]: true }))
 
-  const setField = (key) => (e) => {
-    const value = e.target.value
-    const prevProvider = String(local.provider || '').trim()
-    const next = { ...local, [key]: value }
-    // Switching away from self-hosted: drop Ollama endpoint fields so Save
-    // cannot re-persist a leftover localhost base_url with an OpenAI key.
-    if (key === 'provider' && value !== 'self-hosted') {
-      next.baseUrl = ''
-      next.model = ''
-      // Fresh cloud pick from None / self-hosted: start with an empty key so the
-      // newly mounted password field is not filled by browser autofill leftovers
-      // or the self-hosted "ollama" placeholder.
-      if (!prevProvider || prevProvider === 'self-hosted'
-          || String(next.apiKey || '').trim().toLowerCase() === 'ollama') {
-        next.apiKey = ''
-      }
-    }
-    // Self-hosted hides the API key field; clear any leftover cloud key from the form.
-    if (key === 'provider' && value === 'self-hosted') {
-      next.apiKey = ''
-    }
-    setLocal(next)
-    onSettingsChange(next)
-  }
   const setUserField = (key) => (e) => onUserChange({ ...user, [key]: e.target.value })
 
-  const providerChosen = Boolean(String(local.provider || '').trim())
-  const selfHosted = String(local.provider || '').trim() === 'self-hosted'
-  const hasUnsavedSelfHosted = selfHosted && Boolean(
-    String(local.baseUrl || '').trim() || String(local.model || '').trim(),
-  )
-  const clearingProvider = !providerChosen && keySaved
-  const status = llmCryptoError
-    ? 'Stored key could not be decrypted — enter a new key'
-    : clearingProvider
-      ? 'Unsaved changes'
-      : keySaved
-        ? 'Key saved'
-        : !providerChosen
-          ? 'No provider configured'
-          : (local.apiKey || hasUnsavedSelfHosted)
-            ? 'Unsaved changes'
-            : 'No key configured'
-  const statusClass = llmCryptoError
-    ? 'settings-key-status-warn'
-    : keySaved && !clearingProvider
-      ? 'settings-key-status-ok'
-      : clearingProvider || local.apiKey || hasUnsavedSelfHosted
-        ? 'settings-key-status-warn'
-        : 'settings-key-status-none'
-
   const datasetIdDirty = JSON.stringify(datasetIdConfig) !== JSON.stringify(savedDatasetIdConfig)
+  // Prefix, separator and data category are all mandatory: never save a partial config.
+  const datasetIdComplete = isDatasetIdConfigComplete(datasetIdConfig)
+  const prefixMissing = !String(datasetIdConfig.prefix || '').trim()
+  const statisticsMissing = !String(datasetIdConfig.statistics || '').trim()
+  const datasetIdMissingLabels = [
+    prefixMissing ? 'Prefix' : null,
+    statisticsMissing ? 'Data Category' : null,
+  ].filter(Boolean)
+  const datasetIdStatus = !datasetIdComplete
+    ? `${datasetIdMissingLabels.join(' and ')} ${datasetIdMissingLabels.length > 1 ? 'are' : 'is'} required`
+    : datasetIdDirty
+      ? 'Unsaved changes'
+      : 'Configuration saved'
   const requiredFieldsDirty = JSON.stringify(extraRequiredFields) !== JSON.stringify(savedRequiredFields)
   const nmdsFieldsDirty = JSON.stringify(nmdsRequiredFields) !== JSON.stringify(savedNmdsRequiredFields)
   const sdgFieldsDirty = JSON.stringify(sdgRequiredFields) !== JSON.stringify(savedSdgRequiredFields)
@@ -769,7 +315,15 @@ export default function Settings({
   }, [activeTab, loadStandards])
 
   const saveDatasetIdConfig = () => {
-    const next = { ...datasetIdConfig, statistics: String(datasetIdConfig.statistics || '').trim() }
+    if (!isDatasetIdConfigComplete(datasetIdConfig)) {
+      setDatasetIdTouched({ prefix: true, statistics: true })
+      return
+    }
+    const next = {
+      ...datasetIdConfig,
+      prefix: String(datasetIdConfig.prefix || '').trim(),
+      statistics: String(datasetIdConfig.statistics || '').trim(),
+    }
     persistDatasetIdConfig(next)
     setDatasetIdConfig(next)
     setSavedDatasetIdConfig(next)
@@ -910,104 +464,7 @@ export default function Settings({
         <div className="dhara-page-title">Settings</div>
       </div>
 
-      <div className="flex flex-col gap-[18px] rounded-2xl border border-line/90 bg-surface p-6">
-        <div className="flex flex-col gap-1">
-          <div className="text-[16px] font-semibold tracking-tight text-ink">LLM</div>
-          <div className="text-sm text-ink-soft">
-            One API key powers metadata auto-fill, NCO matching suggestions, and other AI assists.
-            A cloud provider key is recommended; optional local models are configured below on desktop.
-            Save the key here before AI-assisted steps.
-          </div>
-        </div>
-        <div className={`grid gap-4 ${providerChosen && !selfHosted ? 'grid-cols-2' : 'grid-cols-1'}`}>
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <label className={fieldLabelClass}>Provider</label>
-            <select className={`${inputClass} w-full`} value={local.provider || ''} onChange={setField('provider')}>
-              <option value="">None</option>
-              {PROVIDERS.map((p) => (
-                <option key={p.value} value={p.value}>{p.label}</option>
-              ))}
-            </select>
-          </div>
-          {providerChosen && !selfHosted ? (
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <label className={fieldLabelClass} htmlFor="dhara-llm-api-key">API key</label>
-              <input
-                key={`llm-key-${local.provider || 'none'}`}
-                id="dhara-llm-api-key"
-                name="dhara-llm-api-key"
-                className={`${inputClass} w-full`}
-                type="password"
-                value={local.apiKey}
-                onChange={setField('apiKey')}
-                autoComplete="new-password"
-                autoCapitalize="off"
-                autoCorrect="off"
-                spellCheck={false}
-                data-1p-ignore="true"
-                data-lpignore="true"
-                data-form-type="other"
-              />
-            </div>
-          ) : null}
-        </div>
-        {selfHosted ? (
-          <div className="grid grid-cols-2 gap-4">
-            <div className="flex flex-col gap-1.5">
-              <label className={fieldLabelClass}>Base URL</label>
-              <input
-                className={inputClass}
-                type="text"
-                value={local.baseUrl || ''}
-                onChange={setField('baseUrl')}
-                autoComplete="off"
-                spellCheck={false}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label className={fieldLabelClass}>Model</label>
-              <input
-                className={inputClass}
-                type="text"
-                value={local.model || ''}
-                onChange={setField('model')}
-                autoComplete="off"
-                spellCheck={false}
-              />
-              <div className="text-[12px] text-ink-muted">
-                Small CPU models (e.g. gemma3:1b) recommended on 8 GB RAM systems.
-              </div>
-            </div>
-          </div>
-        ) : null}
-        <div className="flex items-center gap-3.5">
-          <Button
-            onClick={() => {
-              // Persist the form's local value (not a click event / stale context).
-              // None: clears the stored key. Self-hosted: AppContext fills ollama when blank.
-              onSaveKey(local)
-            }}
-          >
-            Save key
-          </Button>
-          <span className={statusClass === 'settings-key-status-ok' ? statusToneClass.ok : statusClass === 'settings-key-status-warn' ? statusToneClass.warn : statusToneClass.none}>{status}</span>
-        </div>
-      </div>
-
-      {typeof window !== 'undefined' && window.dharaDesktop?.isDesktop ? (
-        <LocalModelCard
-          applyLocalModel={({ provider, baseUrl, model }) => {
-            // API key field is hidden for self-hosted; Save injects the ollama placeholder.
-            setLocal((prev) => ({
-              ...prev,
-              provider,
-              baseUrl,
-              model,
-              apiKey: '',
-            }))
-          }}
-        />
-      ) : null}
+      <LlmSetupPanel />
 
       <div className="flex flex-col gap-[18px] rounded-2xl border border-line/90 bg-surface p-6">
         <div className="flex gap-2" role="tablist" aria-label="Configuration sections">
@@ -1035,22 +492,29 @@ export default function Settings({
             <div className="-mt-2.5 text-sm text-ink-soft">Controls how new dataset IDs are generated.</div>
             <div className="grid grid-cols-2 gap-4">
               <div className="flex flex-col gap-1.5">
-                <label className={fieldLabelClass}>
+                <label className={fieldLabelClass} htmlFor="dataset-id-prefix">
                   Prefix <span className="text-coral" aria-hidden="true">*</span>
                 </label>
                 <input
-                  className={`${inputClass} placeholder:text-ink-soft/60`}
+                  id="dataset-id-prefix"
+                  className={`${inputClass} placeholder:text-ink-soft/60 ${datasetIdTouched.prefix && prefixMissing ? 'border-coral' : ''}`}
                   type="text"
                   required
                   aria-required="true"
+                  aria-invalid={datasetIdTouched.prefix && prefixMissing ? 'true' : undefined}
+                  aria-describedby="dataset-id-prefix-help"
                   placeholder="e.g. DDI_DEL_DES"
                   value={datasetIdConfig.prefix}
                   onChange={setDatasetIdField('prefix')}
+                  onBlur={touchDatasetIdField('prefix')}
                 />
-                <div className="text-[12px] text-ink-muted">
-                  Catalogue code, state, and department only.
-                  Leave empty until you set it — nothing is preselected.
-                </div>
+                {datasetIdTouched.prefix && prefixMissing ? (
+                  <div id="dataset-id-prefix-help" className="text-[12px] text-coral">Prefix is required.</div>
+                ) : (
+                  <div id="dataset-id-prefix-help" className="text-[12px] text-ink-muted">
+                    Catalogue code, state, and department, joined by underscores (e.g. DDI_DEL_DES).
+                  </div>
+                )}
               </div>
               <div className="flex flex-col gap-1.5">
                 <label className={fieldLabelClass}>
@@ -1063,30 +527,38 @@ export default function Settings({
                   aria-readonly="true"
                   value={DATASET_ID_SEPARATOR}
                 />
+                <div className="text-[12px] text-ink-muted">Fixed — every dataset ID uses an underscore.</div>
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className={fieldLabelClass}>
+                <label className={fieldLabelClass} htmlFor="dataset-id-data-category">
                   Data Category <span className="text-coral" aria-hidden="true">*</span>
                 </label>
                 <input
-                  className={inputClass}
+                  id="dataset-id-data-category"
+                  className={`${inputClass} ${datasetIdTouched.statistics && statisticsMissing ? 'border-coral' : ''}`}
                   type="text"
                   list="dataset-id-data-category-options"
                   required
                   aria-required="true"
+                  aria-invalid={datasetIdTouched.statistics && statisticsMissing ? 'true' : undefined}
                   placeholder="Select or type a data category"
                   value={datasetIdConfig.statistics}
                   onChange={setDatasetIdField('statistics')}
+                  onBlur={touchDatasetIdField('statistics')}
                 />
                 <datalist id="dataset-id-data-category-options">
                   {[...STATISTICS_OPTIONS, ...customDataCategories].map((opt) => (
                     <option key={opt} value={opt} />
                   ))}
                 </datalist>
-                <div className="text-[12px] text-ink-muted">
-                  Pick from the list or type your own. Short form goes in the ID
-                  (e.g. Vital Statistics → VS; custom names use their initials). Nothing preselected.
-                </div>
+                {datasetIdTouched.statistics && statisticsMissing ? (
+                  <div className="text-[12px] text-coral">Data Category is required.</div>
+                ) : (
+                  <div className="text-[12px] text-ink-muted">
+                    Pick from the list or type your own. Short form goes in the ID
+                    (e.g. Vital Statistics → VS; custom names use their initials).
+                  </div>
+                )}
               </div>
             </div>
             <div className="rounded-lg border border-line bg-[#FFFCF6] px-3 py-2.5 text-[12.5px] text-ink-soft">
@@ -1107,17 +579,20 @@ export default function Settings({
                 ({statisticsShortForm(datasetIdConfig.statistics)}). The Prefix field is the first three
                 parts; Data Category is chosen above. Every dataset gets its own unique ID with this start.
                 Assigned at extraction, shown in Preview, kept at publish.
-                {!String(datasetIdConfig.prefix || '').trim()
-                || !String(datasetIdConfig.separator || '').trim()
-                || !String(datasetIdConfig.statistics || '').trim()
-                  ? ' Set prefix and data category above to use your own start in new IDs.'
+                {!datasetIdComplete
+                  ? ' Uploads stay blocked until Prefix and Data Category are saved.'
                   : ''}
               </span>
             </div>
             <div className="flex items-center gap-3.5">
-              <Button disabled={!datasetIdDirty} onClick={saveDatasetIdConfig}>Save configuration</Button>
-              <span className={datasetIdDirty ? statusToneClass.warn : statusToneClass.ok}>
-                {datasetIdDirty ? 'Unsaved changes' : 'Configuration saved'}
+              <Button disabled={!datasetIdDirty || !datasetIdComplete} onClick={saveDatasetIdConfig}>
+                Save configuration
+              </Button>
+              <span
+                className={!datasetIdComplete || datasetIdDirty ? statusToneClass.warn : statusToneClass.ok}
+                role="status"
+              >
+                {datasetIdStatus}
               </span>
             </div>
           </>

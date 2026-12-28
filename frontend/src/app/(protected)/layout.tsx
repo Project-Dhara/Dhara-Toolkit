@@ -3,11 +3,7 @@
 import { Suspense, useEffect } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import AppShell from '../../components/AppShell'
-import KydsModal from '../../components/KydsModal'
 import { useApp } from '../../context/AppContext'
-import { withAuthHeaders } from '../../lib/auth'
-import { notifyKydsChanged } from '../../lib/kydsEvents'
-import { markKydsSavedThisSession, resetMineKyds } from '../../lib/kydsFilled'
 import { getConsoleReturnPath, rememberConsoleReturnPath } from '../../lib/consoleSession'
 
 function screenForPathname(pathname: string) {
@@ -25,7 +21,7 @@ const PATH_FOR_SCREEN: Record<string, string> = {
 }
 
 function ProtectedLayoutInner({ children }: { children: React.ReactNode }) {
-  const { authChecked, loggedIn, user, showKyds, setShowKyds, signOut } = useApp()
+  const { authChecked, loggedIn, user, signOut } = useApp()
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const router = useRouter()
@@ -69,29 +65,6 @@ function ProtectedLayoutInner({ children }: { children: React.ReactNode }) {
       }}
       onSignOut={() => { signOut(); router.push('/login') }}
     >
-      {showKyds && (
-        <KydsModal
-          onSkip={() => {
-            setShowKyds(false)
-            // Skipping must not leave a previous upload's KYDS as "mine".
-            void resetMineKyds()
-          }}
-          onSave={async (form: unknown) => {
-            const res = await fetch('/api/kyds', withAuthHeaders({
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ responses: form }),
-            }))
-            if (!res.ok) {
-              const err = await res.json().catch(() => ({}))
-              throw new Error(err.detail || 'Could not save KYDS entry — please try again.')
-            }
-            markKydsSavedThisSession()
-            setShowKyds(false)
-            notifyKydsChanged()
-          }}
-        />
-      )}
       {children}
     </AppShell>
   )

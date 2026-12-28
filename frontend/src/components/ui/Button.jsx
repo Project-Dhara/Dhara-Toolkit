@@ -4,7 +4,7 @@
 // button in the app; size="sm" is the compact modal-button size.
 const VARIANT_CLASSES = {
   primary:
-    'bg-teal text-white hover:bg-teal-dark active:scale-[0.985] disabled:bg-mist disabled:text-ink-muted disabled:cursor-not-allowed disabled:active:scale-100',
+    'bg-teal text-white hover:bg-teal-dark active:scale-[0.985] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:bg-teal disabled:active:scale-100',
   secondary:
     'bg-surface text-ink border border-line hover:border-teal/35 hover:bg-sage/60 hover:text-teal active:scale-[0.985] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100',
 }
