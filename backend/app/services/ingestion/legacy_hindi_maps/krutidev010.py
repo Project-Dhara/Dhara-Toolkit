@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import re
 
+from .abbreviation import restore_abbreviation_sign
+
 # Ordered replacements (multi-char first). Source: LTRC kru2uni k2u table.
 _K2U: list[tuple[str, str]] = [
     ("\xf1", "\u0970"),
@@ -328,4 +330,4 @@ def krutidev_to_unicode(text: str) -> str:
     s = s.replace("\u094d\u0930\u094d", "\u0930\u094d")
     s = s.replace("\u094d\u094d", "\u094d")
     s = s.replace("\u094d ", " ")
-    return s
+    return restore_abbreviation_sign(s)

@@ -5,6 +5,8 @@ Mapping adapted from the open-source hindi-font-converter Chanakya tables
 """
 from __future__ import annotations
 
+from .abbreviation import restore_abbreviation_sign
+
 _CHANAKYA_PAIRS: list[tuple[str, str]] = [
     ('¤', ''),
     ('U', ''),
@@ -293,4 +295,4 @@ def chanakya_to_unicode(text: str) -> str:
             s = "र्" + s[:i] + s[i + 1 :]
         else:
             s = s[:j] + "र्" + s[j:i] + s[i + 1 :]
-    return s
+    return restore_abbreviation_sign(s)

@@ -41,3 +41,24 @@ def test_chanakya_empty():
 )
 def test_chanakya_half_letters_and_short_i_after_cluster(chanakya, unicode):
     assert chanakya_to_unicode(chanakya) == unicode
+
+
+@pytest.mark.parametrize(
+    ("kruti", "unicode"),
+    [
+        # Abbreviation mark typed with the 0 key (transport 10.2(ख)).
+        ("flLVe fy0 dh", "सिस्टम लि॰ की"),
+        ("flLVe fy0] fnYyh", "सिस्टम लि॰, दिल्ली"),
+        # Numbers stay numbers.
+        ("10-2¼[k½", "10.2(ख)"),
+        ('o"kZ 2015', "वर्ष 2015"),
+        ("2015&16", "2015-16"),
+    ],
+)
+def test_krutidev_abbreviation_mark_not_numbers(kruti, unicode):
+    assert krutidev_to_unicode(kruti) == unicode
+
+
+def test_chanakya_abbreviation_mark():
+    # ® is the 0 key in Chanakya; after a letter it is the abbreviation mark.
+    assert chanakya_to_unicode("çÜ®") == "लि॰"
