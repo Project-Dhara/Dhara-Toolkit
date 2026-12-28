@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from tests.e2e.harness.cases import CATALOGUE, all_cases
 from tests.e2e.harness.classify import AUTO_FILLED, NEEDS_REVIEW, NOT_CODED, is_standard_code, suggest_outcome
-from tests.e2e.harness.workbooks import mask_ids
+from tests.e2e.harness.workbooks import Book, mask_ids, pair_books
 
 # Every case runs on every PR, so inputs stay small: trim a big source file to
 # representative pages or rows (see tests/e2e/README.md).
@@ -78,3 +78,21 @@ def test_standard_code_shapes():
 def test_dataset_ids_are_masked():
     assert mask_ids("Untitled (DDI_DES_DEL_VS_00003)") == mask_ids("Untitled (DDI_KAR_SAT_IS_00051)")
     assert mask_ids("D-1 - Deaths") == "D-1 - Deaths"
+
+
+def test_pair_books_identical_sheets_pair_by_metadata_not_order():
+    # chap11 has header blocks split off several tables with identical data
+    # sheets; the ZIP order changes per run. Pairing must follow the titles.
+    grid = (("Class",), ("1",))
+
+    def book(name, title):
+        return Book(name, None, None, 1, {"title": f"{title} (DDI_X_00{len(name)})"}, grid)
+
+    expected = [book("a.xlsx", "11.3 (B)"), book("b.xlsx", "11.3 (C)"), book("c.xlsx", "11.3 (D)")]
+    observed = [book("zz.xlsx", "11.3 (D)"), book("y.xlsx", "11.3 (B)"), book("xxx.xlsx", "11.3 (C)")]
+    pairs = pair_books(expected, observed)
+    assert [(e.metadata["title"][:8], o.metadata["title"][:8]) for e, o in pairs] == [
+        ("11.3 (B)", "11.3 (B)"),
+        ("11.3 (C)", "11.3 (C)"),
+        ("11.3 (D)", "11.3 (D)"),
+    ]

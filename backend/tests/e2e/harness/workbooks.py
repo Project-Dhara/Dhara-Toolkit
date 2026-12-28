@@ -137,12 +137,28 @@ def _closest(exp: Book, candidates: list[Book]) -> Book | None:
     return max(candidates, key=score) if candidates else None
 
 
+def _compared_metadata(book: Book) -> tuple:
+    """Metadata the comparison checks, with ids masked (same rule as below)."""
+    skip = LLM_META_FIELDS | VOLATILE_META_FIELDS
+    return tuple(sorted((k, mask_ids(v)) for k, v in book.metadata.items() if k not in skip))
+
+
 def pair_books(expected: list[Book], observed: list[Book]) -> list[tuple[Book, Book]]:
-    """Pair workbooks by source-column content (order and names vary)."""
+    """Pair workbooks by source-column content (order and names vary).
+
+    Several workbooks can hold identical data sheets (e.g. the same header
+    block split off three different tables), and the ZIP order changes from
+    run to run. Among identical sheets, prefer the one whose metadata also
+    matches, so the pairing does not depend on that order.
+    """
     unused = list(observed)
     pairs, problems = [], []
     for exp in expected:
-        match = next((obs for obs in unused if obs.fingerprint == exp.fingerprint), None)
+        same_data = [obs for obs in unused if obs.fingerprint == exp.fingerprint]
+        want = _compared_metadata(exp)
+        match = next((obs for obs in same_data if _compared_metadata(obs) == want), None)
+        if match is None and same_data:
+            match = same_data[0]
         if match is None:
             near = _closest(exp, unused)
             detail = f"; closest observed {near.name}: {_first_difference(exp, near)}" if near else ""
