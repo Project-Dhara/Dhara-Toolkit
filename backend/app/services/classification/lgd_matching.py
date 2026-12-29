@@ -24,14 +24,26 @@ _REVIEW_KINDS = frozenset({"fuzzy name", "similar name"})
 _directory: Optional[Directory] = None
 _directory_lock = threading.Lock()
 _directory_error: Optional[str] = None
+# Directories already built, by (data version, state-abbrev flag). Loading
+# every state takes tens of seconds, so a reset (tests toggle flags or point
+# at other data) reuses a build of the same data instead of redoing it.
+_built: Dict[tuple, Directory] = {}
+_BUILT_MAX = 2
 
 
 def reset_lgd_directory_cache() -> None:
-    """Test helper — drop the process-wide index."""
+    """Test helper — drop the process-wide index (a build of the same data is reused)."""
     global _directory, _directory_error
     with _directory_lock:
         _directory = None
         _directory_error = None
+
+
+def _directory_key() -> tuple:
+    from app.services.classification import lgd_aliases
+    from app.services.classification.lgd_state_files import lgd_data_version
+
+    return (lgd_data_version(), bool(lgd_aliases.ENABLE_STATE_ABBREV_ALIASES))
 
 
 def get_lgd_directory() -> Directory:
@@ -43,11 +55,35 @@ def get_lgd_directory() -> Directory:
         if _directory_error:
             raise FileNotFoundError(_directory_error)
         try:
-            _directory = Directory.load()
+            key = _directory_key()
+            directory = _built.get(key)
+            if directory is None:
+                directory = Directory.load()
+                while len(_built) >= _BUILT_MAX:
+                    _built.pop(next(iter(_built)))
+                _built[key] = directory
+            _directory = directory
         except FileNotFoundError as exc:
             _directory_error = str(exc)
             raise
         return _directory
+
+
+def warm_lgd_directory() -> None:
+    """Build the directory ahead of the first request (run in a background thread)."""
+    import logging
+    import time
+
+    started = time.monotonic()
+    try:
+        directory = get_lgd_directory()
+    except Exception:  # noqa: BLE001 - the first request reports the real error
+        logging.getLogger(__name__).exception("LGD directory warm-up failed")
+        return
+    logging.getLogger(__name__).info(
+        "LGD directory ready: %d entities in %.1fs",
+        len(directory.entities), time.monotonic() - started,
+    )
 
 
 def _candidate_from_hit(hit: Dict[str, Any]) -> Dict[str, Any]:

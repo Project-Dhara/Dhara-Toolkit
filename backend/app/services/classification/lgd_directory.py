@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import bisect
+import functools
 import json
 import re
 from collections import Counter, defaultdict
 from pathlib import Path
+
+from rapidfuzz import process as _rf_process
+from rapidfuzz.distance import Levenshtein as _RfLevenshtein
 
 TOKEN_RE = re.compile(r"[0-9a-z]+")
 # Drop parenthetical qualifiers for index variants only (display names stay intact).
@@ -145,8 +150,11 @@ def merge_all_states_into_hierarchy(primary: dict, all_states: dict | None) -> d
     return out
 
 
+_WHITESPACE_RE = re.compile(r"\s+")
+
+
 def normalize_name(name: str) -> str:
-    return re.sub(r"\s+", " ", str(name).strip().casefold())
+    return _WHITESPACE_RE.sub(" ", str(name).strip().casefold())
 
 
 def tokenize(name: str) -> tuple[str, ...]:
@@ -247,9 +255,12 @@ def ancestor_names(ancestors: list[dict]) -> set[str]:
     return names
 
 
-def own_alias_texts(node: dict, ancestors: list[dict]) -> list[str]:
+def own_alias_texts(
+    node: dict, ancestors: list[dict], taken: set[str] | None = None
+) -> list[str]:
     entity_type = str(node.get("entity_type") or "")
-    taken = ancestor_names(ancestors)
+    if taken is None:
+        taken = ancestor_names(ancestors)
     texts = []
     seen = set()
     for key, value in node.items():
@@ -266,13 +277,21 @@ def own_alias_texts(node: dict, ancestors: list[dict]) -> list[str]:
     return texts
 
 
-def own_codes(node: dict, ancestors: list[dict]) -> list[tuple[str, str]]:
+def ancestor_codes(ancestors: list[dict]) -> dict[str, set[str]]:
     inherited: dict[str, set[str]] = {}
     for ancestor in ancestors:
         for key, value in ancestor.items():
             text = scalar_text(value)
             if text and key.endswith("_code"):
                 inherited.setdefault(key, set()).add(text)
+    return inherited
+
+
+def own_codes(
+    node: dict, ancestors: list[dict], inherited: dict[str, set[str]] | None = None
+) -> list[tuple[str, str]]:
+    if inherited is None:
+        inherited = ancestor_codes(ancestors)
     pairs = []
     for key, value in node.items():
         text = scalar_text(value)
@@ -359,11 +378,22 @@ def levenshtein(left: str, right: str, budget: int) -> int | None:
     return distance if distance <= budget else None
 
 
-def add_to_bucket(index: dict, key: str, record: dict) -> None:
+def add_to_bucket(index: dict, key: str, record: dict, *, contiguous: bool = False) -> None:
+    """Append ``record`` to ``index[key]`` unless it is already there.
+
+    ``contiguous=True`` is for the hierarchy walk, which indexes all of one
+    record's keys before moving on: a repeat can then only be the bucket's
+    last element, so the check is O(1) instead of a scan. With every state
+    loaded, a common token like "ward" has tens of thousands of records and
+    the full scan made loading quadratic.
+    """
     if not key:
         return
     bucket = index.setdefault(key, [])
-    if all(existing is not record for existing in bucket):
+    if contiguous:
+        if not bucket or bucket[-1] is not record:
+            bucket.append(record)
+    elif all(existing is not record for existing in bucket):
         bucket.append(record)
 
 
@@ -385,7 +415,9 @@ class Directory:
         self.edges: list[dict] = []
         self.parent_of: dict[str, str | None] = {}
         self.hierarchy_separator = detect_hierarchy_separator(data)
+        self._ancestor_cache: dict[tuple[int, ...], tuple[set[str], dict[str, set[str]]]] = {}
         self._walk(data, None, [])
+        del self._ancestor_cache
         self._apply_extra_aliases()
         self._apply_state_abbrevs()
         self._state_records = [
@@ -393,6 +425,63 @@ class Directory:
         ]
         self._layout()
         self.legend = self._legend()
+        self._build_search_tables()
+
+    def _build_search_tables(self) -> None:
+        """Lookup tables for the prefix, fuzzy and similar-name stages.
+
+        Built once after every alias is indexed. With all states loaded the
+        token index has ~10^5 tokens and the directory ~2x10^5 entities, so
+        these stages must not walk them in Python per query.
+        """
+        self._sorted_tokens = sorted(self.token_index)
+        by_length: dict[int, list[str]] = defaultdict(list)
+        for token in self._sorted_tokens:
+            by_length[len(token)].append(token)
+        self._tokens_by_length = dict(by_length)
+        # Every compact name form of every record, flat, for "similar name".
+        forms: list[str] = []
+        owners: list[int] = []
+        for position, record in enumerate(self.entities):
+            seen: set[str] = set()
+            for text in [record.get("name_english"), *(record.get("aliases") or [])]:
+                if not text:
+                    continue
+                for form in indexable_name_forms(text):
+                    compact = compact_name(form)
+                    if compact in seen:
+                        continue
+                    seen.add(compact)
+                    forms.append(compact)
+                    owners.append(position)
+        self._similar_forms = forms
+        self._similar_owner = owners
+        self._similar_forms_by_length: dict[int, list[int]] = defaultdict(list)
+        for index, form in enumerate(forms):
+            self._similar_forms_by_length[len(form)].append(index)
+
+    def _tokens_with_prefix(self, prefix: str):
+        tokens = self._sorted_tokens
+        start = bisect.bisect_left(tokens, prefix)
+        for index in range(start, len(tokens)):
+            token = tokens[index]
+            if not token.startswith(prefix):
+                return
+            yield token
+
+    def _tokens_within(self, query: str, budget: int) -> list[tuple[str, int]]:
+        """(token, distance) for index tokens within ``budget`` edits of ``query``."""
+        out: list[tuple[str, int]] = []
+        for length in range(len(query) - budget, len(query) + budget + 1):
+            choices = self._tokens_by_length.get(length)
+            if not choices:
+                continue
+            for token, distance, _ in _rf_process.extract(
+                query, choices, scorer=_RfLevenshtein.distance,
+                score_cutoff=budget, limit=None,
+            ):
+                out.append((token, int(distance)))
+        return out
 
     def _index_alias_text(self, record: dict, text: str) -> None:
         """Index one steward alias onto an existing directory record."""
@@ -494,11 +583,19 @@ class Directory:
     def _index_entity(self, node: dict, ancestors: list[dict], parent_id: str | None) -> dict:
         entity_type = str(node["entity_type"])
         display = display_name(node)
-        alias_texts = own_alias_texts(node, ancestors)
+        # Siblings share their ancestors: work out the ancestors' names and
+        # codes once per parent, not once per village.
+        chain = tuple(id(a) for a in ancestors)
+        cached = self._ancestor_cache.get(chain)
+        if cached is None:
+            cached = self._ancestor_cache[chain] = (
+                ancestor_names(ancestors), ancestor_codes(ancestors)
+            )
+        alias_texts = own_alias_texts(node, ancestors, cached[0])
         if normalize_name(display) not in {normalize_name(text) for text in alias_texts}:
             alias_texts.insert(0, display)
 
-        code_pairs = own_codes(node, ancestors)
+        code_pairs = own_codes(node, ancestors, cached[1])
         code = primary_code(code_pairs, entity_type)
         source_hierarchy = node.get("hierarchy")
         if isinstance(source_hierarchy, str) and source_hierarchy.strip():
@@ -535,22 +632,23 @@ class Directory:
             "hierarchy": hierarchy,
             "hierarchy_parts": hierarchy_parts,
         }
+        add = functools.partial(add_to_bucket, record=record, contiguous=True)
         for text in alias_texts:
             for form in indexable_name_forms(text):
-                add_to_bucket(self.lookup, form, record)
+                add(self.lookup, form)
                 tokens = tokenize(form)
                 compact = "".join(tokens)
                 if compact:
-                    add_to_bucket(self.compact_lookup, compact, record)
+                    add(self.compact_lookup, compact)
                 for token in tokens:
-                    add_to_bucket(self.token_index, token, record)
+                    add(self.token_index, token)
                 # Spaced official names ↔ compound query tokens (general).
                 for joined in consecutive_token_joins(tokens):
-                    add_to_bucket(self.token_index, joined, record)
-                    add_to_bucket(self.compact_lookup, joined, record)
+                    add(self.token_index, joined)
+                    add(self.compact_lookup, joined)
         for _, coded in code_pairs:
-            add_to_bucket(self.code_lookup, coded, record)
-            add_to_bucket(self.code_lookup, coded.casefold(), record)
+            add(self.code_lookup, coded)
+            add(self.code_lookup, coded.casefold())
 
         self.record_by_id[id(record)] = record
         self.name_token_count[id(record)] = len(tokenize(display))
@@ -686,22 +784,19 @@ class Directory:
 
         for record in self.token_index.get(query_token, []):
             offer(record, 0)
-        for token, records in self.token_index.items():
-            if token == query_token or not token.startswith(query_token):
+        for token in self._tokens_with_prefix(query_token):
+            if token == query_token:
                 continue
             gap = len(token) - len(query_token)
-            for record in records:
+            for record in self.token_index[token]:
                 offer(record, gap)
         if fuzzy:
             budget = len(query_token) // 4
             if budget:
-                for token, records in self.token_index.items():
-                    if token.startswith(query_token):
+                for token, distance in self._tokens_within(query_token, budget):
+                    if not distance or token.startswith(query_token):
                         continue
-                    distance = levenshtein(query_token, token, budget)
-                    if not distance:
-                        continue
-                    for record in records:
+                    for record in self.token_index[token]:
                         offer(record, distance)
         return options
 
@@ -746,20 +841,24 @@ class Directory:
         budget = len(folded) // 4
         if budget <= 0:
             return []
-        ranked = []
-        for record in self.entities:
-            best = None
-            for text in [record.get("name_english"), *(record.get("aliases") or [])]:
-                if not text:
-                    continue
-                for form in indexable_name_forms(text):
-                    distance = levenshtein(folded, compact_name(form), budget)
-                    if distance is None:
-                        continue
-                    if best is None or distance < best:
-                        best = distance
-            if best is None:
+        best_by_position: dict[int, int] = {}
+        forms = self._similar_forms
+        for length in range(len(folded) - budget, len(folded) + budget + 1):
+            indexes = self._similar_forms_by_length.get(length)
+            if not indexes:
                 continue
+            for _form, distance, at in _rf_process.extract(
+                folded, [forms[i] for i in indexes], scorer=_RfLevenshtein.distance,
+                score_cutoff=budget, limit=None,
+            ):
+                position = self._similar_owner[indexes[at]]
+                current = best_by_position.get(position)
+                if current is None or distance < current:
+                    best_by_position[position] = int(distance)
+        ranked = []
+        for position in sorted(best_by_position):
+            record = self.entities[position]
+            best = best_by_position[position]
             ranked.append(
                 (
                     best,

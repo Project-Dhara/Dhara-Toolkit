@@ -141,6 +141,14 @@ async def _lifespan(_app: FastAPI):
             maintenance(session)
     except Exception:
         pass
+    if os.environ.get("LGD_WARM_ON_STARTUP", "1") != "0":
+        # Loading every state's LGD codes takes a while; do it now, off the
+        # request path, so the first "Suggest LGD codes" does not wait for it.
+        import threading
+
+        from app.services.classification.lgd_matching import warm_lgd_directory
+
+        threading.Thread(target=warm_lgd_directory, name="lgd-warm", daemon=True).start()
     async with mcp_http_lifespan():
         try:
             yield
