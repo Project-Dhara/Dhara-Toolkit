@@ -143,11 +143,11 @@ export function ReviewBadge({ needed, reason }) {
         tone="ok"
         title="Automated checks can miss things, so we recommend a quick review before you finalise"
       >
-        No issues found
+        Looks fine
       </Badge>
     )
   }
-  const label = REASON_LABELS[canonicalizeReviewReason(reason)] || 'Needs review'
+  const label = REASON_LABELS[canonicalizeReviewReason(reason)] || 'Check recommended'
   return <Badge tone="warn">{label}</Badge>
 }
 

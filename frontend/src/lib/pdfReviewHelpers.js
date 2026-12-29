@@ -321,7 +321,7 @@ export const ROLE_OPTIONS = ['identifier', 'dimension', 'measure', 'attribute', 
 
 
 /** Top-level filter chips. Reason-specific chips (uncertain extraction, etc.)
- *  stay nested under "Review needed" and only appear once that filter is active. */
+ *  stay nested under "Check recommended" and only appear once that filter is active. */
 export const PRIMARY_FILTERS = ['needs_review', 'no_review']
 
 export const SOURCE_TYPE_FILTERS = [
