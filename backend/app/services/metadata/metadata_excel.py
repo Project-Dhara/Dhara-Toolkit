@@ -154,6 +154,9 @@ def parse_concepts(wb) -> list:
         "sdg_concept_meta_data",
         "sdg_indicator_meta_data",
         "sdg_metadata",
+        # Field / Value sheet in each catalogue ZIP workbook (table_export.py),
+        # so a released workbook uploads back through "Auto-fill from file".
+        "nmds",
     )
     sheet_name = next((n for n in wb.sheetnames if n.lower() in preferred), None)
     if not sheet_name:

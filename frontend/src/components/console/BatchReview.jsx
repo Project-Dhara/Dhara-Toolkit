@@ -651,9 +651,10 @@ export default function BatchReview({
       const rows = concepts || []
       const mergePreview = mergeConcepts(emptyFields(), rows)
       const filledFromFile = Object.values(mergePreview).filter((v) => String(v || '').trim()).length
-      const fieldCount = Object.keys(emptyFields()).length
-      // A wrong file most often has no matching concept/code rows at all.
-      const mismatch = rows.length === 0 || filledFromFile / Math.max(fieldCount, 1) < 0.5
+      // Warn only when the file filled nothing: a wrong file has no rows that
+      // match a known concept. A partly filled template or a catalogue ZIP's
+      // NMDS sheet (filled fields only) is fine, however few fields it has.
+      const mismatch = filledFromFile === 0
       // Reset before merging so a re-upload doesn't carry over values left
       // behind by a previous (possibly wrong) file.
       const merged = mergePreview
