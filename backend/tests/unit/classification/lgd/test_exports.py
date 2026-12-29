@@ -149,7 +149,7 @@ def test_exports_the_build_does_not_use_are_classified_and_reported(title, heade
 
 def test_rejects_files_that_are_not_spreadsheet_exports():
     with pytest.raises(LgdBuildError, match="not a readable"):
-        read_xml_spreadsheet(b"<html><body>", "x.xls")
+        read_xml_spreadsheet(b"not xml at all", "x.xls")
     with pytest.raises(LgdBuildError, match="not an Excel spreadsheet"):
         read_xml_spreadsheet(b"<html></html>", "x.xls")
 
@@ -195,6 +195,37 @@ def test_district_codes_and_local_names_are_added_and_names_checked():
         build_state_from_exports([villages(), other])
 
 
+def sub_districts(extra=()):
+    return _export(
+        "All Sub-Districts of Goa(State Code:30) State",
+        ["S.No.", "District Code", "District Name", "Sub-District Code", "Sub-District Version",
+         "Sub-District Name", "Sub-District Name", "Census 2001 Code", "Census 2011 Code"],
+        ["", "", "", "", "", "(In English)", "(In Local)"],
+        [["1", "793", "Kushavati", "5619", "1", "Canacona", "", "", "05619"],
+         ["2", "551", "North Goa", "5608", "1", "Bardez", "", "", "05608"],
+         ["3", "552", "South Goa", "5616", "1", "Salcete", "", "", "05616"],
+         *extra],
+    )
+
+
+def test_districts_and_sub_districts_without_villages_are_kept():
+    # A wholly urban district (Kolkata in West Bengal) has no villages.
+    dist = districts()
+    dist.rows.insert(3, ["4.0", "999", "1", "Panaji City", "", "", "900"])
+    subs = sub_districts(extra=[["4", "999", "Panaji City", "9999", "1", "Panaji", "", "", ""]])
+    data, notes = build_state_from_exports([villages(), dist, subs])
+    by_code = {d["district_lgd_code"]: d for d in data["revenue"][0]["districts"]}
+    city = by_code["999"]
+    assert city["district_name_english"] == "Panaji City"
+    assert city["census_2011_code"] == "900"
+    assert [s["sub_district_lgd_code"] for s in city["sub_districts"]] == ["9999"]
+    assert city["sub_districts"][0]["hierarchy"] == "Panaji City(District) / Goa(State)"
+    assert city["sub_districts"][0]["villages"] == []
+    assert data["validation"]["counts"]["district"] == 4
+    assert data["validation"]["counts"]["sub_district"] == 4
+    assert any("district 999 'Panaji City' has no villages; kept" in n for n in notes)
+
+
 def test_urban_local_bodies_and_wards_become_entities():
     data, notes = build_state_from_exports([villages(), ulbs(c11="803249"), wards()])
     bodies = data["local_governments"]["urban"]["municipalities_and_corporations"]
@@ -203,9 +234,9 @@ def test_urban_local_bodies_and_wards_become_entities():
     assert margao["local_body_lgd_code"] == "252087"
     assert margao["local_body_type"] == "Municipality"
     assert margao["census_2011_code"] == "803249"
-    assert margao["hierarchy"] == "Goa(State)"
+    assert margao["hierarchy"] == "Municipality / Goa(State)"
     assert [w["ward_code"] for w in margao["wards"]] == ["1001", "1002"]
-    assert margao["wards"][0]["hierarchy"] == "Margao(Local Body) / Goa(State)"
+    assert margao["wards"][0]["hierarchy"] == "Margao(Municipality) / Goa(State)"
     assert "ward_number" not in margao["wards"][0]  # bare numbers must not become names
     assert data["validation"]["counts"]["ward"] == 2
     assert not any("shifted" in n for n in notes)

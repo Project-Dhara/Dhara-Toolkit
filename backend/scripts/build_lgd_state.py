@@ -13,21 +13,23 @@ sub-districts (census codes, local names), urban local bodies and their
 wards, and the village-to-gram-panchayat mapping. Other exports are listed
 as skipped, with the reason.
 
-This copies the used exports into ``data/lgd/sources/<code>_<state>/`` and
-writes ``data/lgd/states/<code>_<state>.json``. Commit both. Then run the LGD
+This writes ``data/lgd/states/<code>_<state>.json.gz`` (compact, gzipped
+JSON). The exports themselves are not kept: they are read once, and the state
+file records each one used (file name, kind, download date, row count and
+SHA-256) under ``sources``, so a later rebuild can be checked against the
+same downloads. Commit the state file. Then run the LGD
 tests: ``tests/unit/classification/lgd/test_golden_matches.py`` shows any
 change in how existing labels match; review it and regenerate with
 ``LGD_GOLDEN_UPDATE=1`` if the change is expected.
 
 Options:
   --check   validate and print the report; write nothing
-  --force   replace an existing state file and its sources
+  --force   replace an existing state file
 """
 from __future__ import annotations
 
 import argparse
 import json
-import shutil
 import sys
 from pathlib import Path
 
@@ -38,13 +40,13 @@ sys.path.insert(0, str(ROOT))
 from app.services.classification.lgd_exports import (  # noqa: E402
     build_state_from_exports,
     describe,
-    export_summary,
+    export_manifest,
     read_export,
-    source_file_name,
 )
 from app.services.classification.lgd_state_files import (  # noqa: E402
     LgdBuildError,
     state_file_name,
+    write_state_file,
 )
 
 _EXTENSIONS = {".csv", ".xls", ".xml"}
@@ -63,12 +65,16 @@ def load_index_state(code: str) -> dict | None:
 def build(paths: list[Path]):
     """(data, notes, exports) from export files. Raises LgdBuildError."""
     exports = [read_export(p.name, p.read_bytes()) for p in paths]
-    probe, _ = build_state_from_exports(exports)
-    code = probe["state_lgd_code"]
+    # The Excel exports name their state in the title; a CSV alone does not,
+    # so then build once to learn it (cheap for the one-file case).
+    codes = {e.state[0] for e in exports if e.used and e.state}
+    if len(codes) == 1:
+        code = codes.pop()
+    else:
+        code = build_state_from_exports(exports)[0]["state_lgd_code"]
     data, notes = build_state_from_exports(exports, index_state=load_index_state(code))
-    folder = state_file_name(code, data["state_name_english"])[:-5]
-    data["source"] = f"sources/{folder}"
-    data["sources"] = export_summary(exports)
+    data["source"] = "LGD portal exports (see sources)"
+    data["sources"] = export_manifest(exports)
     return data, notes, exports
 
 
@@ -102,7 +108,8 @@ def main(argv: list[str] | None = None) -> int:
     if load_index_state(code) is None:
         print(f"warning: state code {code} ({name}) is not in states_index.json")
     out = DATA / "states" / state_file_name(code, name)
-    sources = DATA / data["source"]
+    # The same state stored the older way (plain .json) is replaced too.
+    stale = [p for p in (out.with_suffix(""),) if p.exists()]
     print(f"{name} (LGD {code}), downloaded {data['downloaded'] or 'unknown'}")
     print("\n".join(describe(exports)))
     print("  counts: " + ", ".join(f"{k} {v}" for k, v in data["validation"]["counts"].items()))
@@ -111,20 +118,16 @@ def main(argv: list[str] | None = None) -> int:
     if args.check:
         print(f"  --check: would write {out.relative_to(ROOT)}")
         return 0
-    if out.exists() and not args.force:
-        print(f"error: {out.relative_to(ROOT)} exists; pass --force to replace it", file=sys.stderr)
+    existing = [p for p in [out, *stale] if p.exists()]
+    if existing and not args.force:
+        print(f"error: {existing[0].relative_to(ROOT)} exists; pass --force to replace it", file=sys.stderr)
         return 1
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    if sources.exists() and args.force:
-        shutil.rmtree(sources)
-    sources.mkdir(parents=True, exist_ok=True)
-    # Write from the bytes already read: an input may sit in the folder just cleared.
-    for export in exports:
-        if export.used:
-            (sources / source_file_name(export)).write_bytes(export.raw)
-    print(f"  wrote {out.relative_to(ROOT)}")
-    print(f"  kept {sum(e.used for e in exports)} source file(s) in {sources.relative_to(ROOT)}")
+    write_state_file(out, data)
+    for path in stale:
+        path.unlink()
+        print(f"  removed {path.relative_to(ROOT)}")
+    print(f"  wrote {out.relative_to(ROOT)} ({out.stat().st_size / 1e3:,.0f} kB)")
     return 0
 
 

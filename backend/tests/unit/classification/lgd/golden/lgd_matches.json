@@ -1152,7 +1152,7 @@
    ],
    "code": "3055173",
    "entity_type": "ward",
-   "hierarchy": "Bicholim(Local Body) / Goa(State)",
+   "hierarchy": "Bicholim(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Bicholim (M CI) - Ward No 13"
   },
@@ -1164,7 +1164,7 @@
    ],
    "code": "74921",
    "entity_type": "ward",
-   "hierarchy": "Bicholim(Local Body) / Goa(State)",
+   "hierarchy": "Bicholim(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Bicholim (M Cl) - Ward No.10"
   },
@@ -1176,7 +1176,7 @@
    ],
    "code": "68191",
    "entity_type": "ward",
-   "hierarchy": "Bicholim(Local Body) / Goa(State)",
+   "hierarchy": "Bicholim(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Bicholim (M Cl) - Ward No.6"
   },
@@ -1255,7 +1255,7 @@
    ],
    "code": "3055176",
    "entity_type": "ward",
-   "hierarchy": "Canacona(Local Body) / Goa(State)",
+   "hierarchy": "Canacona(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Canacona (M CI) - Ward No. 12"
   },
@@ -1267,7 +1267,7 @@
    ],
    "code": "1629",
    "entity_type": "ward",
-   "hierarchy": "Canacona(Local Body) / Goa(State)",
+   "hierarchy": "Canacona(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Canacona (M Cl) - Ward No.4"
   },
@@ -1279,7 +1279,7 @@
    ],
    "code": "1634",
    "entity_type": "ward",
-   "hierarchy": "Canacona(Local Body) / Goa(State)",
+   "hierarchy": "Canacona(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Canacona (M Cl) - Ward No.9"
   },
@@ -1402,7 +1402,7 @@
    ],
    "code": "252071",
    "entity_type": "local_body",
-   "hierarchy": "Goa(State)",
+   "hierarchy": "Municipal Corporation / Goa(State)",
    "kind": "exact name",
    "title": "City Corporation Panaji"
   },
@@ -1439,7 +1439,7 @@
    ],
    "code": "1307283",
    "entity_type": "ward",
-   "hierarchy": "Cuncolim(Local Body) / Goa(State)",
+   "hierarchy": "Cuncolim(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Cuncolim (M Ci)- Ward No. 11"
   },
@@ -1451,7 +1451,7 @@
    ],
    "code": "1616",
    "entity_type": "ward",
-   "hierarchy": "Cuncolim(Local Body) / Goa(State)",
+   "hierarchy": "Cuncolim(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Cuncolim (M Cl) - Ward No.3"
   },
@@ -1463,7 +1463,7 @@
    ],
    "code": "1621",
    "entity_type": "ward",
-   "hierarchy": "Cuncolim(Local Body) / Goa(State)",
+   "hierarchy": "Cuncolim(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Cuncolim (M Cl) - Ward No.8"
   },
@@ -1475,7 +1475,7 @@
    ],
    "code": "252096",
    "entity_type": "local_body",
-   "hierarchy": "Goa(State)",
+   "hierarchy": "Municipality / Goa(State)",
    "kind": "exact name",
    "title": "Curchorem Cacora"
   },
@@ -1487,7 +1487,7 @@
    ],
    "code": "37268",
    "entity_type": "ward",
-   "hierarchy": "Curchorem Cacora(Local Body) / Goa(State)",
+   "hierarchy": "Curchorem Cacora(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Curchorem Cacora (M Cl) - Ward No.1"
   },
@@ -1499,7 +1499,7 @@
    ],
    "code": "37375",
    "entity_type": "ward",
-   "hierarchy": "Curchorem Cacora(Local Body) / Goa(State)",
+   "hierarchy": "Curchorem Cacora(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Curchorem Cacora (M Cl) - Ward No.5"
   },
@@ -1511,7 +1511,7 @@
    ],
    "code": "924820",
    "entity_type": "ward",
-   "hierarchy": "Curchorem Cacora(Local Body) / Goa(State)",
+   "hierarchy": "Curchorem Cacora(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Curchorem Cacora (Mci) - Ward No.11"
   },
@@ -2426,7 +2426,7 @@
    ],
    "code": "252061",
    "entity_type": "local_body",
-   "hierarchy": "Goa(State)",
+   "hierarchy": "Municipality / Goa(State)",
    "kind": "exact name",
    "title": "Mapusa"
   },
@@ -2438,7 +2438,7 @@
    ],
    "code": "1307287",
    "entity_type": "ward",
-   "hierarchy": "Mapusa(Local Body) / Goa(State)",
+   "hierarchy": "Mapusa(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Mapusa (M Ci) - Ward No. 14"
   },
@@ -2450,7 +2450,7 @@
    ],
    "code": "1307293",
    "entity_type": "ward",
-   "hierarchy": "Mapusa(Local Body) / Goa(State)",
+   "hierarchy": "Mapusa(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Mapusa (M Ci) - Ward No. 20"
   },
@@ -2462,7 +2462,7 @@
    ],
    "code": "1478",
    "entity_type": "ward",
-   "hierarchy": "Mapusa(Local Body) / Goa(State)",
+   "hierarchy": "Mapusa(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Mapusa (M Cl) - Ward No.13"
   },
@@ -2474,7 +2474,7 @@
    ],
    "code": "1471",
    "entity_type": "ward",
-   "hierarchy": "Mapusa(Local Body) / Goa(State)",
+   "hierarchy": "Mapusa(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Mapusa (M Cl) - Ward No.6"
   },
@@ -2499,7 +2499,7 @@
    ],
    "code": "1489",
    "entity_type": "ward",
-   "hierarchy": "Margao(Local Body) / Goa(State)",
+   "hierarchy": "Margao(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Margao (M Cl) - Ward No.1"
   },
@@ -2511,7 +2511,7 @@
    ],
    "code": "1607",
    "entity_type": "ward",
-   "hierarchy": "Margao(Local Body) / Goa(State)",
+   "hierarchy": "Margao(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Margao (M Cl) - Ward No.14"
   },
@@ -2523,7 +2523,7 @@
    ],
    "code": "1492",
    "entity_type": "ward",
-   "hierarchy": "Margao(Local Body) / Goa(State)",
+   "hierarchy": "Margao(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Margao (M Cl) - Ward No.4"
   },
@@ -2535,7 +2535,7 @@
    ],
    "code": "1497",
    "entity_type": "ward",
-   "hierarchy": "Margao(Local Body) / Goa(State)",
+   "hierarchy": "Margao(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Margao (M Cl) - Ward No.9"
   },
@@ -2547,7 +2547,7 @@
    ],
    "code": "6361",
    "entity_type": "ward",
-   "hierarchy": "Margao(Local Body) / Goa(State)",
+   "hierarchy": "Margao(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Margao (Mci) - Ward No.18"
   },
@@ -2649,7 +2649,7 @@
    ],
    "code": "1307300",
    "entity_type": "ward",
-   "hierarchy": "Mormugao(Local Body) / Goa(State)",
+   "hierarchy": "Mormugao(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Mormugao (M Ci) - Ward No. 22"
   },
@@ -2661,7 +2661,7 @@
    ],
    "code": "37256",
    "entity_type": "ward",
-   "hierarchy": "Mormugao(Local Body) / Goa(State)",
+   "hierarchy": "Mormugao(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Mormugao (M Cl) - Ward No.10"
   },
@@ -2673,7 +2673,7 @@
    ],
    "code": "37261",
    "entity_type": "ward",
-   "hierarchy": "Mormugao(Local Body) / Goa(State)",
+   "hierarchy": "Mormugao(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Mormugao (M Cl) - Ward No.15"
   },
@@ -2685,7 +2685,7 @@
    ],
    "code": "37248",
    "entity_type": "ward",
-   "hierarchy": "Mormugao(Local Body) / Goa(State)",
+   "hierarchy": "Mormugao(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Mormugao (M Cl) - Ward No.2"
   },
@@ -2697,7 +2697,7 @@
    ],
    "code": "37252",
    "entity_type": "ward",
-   "hierarchy": "Mormugao(Local Body) / Goa(State)",
+   "hierarchy": "Mormugao(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Mormugao (M Cl) - Ward No.6"
   },
@@ -3179,7 +3179,7 @@
    ],
    "code": "1450",
    "entity_type": "ward",
-   "hierarchy": "City Corporation Panaji(Local Body) / Goa(State)",
+   "hierarchy": "City Corporation Panaji(Municipal Corporation) / Goa(State)",
    "kind": "exact name",
    "title": "Panaji (M Ci) - Ward No.17"
   },
@@ -3191,7 +3191,7 @@
    ],
    "code": "1455",
    "entity_type": "ward",
-   "hierarchy": "City Corporation Panaji(Local Body) / Goa(State)",
+   "hierarchy": "City Corporation Panaji(Municipal Corporation) / Goa(State)",
    "kind": "exact name",
    "title": "Panaji (M Ci) - Ward No.22"
   },
@@ -3203,7 +3203,7 @@
    ],
    "code": "1446",
    "entity_type": "ward",
-   "hierarchy": "City Corporation Panaji(Local Body) / Goa(State)",
+   "hierarchy": "City Corporation Panaji(Municipal Corporation) / Goa(State)",
    "kind": "exact name",
    "title": "Panaji (M Cl) - Ward No.13"
   },
@@ -3215,7 +3215,7 @@
    ],
    "code": "1487",
    "entity_type": "ward",
-   "hierarchy": "City Corporation Panaji(Local Body) / Goa(State)",
+   "hierarchy": "City Corporation Panaji(Municipal Corporation) / Goa(State)",
    "kind": "exact name",
    "title": "Panaji (M Cl) - Ward No.3"
   },
@@ -3227,7 +3227,7 @@
    ],
    "code": "1441",
    "entity_type": "ward",
-   "hierarchy": "City Corporation Panaji(Local Body) / Goa(State)",
+   "hierarchy": "City Corporation Panaji(Municipal Corporation) / Goa(State)",
    "kind": "exact name",
    "title": "Panaji (M Cl) - Ward No.8"
   },
@@ -3239,7 +3239,7 @@
    ],
    "code": "932800",
    "entity_type": "ward",
-   "hierarchy": "City Corporation Panaji(Local Body) / Goa(State)",
+   "hierarchy": "City Corporation Panaji(Municipal Corporation) / Goa(State)",
    "kind": "exact name",
    "title": "Panaji (Mci) - Ward No.26"
   },
@@ -3313,7 +3313,7 @@
    ],
    "code": "37759",
    "entity_type": "ward",
-   "hierarchy": "Pernem(Local Body) / Goa(State)",
+   "hierarchy": "Pernem(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Pernem (M Cl) - Ward No.10"
   },
@@ -3325,7 +3325,7 @@
    ],
    "code": "37755",
    "entity_type": "ward",
-   "hierarchy": "Pernem(Local Body) / Goa(State)",
+   "hierarchy": "Pernem(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Pernem (M Cl) - Ward No.6"
   },
@@ -3363,7 +3363,7 @@
    ],
    "code": "37237",
    "entity_type": "ward",
-   "hierarchy": "Ponda(Local Body) / Goa(State)",
+   "hierarchy": "Ponda(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Ponda (M Cl) - Ward No.1"
   },
@@ -3375,7 +3375,7 @@
    ],
    "code": "37241",
    "entity_type": "ward",
-   "hierarchy": "Ponda(Local Body) / Goa(State)",
+   "hierarchy": "Ponda(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Ponda (M Cl) - Ward No.5"
   },
@@ -3387,7 +3387,7 @@
    ],
    "code": "1307304",
    "entity_type": "ward",
-   "hierarchy": "Ponda(Local Body) / Goa(State)",
+   "hierarchy": "Ponda(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Ponda (Mci) - Ward No. 15"
   },
@@ -3474,7 +3474,7 @@
    ],
    "code": "37381",
    "entity_type": "ward",
-   "hierarchy": "Quepem(Local Body) / Goa(State)",
+   "hierarchy": "Quepem(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Quepem (M Cl) - Ward No.1"
   },
@@ -3486,7 +3486,7 @@
    ],
    "code": "37385",
    "entity_type": "ward",
-   "hierarchy": "Quepem(Local Body) / Goa(State)",
+   "hierarchy": "Quepem(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Quepem (M Cl) - Ward No.5"
   },
@@ -3855,7 +3855,7 @@
    ],
    "code": "1625",
    "entity_type": "ward",
-   "hierarchy": "Sanguem(Local Body) / Goa(State)",
+   "hierarchy": "Sanguem(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Sanguem (M Cl) - Ward No.2"
   },
@@ -3867,7 +3867,7 @@
    ],
    "code": "37455",
    "entity_type": "ward",
-   "hierarchy": "Sanguem(Local Body) / Goa(State)",
+   "hierarchy": "Sanguem(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Sanguem (M Cl) - Ward No.7"
   },
@@ -3892,7 +3892,7 @@
    ],
    "code": "1457",
    "entity_type": "ward",
-   "hierarchy": "Sankhali(Local Body) / Goa(State)",
+   "hierarchy": "Sankhali(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Sanquelim (M Cl) - Ward No.1"
   },
@@ -3904,7 +3904,7 @@
    ],
    "code": "1460",
    "entity_type": "ward",
-   "hierarchy": "Sankhali(Local Body) / Goa(State)",
+   "hierarchy": "Sankhali(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Sanquelim (M Cl) - Ward No.4"
   },
@@ -3916,7 +3916,7 @@
    ],
    "code": "1465",
    "entity_type": "ward",
-   "hierarchy": "Sankhali(Local Body) / Goa(State)",
+   "hierarchy": "Sankhali(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Sanquelim (M Cl) - Ward No.9"
   },
@@ -4391,7 +4391,7 @@
    ],
    "code": "74923",
    "entity_type": "ward",
-   "hierarchy": "Valpoi(Local Body) / Goa(State)",
+   "hierarchy": "Valpoi(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Valpoi (M Cl) - Ward No.2"
   },
@@ -4403,7 +4403,7 @@
    ],
    "code": "74928",
    "entity_type": "ward",
-   "hierarchy": "Valpoi(Local Body) / Goa(State)",
+   "hierarchy": "Valpoi(Municipality) / Goa(State)",
    "kind": "exact name",
    "title": "Valpoi (M Cl) - Ward No.7"
   },

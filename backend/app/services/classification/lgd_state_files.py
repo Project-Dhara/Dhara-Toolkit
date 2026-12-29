@@ -2,9 +2,13 @@
 
 Layout under ``backend/data/lgd/``::
 
-    states_index.json        all States / UTs (top level only)
-    states/<code>_<slug>.json one detailed tree per state (built by scripts/build_lgd_state.py)
-    sources/*.csv            the raw LGD downloads the state files were built from
+    states_index.json            all States / UTs (top level only)
+    states/<code>_<slug>.json.gz one detailed tree per state (built by scripts/build_lgd_state.py)
+
+The raw LGD downloads are read once by the build and not kept in the repo
+(Uttar Pradesh alone is 1.3 GB); each state file lists them in ``sources``
+with their download date, row count and SHA-256, so a file can be traced
+back to the exact downloads it came from.
 
 The LGD portal has no API, so each state's export is downloaded by hand and
 converted with ``scripts/build_lgd_state.py``. That script is the only
@@ -15,6 +19,7 @@ needs, rather than indexing it badly without warning.
 from __future__ import annotations
 
 import csv
+import gzip
 import hashlib
 import io
 import json
@@ -60,7 +65,9 @@ def state_file_paths() -> list[Path]:
     data_dir = lgd_data_dir()
     if data_dir is None:
         return []
-    return sorted(p for p in (data_dir / "states").glob("*.json") if p.is_file())
+    states = data_dir / "states"
+    paths = [*states.glob("*.json"), *states.glob("*.json.gz")]
+    return sorted(p for p in paths if p.is_file())
 
 
 def states_index_path() -> Path | None:
@@ -145,8 +152,25 @@ def _brief(entity: dict) -> str:
 # ---------------------------------------------------------------------------
 
 def _read_json(path: Path) -> Any:
+    if path.name.endswith(".gz"):
+        with gzip.open(path, "rt", encoding="utf-8") as handle:
+            return json.load(handle)
     with path.open(encoding="utf-8") as handle:
         return json.load(handle)
+
+
+def write_state_file(path: Path, data: dict) -> None:
+    """Compact gzipped JSON, byte-for-byte reproducible (no timestamp in the gzip header)."""
+    text = json.dumps(data, ensure_ascii=False, separators=(",", ":"), sort_keys=False)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("wb") as raw, gzip.GzipFile(
+        filename="", mode="wb", fileobj=raw, mtime=0, compresslevel=9
+    ) as handle:
+        handle.write(text.encode("utf-8"))
+
+
+def read_state_file(path: Path) -> Any:
+    return _read_json(path)
 
 
 def load_state_files(paths: Iterable[Path] | None = None) -> list[tuple[Path, dict]]:
@@ -521,4 +545,4 @@ def downloaded_date_from_name(name: str) -> str | None:
 
 def state_file_name(state_code: str, state_name: str) -> str:
     slug = re.sub(r"[^0-9a-z]+", "_", state_name.casefold()).strip("_")
-    return f"{int(state_code):02d}_{slug}.json"
+    return f"{int(state_code):02d}_{slug}.json.gz"

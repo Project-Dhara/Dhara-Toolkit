@@ -21,16 +21,18 @@ module does not use are reported, never silently dropped:
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 import re
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
 from app.services.classification.lgd_state_files import (
     LgdBuildError,
     _decode,
+    _hierarchy,
     build_state_file,
     downloaded_date_from_name,
     normalize_header,
@@ -78,7 +80,8 @@ class LgdExport:
     rows: list[list[str]]
     state: tuple[str, str] | None = None
     downloaded: str | None = None
-    raw: bytes = field(default=b"", repr=False)
+    sha256: str = ""
+    size: int = 0
 
     def records(self) -> list[dict[str, str]]:
         keys = [normalize_header(h) for h in self.header]
@@ -97,23 +100,32 @@ class LgdExport:
 
 
 def read_xml_spreadsheet(raw: bytes, source: str) -> list[list[str]]:
-    """Rows of an Excel 2003 XML Spreadsheet (all worksheets, in order)."""
-    try:
-        root = ET.fromstring(raw)
-    except ET.ParseError as exc:
-        raise LgdBuildError(f"{source}: not a readable LGD Excel export ({exc})") from None
-    if root.tag != f"{_SS}Workbook":
-        raise LgdBuildError(f"{source}: XML, but not an Excel spreadsheet export")
+    """Rows of an Excel 2003 XML Spreadsheet (all worksheets, in order).
+
+    Parsed as a stream, row by row, so a 150 MB export (Uttar Pradesh's
+    village-to-panchayat mapping) never sits in memory as an element tree.
+    """
     out: list[list[str]] = []
-    for row in root.iter(f"{_SS}Row"):
-        cells: list[str] = []
-        for cell in row.findall(f"{_SS}Cell"):
-            index = cell.get(f"{_SS}Index")
-            if index:
-                cells.extend([""] * (int(index) - 1 - len(cells)))
-            data = cell.find(f"{_SS}Data")
-            cells.append("".join(data.itertext()).strip() if data is not None else "")
-        out.append(cells)
+    try:
+        events = ET.iterparse(io.BytesIO(raw), events=("start", "end"))
+        _event, root = next(events)
+        if root.tag != f"{_SS}Workbook":
+            raise LgdBuildError(f"{source}: XML, but not an Excel spreadsheet export")
+        for event, element in events:
+            if event != "end" or element.tag != f"{_SS}Row":
+                continue
+            cells: list[str] = []
+            for cell in element.findall(f"{_SS}Cell"):
+                index = cell.get(f"{_SS}Index")
+                if index:
+                    cells.extend([""] * (int(index) - 1 - len(cells)))
+                data = cell.find(f"{_SS}Data")
+                cells.append("".join(data.itertext()).strip() if data is not None else "")
+            out.append(cells)
+            element.clear()
+            root.clear()
+    except (ET.ParseError, StopIteration) as exc:
+        raise LgdBuildError(f"{source}: not a readable LGD Excel export ({exc})") from None
     return out
 
 
@@ -164,10 +176,16 @@ def read_export(source: str, raw: bytes) -> LgdExport:
             kind = "urban_wards_coverage"
         match = _STATE_IN_TITLE.search(title)
         state = (match.group(2), match.group(1).strip()) if match else None
-        return LgdExport(source, kind, title, header, body, state, _export_date(footer, source), raw)
+        return LgdExport(
+            source, kind, title, header, body, state, _export_date(footer, source),
+            hashlib.sha256(raw).hexdigest(), len(raw),
+        )
     text = _decode(raw, source)
     rows = list(csv.reader(io.StringIO(text)))
-    return LgdExport(source, "villages", "", [], rows, None, downloaded_date_from_name(source), raw)
+    return LgdExport(
+        source, "villages", "", [], rows, None, downloaded_date_from_name(source),
+        hashlib.sha256(raw).hexdigest(), len(raw),
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -276,6 +294,9 @@ def build_state_from_exports(
     _add_district_codes(state, by_kind.get("districts"), notes)
     _add_sub_district_codes(state, by_kind.get("sub_districts"), notes)
     _add_village_panchayats(state, by_kind.get("village_panchayats"), notes)
+    counts = data["validation"]["counts"]
+    counts["district"] = len(state["districts"])
+    counts["sub_district"] = sum(len(d["sub_districts"]) for d in state["districts"])
     local_bodies = _urban_local_bodies(
         state, by_kind.get("urban_local_bodies"), by_kind.get("urban_wards"), notes
     )
@@ -304,14 +325,26 @@ def _add_district_codes(state: dict, exports: list[LgdExport] | None, notes: lis
         _check_name("district", code, name, known, export.source)
         node = nodes.get(code)
         if node is None:
-            notes.append(f"{export.source}: district {code} {name!r} has no villages; skipped")
-            continue
+            # A wholly urban district (Kolkata) has no villages but is still a
+            # district people name in data: keep it, with no sub-districts.
+            state_name = state["state_name_english"]
+            node = nodes[code] = {
+                "entity_type": "district",
+                "district_lgd_code": code,
+                "district_name_english": name,
+                "hierarchy": _hierarchy(("state", state_name)),
+                "hierarchy_parts": {"state": state_name},
+                "sub_districts": [],
+            }
+            state["districts"].append(node)
+            notes.append(f"{export.source}: district {code} {name!r} has no villages; kept")
         seen.add(code)
         local = _text(rec.get("districtnameinlocal", ""))
         if local:
             node["district_name_local"] = local
         node["census_2001_code"] = _code(rec.get("census2001code", ""))
         node["census_2011_code"] = _code(rec.get("census2011code", ""))
+    state["districts"].sort(key=lambda d: int(d["district_lgd_code"]))
     missing = sorted(set(nodes) - seen)
     if missing:
         notes.append(f"{export.source}: no row for district(s) {missing}")
@@ -321,6 +354,7 @@ def _add_sub_district_codes(state: dict, exports: list[LgdExport] | None, notes:
     if not exports:
         return
     export = exports[0]
+    districts = {d["district_lgd_code"]: d for d in state["districts"]}
     nodes = {s["sub_district_lgd_code"]: s for d in state["districts"] for s in d["sub_districts"]}
     known = {c: s["sub_district_name_english"] for c, s in nodes.items()}
     for rec in export.records():
@@ -331,8 +365,26 @@ def _add_sub_district_codes(state: dict, exports: list[LgdExport] | None, notes:
         _check_name("sub-district", code, name, known, export.source)
         node = nodes.get(code)
         if node is None:
-            notes.append(f"{export.source}: sub-district {code} {name!r} has no villages; skipped")
-            continue
+            district = districts.get(_code(rec.get("districtcode", "")))
+            if district is None:
+                notes.append(
+                    f"{export.source}: sub-district {code} {name!r} is under an unknown "
+                    "district; skipped"
+                )
+                continue
+            state_name = state["state_name_english"]
+            dname = district["district_name_english"]
+            node = nodes[code] = {
+                "entity_type": "sub_district",
+                "sub_district_lgd_code": code,
+                "sub_district_name_english": name,
+                "hierarchy": _hierarchy(("district", dname), ("state", state_name)),
+                "hierarchy_parts": {"district": dname, "state": state_name},
+                "villages": [],
+            }
+            district["sub_districts"].append(node)
+            district["sub_districts"].sort(key=lambda s: int(s["sub_district_lgd_code"]))
+            notes.append(f"{export.source}: sub-district {code} {name!r} has no villages; kept")
         local = _text(rec.get("subdistrictnameinlocal", ""))
         if local:
             node["sub_district_name_local"] = local
@@ -425,7 +477,9 @@ def _urban_local_bodies(
                     "census_2011_code": _code(rec.get("census2011code", "")),
                 }
             ),
-            "hierarchy": f"{state_name}(State)",
+            "hierarchy": " / ".join(
+                p for p in (_text(rec.get("localbodytypename", "")), f"{state_name}(State)") if p
+            ),
             "hierarchy_parts": {"state": state_name},
             "wards": [],
         }
@@ -449,7 +503,10 @@ def _urban_local_bodies(
                 "local_body_lgd_code": body,
                 "ward_code": ward,
                 "ward_name_english": _text(rec.get("wardname", "")),
-                "hierarchy": f"{lb['local_body_name_english']}(Local Body) / {state_name}(State)",
+                "hierarchy": (
+                    f"{lb['local_body_name_english']}({lb['local_body_type'] or 'Local Body'})"
+                    f" / {state_name}(State)"
+                ),
                 "hierarchy_parts": {
                     "local_body": lb["local_body_name_english"],
                     "state": state_name,
@@ -475,14 +532,15 @@ def describe(exports: list[LgdExport]) -> list[str]:
     return lines
 
 
-def source_file_name(export: LgdExport) -> str:
-    """Name a used export is kept under in ``data/lgd/sources/<state>/``."""
-    ext = "xls" if export.header else "csv"
-    return f"{export.kind}_{export.downloaded or 'undated'}.{ext}"
-
-
-def export_summary(exports: list[LgdExport]) -> list[dict[str, Any]]:
+def export_manifest(exports: list[LgdExport]) -> list[dict[str, Any]]:
+    """What a state file was built from: enough to trace it to the exact downloads."""
     return [
-        {"file": source_file_name(e), "kind": e.kind, "downloaded": e.downloaded}
+        {
+            "file": e.source,
+            "kind": e.kind,
+            "downloaded": e.downloaded,
+            "rows": len(e.rows) - (0 if e.header else 1),
+            "sha256": e.sha256,
+        }
         for e in exports if e.used
     ]

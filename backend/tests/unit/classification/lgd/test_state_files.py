@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from pathlib import Path
 
 import pytest
@@ -40,26 +41,36 @@ def _csv(*rows: str, header: str = HEADER) -> bytes:
 
 def test_every_bundled_state_file_is_valid_and_loads():
     paths = state_file_paths()
-    assert {p.name for p in paths} >= {"07_delhi.json", "30_goa.json"}
+    assert {p.name for p in paths} >= {"07_delhi.json.gz", "30_goa.json.gz"}
     for path in paths:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = sf.read_state_file(path)
         assert validate_state_data(data) == [], path.name
         state = data["revenue"][0]
         assert path.name == state_file_name(state["state_lgd_code"], state["state_name_english"])
     assert len(load_state_files()) == len(paths)
 
 
-def test_bundled_goa_file_matches_its_sources():
-    """The committed Goa JSON is exactly what the build script makes from the kept exports."""
-    from scripts.build_lgd_state import build
+def test_bundled_goa_file_records_the_exports_it_was_built_from():
+    """Exports are read once and not kept; the state file lists each one it used."""
+    goa = sf.read_state_file(sf.lgd_data_dir() / "states" / "30_goa.json.gz")
+    kinds = sorted(s["kind"] for s in goa["sources"])
+    assert kinds == sorted([
+        "villages", "villages", "districts", "sub_districts",
+        "urban_local_bodies", "urban_wards", "village_panchayats",
+    ])
+    for source in goa["sources"]:
+        assert re.fullmatch(r"[0-9a-f]{64}", source["sha256"]), source
+        assert source["rows"] > 0 and source["downloaded"], source
+    assert not (sf.lgd_data_dir() / "sources").exists()
 
-    data_dir = sf.lgd_data_dir()
-    goa = json.loads((data_dir / "states" / "30_goa.json").read_text(encoding="utf-8"))
-    folder = data_dir / goa["source"]
-    kept = sorted(p.name for p in folder.iterdir())
-    assert kept == sorted(s["file"] for s in goa["sources"])
-    rebuilt, _notes, _exports = build([folder / s["file"] for s in goa["sources"]])
-    assert rebuilt == goa
+
+def test_state_file_round_trips_and_is_reproducible(tmp_path):
+    data = {"revenue": [{"state_name_english": "Gōa"}], "n": [1, 2]}
+    a, b = tmp_path / "a.json.gz", tmp_path / "b.json.gz"
+    sf.write_state_file(a, data)
+    sf.write_state_file(b, data)
+    assert sf.read_state_file(a) == data
+    assert a.read_bytes() == b.read_bytes()  # no timestamp in the gzip header
 
 
 # -- CSV parsing -----------------------------------------------------------
@@ -145,8 +156,8 @@ def test_build_reports_repeated_village_names():
 def test_downloaded_date_and_file_name_helpers():
     assert downloaded_date_from_name("LGD_Goa_villages_08Dec2026.csv") == "2026-12-08"
     assert downloaded_date_from_name("goa.csv") is None
-    assert state_file_name("7", "Delhi") == "07_delhi.json"
-    assert state_file_name("35", "Andaman And Nicobar Islands") == "35_andaman_and_nicobar_islands.json"
+    assert state_file_name("7", "Delhi") == "07_delhi.json.gz"
+    assert state_file_name("35", "Andaman And Nicobar Islands") == "35_andaman_and_nicobar_islands.json.gz"
 
 
 # -- validation and loading -----------------------------------------------

@@ -71,9 +71,13 @@ The LGD portal has no API, so each state is downloaded by hand:
    file as used or skipped, with the reason. It checks the exports (required
    columns, whole-number codes, one name per code, consistent parents, the
    same villages in every village export, wards under known bodies), treats
-   census code `0` as "none", writes `data/lgd/states/<code>_<state>.json`
-   and keeps the used files in `data/lgd/sources/<code>_<state>/`. Use
-   `--check` to only validate, `--force` to replace an older download.
+   census code `0` as "none" and writes `data/lgd/states/<code>_<state>.json.gz`
+   (compact, gzipped JSON). The exports are only read once and are not
+   committed: the state file lists each export it used (file name, kind,
+   download date, rows, SHA-256) under `sources`. Districts and
+   sub-districts with no villages (a wholly urban district like Kolkata) are
+   kept. Use `--check` to only validate, `--force` to replace an older
+   download.
 
    What goes in, and why some exports are left out:
 

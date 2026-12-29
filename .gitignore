@@ -77,8 +77,6 @@ Thumbs.db
 # E2E case inputs (backend/tests/e2e/README.md): every spreadsheet there is a fixture
 !backend/tests/e2e/cases/**/*.xlsx
 !backend/tests/e2e/cases/**/*.xls
-# LGD portal exports that bundled state files are built from (backend/data/lgd/)
-!backend/data/lgd/sources/**/*.xls
 # Observed catalogue output from the e2e suite (CI uploads it as an artifact)
 backend/.e2e-observed/
 backend/pre_reset_backup/

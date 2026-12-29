@@ -71,7 +71,7 @@ def test_goa_urban_local_bodies_and_wards_resolve():
     assert matches["Mapusa"]["entity_type"] == "local_body" and matches["Mapusa"]["auto_fill"]
     ward = matches["Mapusa (M Cl) - Ward No.7"]
     assert ward["entity_type"] == "ward" and ward["auto_fill"]
-    assert ward["hierarchy"] == "Mapusa(Local Body) / Goa(State)"
+    assert ward["hierarchy"] == "Mapusa(Municipality) / Goa(State)"
 
 
 def test_town_and_municipality_with_one_name_need_review():
