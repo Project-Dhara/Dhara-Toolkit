@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import NcoHierarchy, { classificationLevelLabel } from './NcoHierarchy'
-import OfficialSourceLink from './OfficialSourceLink'
+import OfficialSourceLink, { OfficialSourceNote } from './OfficialSourceLink'
 import { isStandardCode, officialClassificationSource } from '../../../lib/classifyColumns'
 import { suggestWaitingCopy, suggestWaitingVisible } from '../../../lib/suggestReload'
 
@@ -240,7 +240,7 @@ export default function NcoSuggestPanel({
             <p className="m-0 mt-1 max-w-[40rem] text-[13px] leading-snug text-ink-soft">
               {needsStandard
                 ? 'Matching needs a classification standard selected in Settings. Or fill definitions with AI without classification codes.'
-                : 'Kindly refer to the official source via the link above.'}
+                : <OfficialSourceNote source={officialSource} />}
             </p>
           </div>
           <button

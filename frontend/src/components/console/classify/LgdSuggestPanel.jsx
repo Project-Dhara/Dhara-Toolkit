@@ -3,7 +3,7 @@
 import { useEffect, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
-import OfficialSourceLink from './OfficialSourceLink'
+import OfficialSourceLink, { OfficialSourceNote } from './OfficialSourceLink'
 import { officialClassificationSource } from '../../../lib/classifyColumns'
 
 function candidateList(match) {
@@ -88,7 +88,7 @@ export default function LgdSuggestPanel({
               <OfficialSourceLink source={officialClassificationSource({ configKey: 'lgd', name: 'LGD codes' })} />
             </div>
             <p className="m-0 mt-1 max-w-[36rem] text-[13px] leading-snug text-ink-soft">
-              Kindly refer to the official source via the link above.
+              <OfficialSourceNote source={officialClassificationSource({ configKey: 'lgd', name: 'LGD codes' })} />
             </p>
           </div>
           <button

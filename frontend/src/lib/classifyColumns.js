@@ -692,24 +692,30 @@ const OFFICIAL_CLASSIFICATION_SOURCES = {
   nic_2008: {
     key: 'nic_2008',
     label: 'NIC 2008',
+    version: '2008 edition',
     publisher: 'Ministry of Statistics and Programme Implementation (MoSPI)',
     href: 'https://www.mospi.gov.in/uploads/documents/publicDocuments/1760616645687-nic_2008_17apr09.pdf',
   },
   nic_2025: {
     key: 'nic_2025',
     label: 'NIC 2025',
+    version: '2025 edition',
     publisher: 'Ministry of Statistics and Programme Implementation (MoSPI)',
     href: 'https://www.mospi.gov.in/uploads/publications_reports/publications_reports1763457214315_c3e5d4f3-8e25-4775-85e3-ad42d571652f_NIC_2025_Final.pdf',
   },
   nco_2015: {
     key: 'nco_2015',
     label: 'NCO 2015',
+    version: '2015 edition',
     publisher: 'Directorate General of Employment, Ministry of Labour & Employment',
     href: 'https://dge.gov.in/sites/default/files/2024-05/National_Classification_of_Occupations_Vol_I-2015.pdf',
   },
   lgd: {
     key: 'lgd',
     label: 'LGD codes',
+    // LGD is a live directory with no editions; Dhara matches against the
+    // copy bundled with the app.
+    version: 'updated continuously; Dhara uses its bundled copy',
     publisher: 'Local Government Directory, Ministry of Panchayati Raj',
     href: 'https://lgdirectory.gov.in/',
   },

@@ -648,6 +648,7 @@ function StandardSource({ standard }) {
       >
         {src.publisher || src.label}
       </a>
+      {src.version ? ` · ${src.version}` : ''}
     </div>
   )
 }
