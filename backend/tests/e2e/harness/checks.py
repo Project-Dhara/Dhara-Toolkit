@@ -9,7 +9,8 @@
   Kruti Dev / Chanakya residue (Latin-1 letters) is left in text cells.
 * ``hindi_glyphs``: no digit or Latin letter is glued inside a Hindi word
   (``सं2या`` is a missing glyph-map entry, not text).
-* ``lgd_codes``: for an LGD village export, every village name in the
+* ``lgd_codes``: for an LGD village export, matched as one column with the
+  Auto scope (which must find the export's state), every village name in the
   catalogue matches its own Village Code, auto-filled or (for repeated names)
   among the candidates offered for review.
 """
@@ -141,7 +142,7 @@ def check_hindi_glyphs(case, books: list[Book]) -> None:
 
 # -- lgd_codes ------------------------------------------------------------
 def check_lgd_codes(case, books: list[Book]) -> None:
-    from app.services.classification.lgd_matching import match_lgd_values
+    from app.services.classification.lgd_matching import match_lgd_column
 
     assert len(books) == 1, f"one LGD export should give one workbook, got {len(books)}"
     grid = [list(row) for row in books[0].fingerprint]
@@ -149,7 +150,10 @@ def check_lgd_codes(case, books: list[Book]) -> None:
     code_col = header.index("village code")
     name_col = header.index("village name (in english)")
     rows = [(str(r[name_col]).strip(), _norm(str(r[code_col]))) for r in grid[1:] if any(r)]
-    matches = match_lgd_values([name for name, _ in rows])
+    # As Classify does: the whole column, with the Auto scope.
+    result = match_lgd_column([name for name, _ in rows])
+    assert result["scope"]["states"] == ["30"], result["scope"]
+    matches = result["matches"]
     wrong = []
     for name, code in rows:
         m = matches.get(name) or {}
