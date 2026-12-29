@@ -1,11 +1,23 @@
 'use client'
 
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowRight, Upload } from 'lucide-react'
-import { NMDS_TOPICS } from '../../lib/nmdsConcepts'
+import { ArrowRight, Download, Upload } from 'lucide-react'
+import { NMDS_TEMPLATE_SHEET, NMDS_TOPICS, nmdsTemplateRows } from '../../lib/nmdsConcepts'
 import { getNmdsRequiredFields, getSdgRequiredFields } from '../../lib/settingsConfig'
 import Button from '../ui/Button'
 import { REQUIRED_EMPTY_INPUT_CLASS } from './MetadataSheetGrid'
+
+// Builds the NMDS sheet in the browser and downloads it: blank when no
+// fields are passed, otherwise with the values filled in so far. The layout
+// is what "Auto-fill from file" parses, so either file uploads back.
+async function downloadNmdsSheet(filename, fields = {}) {
+  const XLSX = await import('xlsx')
+  const ws = XLSX.utils.aoa_to_sheet(nmdsTemplateRows(getNmdsRequiredFields(), fields))
+  ws['!cols'] = [{ wch: 8 }, { wch: 44 }, { wch: 80 }, { wch: 10 }]
+  const wb = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(wb, ws, NMDS_TEMPLATE_SHEET)
+  XLSX.writeFile(wb, filename)
+}
 
 function GrowingTextarea({ value, onChange, placeholder, missing }) {
   const ref = useRef(null)
@@ -56,6 +68,7 @@ export default function NmdsConceptFields({
       : getNmdsRequiredFields()
     return new Set(Object.keys(map).filter((key) => Boolean(map[key])))
   }, [standardName])
+  const isNmds = String(standardName || '').toUpperCase() === 'NMDS'
   const safeIndex = Math.min(topicIndex, Math.max(0, topics.length - 1))
   const topic = topics[safeIndex]
   const isLast = safeIndex === topics.length - 1
@@ -137,6 +150,9 @@ export default function NmdsConceptFields({
           </div>
           <p className="m-0 text-[12px] leading-snug text-ink-soft">
             These fields can be filled manually or autofilled by uploading a prefilled file.
+            {isNmds
+              ? ' Download the blank template, fill in the Details column, and upload it.'
+              : ''}
           </p>
         </div>
 
@@ -165,15 +181,39 @@ export default function NmdsConceptFields({
 
         <div className="mt-1 flex flex-none flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
           <div className="flex min-w-0 flex-col gap-1">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={openFilePicker}
-              className="inline-flex w-fit items-center gap-1.5"
-            >
-              <Upload className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
-              Auto-fill from file
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={openFilePicker}
+                className="inline-flex w-fit items-center gap-1.5"
+              >
+                <Upload className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
+                Auto-fill from file
+              </Button>
+              {isNmds && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => downloadNmdsSheet('DHARA_NMDS_template.xlsx')}
+                  className="inline-flex w-fit items-center gap-1.5"
+                >
+                  <Download className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
+                  Download blank template
+                </Button>
+              )}
+              {isNmds && filledCount > 0 && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => downloadNmdsSheet('DHARA_NMDS_filled.xlsx', fields)}
+                  className="inline-flex w-fit items-center gap-1.5"
+                >
+                  <Download className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
+                  Download filled data
+                </Button>
+              )}
+            </div>
             {uploadStatus}
           </div>
           <div className="flex flex-wrap items-center gap-3">
