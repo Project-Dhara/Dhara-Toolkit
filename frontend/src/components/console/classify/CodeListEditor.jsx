@@ -46,6 +46,10 @@ export default function CodeListEditor({
   lgdPanelOpen = false,
   onSuggestLgd,
   onPickLgdCandidate,
+  lgdScope = null,
+  lgdScopeResult = null,
+  lgdAvailableStates = [],
+  onChangeLgdScope,
   onConfirmNcoPicks,
   onClearNcoPick,
   onNcoPreviewClose,
@@ -459,6 +463,10 @@ export default function CodeListEditor({
           lgdLoading={lgdLoading}
           lgdMatches={lgdMatches}
           onPickCandidate={onPickLgdCandidate}
+          scope={lgdScope}
+          scopeResult={lgdScopeResult}
+          availableStates={lgdAvailableStates}
+          onChangeScope={onChangeLgdScope}
         />
       )}
     </div>

@@ -378,6 +378,11 @@ export default function Classify({
   const [lgdLoading, setLgdLoading] = useState(false)
   const [lgdError, setLgdError] = useState('')
   const [lgdPanelOpen, setLgdPanelOpen] = useState(false)
+  // "Match within" per column: requested scope ({ mode, states }) and the
+  // scope the server used (with Auto's detected states and summary).
+  const [lgdScopeByCol, setLgdScopeByCol] = useState({})
+  const [lgdScopeResultByCol, setLgdScopeResultByCol] = useState({})
+  const [lgdAvailableStates, setLgdAvailableStates] = useState([])
   const [fillAiLoading, setFillAiLoading] = useState(false)
   const [fillAllAiLoading, setFillAllAiLoading] = useState(false)
   const [fillAiError, setFillAiError] = useState('')
@@ -1885,7 +1890,12 @@ export default function Classify({
     return nextRows
   }
 
-  const suggestLgdCodes = () => {
+  const rememberLgdScope = (targetCol, data) => {
+    if (data?.scope) setLgdScopeResultByCol((prev) => ({ ...prev, [targetCol]: data.scope }))
+    if (Array.isArray(data?.available_states)) setLgdAvailableStates(data.available_states)
+  }
+
+  const suggestLgdCodes = (scopeOverride) => {
     const targetCol = selectedCol
     if (targetCol && skippedColumns.has(targetCol)) return
     const rows = (targetCol && columnCodes[targetCol]) || []
@@ -1897,13 +1907,16 @@ export default function Classify({
       || colMeta?.aliases?.[0]?._metadataId
       || (Array.isArray(metadataIds) ? metadataIds[0] : metadataIds)
 
+    const scope = scopeOverride || lgdScopeByCol[targetCol] || { mode: 'auto' }
+    if (scopeOverride) setLgdScopeByCol((prev) => ({ ...prev, [targetCol]: scopeOverride }))
+
     setLgdPanelOpen(true)
     setLgdLoading(true)
     setLgdError('')
     fetch('/api/catalogue/match-lgd', withAuthHeaders({
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ values }),
+      body: JSON.stringify({ values, scope }),
     }))
       .then(async (res) => {
         if (!res.ok) {
@@ -1919,6 +1932,7 @@ export default function Classify({
       })
       .then((data) => {
         const matches = data.matches || {}
+        rememberLgdScope(targetCol, data)
         const filled = applyLgdMatchRows(targetCol, rows, matches)
         let persistList
         if (targetCol === TITLE_PLACES_COLUMN) {
@@ -1999,7 +2013,10 @@ export default function Classify({
     fetch('/api/catalogue/match-lgd', withAuthHeaders({
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ values: titlePlaceNames }),
+      body: JSON.stringify({
+        values: titlePlaceNames,
+        scope: lgdScopeByCol[TITLE_PLACES_COLUMN] || { mode: 'auto' },
+      }),
     }))
       .then(async (res) => {
         if (!res.ok) {
@@ -2015,6 +2032,7 @@ export default function Classify({
       })
       .then((data) => {
         const matches = data.matches || {}
+        rememberLgdScope(TITLE_PLACES_COLUMN, data)
         const filled = applyLgdMatchRows(TITLE_PLACES_COLUMN, rows, matches)
         // Fan out filled LGD to each folder group (filtered to that group's places).
         persistTargets(
@@ -2195,7 +2213,11 @@ export default function Classify({
               lgdError={lgdError}
               lgdMatches={lgdMatches}
               lgdPanelOpen={lgdPanelOpen}
-              onSuggestLgd={suggestLgdCodes}
+              onSuggestLgd={() => suggestLgdCodes()}
+              lgdScope={(selectedCol && lgdScopeByCol[selectedCol]) || null}
+              lgdScopeResult={(selectedCol && lgdScopeResultByCol[selectedCol]) || null}
+              lgdAvailableStates={lgdAvailableStates}
+              onChangeLgdScope={(scope) => suggestLgdCodes(scope)}
               onPickLgdCandidate={pickLgdCandidate}
               onConfirmNcoPicks={confirmNcoPicks}
               onClearNcoPick={clearNcoPick}
