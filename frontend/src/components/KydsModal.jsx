@@ -366,7 +366,7 @@ export default function KydsModal({ onSkip, onSave, initialForm = null, editing 
           placeholder="Department or ministry that holds this dataset"
         />
       </Field>
-      <Field label="Date of characterisation">
+      <Field label="Date of this assessment" hint="The date you filled in this form.">
         <input
           className={inputClass}
           type="date"
