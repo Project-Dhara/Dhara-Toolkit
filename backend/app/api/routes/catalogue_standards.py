@@ -480,7 +480,7 @@ async def match_lgd(
 ):
     """Match geography labels to LGD codes via the explorer Directory.search cascade.
 
-    No LLM and no Settings standard — uses the bundled hierarchy_lgd.json index.
+    No LLM and no Settings standard — uses the bundled per-state LGD index (backend/data/lgd/).
     """
     from app.services.classification import lgd_matching as _lgd
 

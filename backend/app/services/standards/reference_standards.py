@@ -2,7 +2,7 @@
 
 NCO 2015 lives in Postgres as a selectable classification standard. The LGD
 (Local Government Directory) codes are different: matching reads the bundled
-``hierarchy_lgd.json`` directly and needs no selection, so they are reported
+per-state files (``backend/data/lgd/states/``) directly and needs no selection, so they are reported
 here as pre-configured, read-only entries and never touch ``classification_standards``.
 """
 from __future__ import annotations
@@ -13,7 +13,11 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from app.services.classification.lgd_directory import find_hierarchy_path, humanize
+from app.services.classification.lgd_directory import humanize, lgd_state_files
+from app.services.classification.lgd_state_files import (
+    lgd_data_version,
+    state_summaries,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -49,15 +53,15 @@ def _count_entities(root: Any) -> dict[str, int]:
     return counts
 
 
-def _load_lgd_reference(path: Path) -> dict | None:
-    with path.open(encoding="utf-8") as handle:
-        data = json.load(handle)
-    if not isinstance(data, dict):
-        return None
-    counts = _count_entities(data)
+def _load_lgd_reference(files: list[tuple[Path, dict]]) -> dict | None:
+    counts: dict[str, int] = {}
+    for _path, data in files:
+        for entity_type, count in _count_entities(data).items():
+            counts[entity_type] = counts.get(entity_type, 0) + count
     total = sum(counts.values())
     if total <= 0:
         return None
+    states = state_summaries(files)
     return {
         "id": "lgd",
         "kind": "lgd",
@@ -68,21 +72,24 @@ def _load_lgd_reference(path: Path) -> dict | None:
         "uploaded_by": "system",
         "summary": " · ".join(_plural(humanize(t), n) for t, n in counts.items()),
         "breakdown": counts,
+        # States with a detailed tree; every other State / UT is matchable at state level only.
+        "states": states,
+        "data_version": lgd_data_version(),
     }
 
 
 def list_reference_standards() -> list[dict]:
-    """Bundled read-only code lists (currently the LGD hierarchy). Empty if the data file is absent."""
+    """Bundled read-only code lists (currently LGD). Empty if no LGD data is bundled."""
     try:
-        path = find_hierarchy_path()
+        files = lgd_state_files()
     except FileNotFoundError:
         return []
     try:
-        key = (str(path), path.stat().st_mtime_ns)
+        key = lgd_data_version([path for path, _ in files])
         with _cache_lock:
             if _cache["key"] == key:
                 return list(_cache["value"])
-        entry = _load_lgd_reference(path)
+        entry = _load_lgd_reference(files)
         value = [entry] if entry else []
         with _cache_lock:
             _cache["key"], _cache["value"] = key, value

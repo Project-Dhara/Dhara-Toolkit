@@ -1,4 +1,8 @@
 {
+  "schema": "dhara.lgd.state/v1",
+  "state_lgd_code": "7",
+  "state_name_english": "Delhi",
+  "downloaded": null,
   "source": "lgd_codes.json",
   "description": "Local Government Directory hierarchy: revenue admin tree and urban local governments with wards.",
   "validation": {

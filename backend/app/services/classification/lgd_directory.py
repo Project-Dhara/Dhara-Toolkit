@@ -33,10 +33,11 @@ def _data_roots() -> list[Path]:
 
 
 def find_hierarchy_path() -> Path:
-    """Resolve bundled LGD hierarchy (explorer reference data).
+    """Legacy single-file LGD hierarchy (``hierarchy_lgd.json``).
 
-    Prefer ``backend/data/hierarchy_lgd.json`` shipped with the app, then the
-    toolkit paths used by ``lgd_explorer.py``.
+    Used only when ``backend/data/lgd/states/`` is absent (older checkouts or
+    hand-placed files). Bundled data now lives in per-state files; see
+    ``lgd_state_files``.
     """
     roots = _data_roots()
     backend_root, repo_root, here, cwd = roots[0], roots[1], roots[2], roots[3]
@@ -53,12 +54,17 @@ def find_hierarchy_path() -> Path:
         if candidate.is_file():
             return candidate
     raise FileNotFoundError(
-        "Could not find hierarchy_lgd.json. Expected backend/data/hierarchy_lgd.json."
+        "Could not find LGD data. Expected backend/data/lgd/states/*.json."
     )
 
 
 def find_all_states_path() -> Path | None:
-    """Optional all-India states file (top-level revenue states / UTs)."""
+    """All-India states / UTs index (top-level revenue states only)."""
+    from app.services.classification.lgd_state_files import states_index_path
+
+    index = states_index_path()
+    if index is not None:
+        return index
     roots = _data_roots()
     backend_root, repo_root, cwd = roots[0], roots[1], roots[3]
     candidates = [
@@ -72,21 +78,27 @@ def find_all_states_path() -> Path | None:
     return None
 
 
-def _is_delhi_state(state: dict) -> bool:
-    """True for the Delhi state/UT node (already fully present in hierarchy_lgd)."""
-    code = str(state.get("state_lgd_code") or "").strip()
-    if code == "7":
-        return True
-    name = normalize_name(state.get("state_name_english") or "")
-    return name == "delhi"
+def lgd_state_files() -> list[tuple[Path, dict]]:
+    """Valid detailed state files, or the legacy single file when none are bundled."""
+    from app.services.classification.lgd_state_files import (
+        load_state_files,
+        state_file_paths,
+    )
+
+    if state_file_paths():
+        files = load_state_files()
+        if files:
+            return files
+        raise FileNotFoundError("No valid LGD state file in backend/data/lgd/states/.")
+    return load_state_files([find_hierarchy_path()])
 
 
 def merge_all_states_into_hierarchy(primary: dict, all_states: dict | None) -> dict:
-    """Append non-Delhi states from ``hierarchy_all_states.json`` into primary revenue.
+    """Append index states that have no detailed tree into primary revenue.
 
-    Delhi is skipped because ``hierarchy_lgd.json`` already carries the full
-    Delhi tree (districts / villages / local bodies). Other states are
-    top-level only in the all-states file.
+    A state already present in ``primary`` (matched by LGD code, or by name
+    when a code is missing) keeps its detailed tree; the index adds only the
+    top-level node for every other State / UT.
     """
     if not isinstance(all_states, dict):
         return primary
@@ -99,18 +111,24 @@ def merge_all_states_into_hierarchy(primary: dict, all_states: dict | None) -> d
         str(s.get("state_lgd_code") or "").strip()
         for s in revenue
         if isinstance(s, dict)
-    }
+    } - {""}
+    existing_names = {
+        normalize_name(s.get("state_name_english") or "")
+        for s in revenue
+        if isinstance(s, dict)
+    } - {""}
     for state in extra:
         if not isinstance(state, dict):
             continue
-        if _is_delhi_state(state):
-            continue
         code = str(state.get("state_lgd_code") or "").strip()
-        if code and code in existing_codes:
+        name = normalize_name(state.get("state_name_english") or "")
+        if (code and code in existing_codes) or (name and name in existing_names):
             continue
         revenue.append(state)
         if code:
             existing_codes.add(code)
+        if name:
+            existing_names.add(name)
     out["revenue"] = revenue
     sources = []
     if primary.get("source"):
@@ -259,6 +277,9 @@ def own_codes(node: dict, ancestors: list[dict]) -> list[tuple[str, str]]:
     for key, value in node.items():
         text = scalar_text(value)
         if not text or not key.endswith("_code"):
+            continue
+        # Census placeholders (0 / 000 / 000000) are "no code", not a searchable code.
+        if set(text) == {"0"}:
             continue
         if text in inherited.get(key, set()):
             continue
@@ -448,16 +469,20 @@ class Directory:
 
     @classmethod
     def load(cls) -> Directory:
-        path = find_hierarchy_path()
-        with path.open(encoding="utf-8") as handle:
-            primary = json.load(handle)
+        from app.services.classification.lgd_state_files import (
+            lgd_data_dir,
+            merge_state_files,
+        )
+
+        files = lgd_state_files()
+        primary = merge_state_files(files)
         all_states_path = find_all_states_path()
         all_states = None
         if all_states_path is not None:
             with all_states_path.open(encoding="utf-8") as handle:
                 all_states = json.load(handle)
         merged = merge_all_states_into_hierarchy(primary, all_states)
-        return cls(merged, path)
+        return cls(merged, lgd_data_dir() or files[0][0])
 
     def _add_node(self, node: dict, parent_id: str | None) -> None:
         node["parent_id"] = parent_id

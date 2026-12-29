@@ -44,7 +44,7 @@ status: known_fail           # verified | snapshot | smoke | known_fail
 budget_s: 20                 # seconds from upload to downloaded ZIP (recorded, see below)
 source: Team functional-testing folder (DHARA Toolkit Functional testing data)
 expected: expected.zip       # verified / snapshot only
-checks: [csv_fidelity]       # optional: csv_fidelity, hindi_converted, hindi_glyphs
+checks: [csv_fidelity]       # optional: csv_fidelity, hindi_converted, hindi_glyphs, lgd_codes
 known_failing_checks: [hindi_glyphs]  # optional: run under strict xfail
 expect:                      # optional facts a PERSON read off the input file
   tables: 1

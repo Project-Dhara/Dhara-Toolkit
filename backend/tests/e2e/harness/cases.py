@@ -20,7 +20,7 @@ CATALOGUE = E2E_CASES_DIR
 SCENARIOS = ("csv", "excel", "pdf", "hindi")
 STATUSES = ("verified", "snapshot", "smoke", "known_fail")
 UPLOAD_TYPES = ("csv", "excel", "pdf")
-CHECKS = ("csv_fidelity", "hindi_converted", "hindi_glyphs")
+CHECKS = ("csv_fidelity", "hindi_converted", "hindi_glyphs", "lgd_codes")
 _KEYS = {
     "id", "scenario", "input", "upload_type", "status", "source", "expected",
     "checks", "known_failing_checks", "expect", "known_issues", "reason",
