@@ -1,21 +1,27 @@
 #!/usr/bin/env python3
-"""Build one state's LGD file from a village-wise CSV downloaded from the LGD portal.
+"""Build one state's LGD file from exports downloaded from the LGD portal.
 
-The LGD portal has no API, so each state is downloaded by hand
-(villages of a state, CSV). Then::
+The LGD portal has no API, so each state is downloaded by hand. Pass the
+village-wise CSV, the folder of Excel exports the portal's download gives, or
+both::
 
-    python scripts/build_lgd_state.py path/to/LGD_Goa_villages_08Dec2026.csv
+    python scripts/build_lgd_state.py LGD_Goa_villages_08Dec2026.csv \\
+        ~/Downloads/downloadDir2026_12_29_13_36_09_879/
 
-This copies the CSV into ``data/lgd/sources/`` and writes
-``data/lgd/states/<code>_<state>.json``. Commit both. Then run the LGD tests:
-``tests/unit/classification/lgd/test_golden_matches.py`` shows any change in how
-existing labels match; review it and regenerate with ``LGD_GOLDEN_UPDATE=1`` if
-the change is expected.
+Used: villages (required; CSV and/or Excel, cross-checked), districts and
+sub-districts (census codes, local names), urban local bodies and their
+wards, and the village-to-gram-panchayat mapping. Other exports are listed
+as skipped, with the reason.
+
+This copies the used exports into ``data/lgd/sources/<code>_<state>/`` and
+writes ``data/lgd/states/<code>_<state>.json``. Commit both. Then run the LGD
+tests: ``tests/unit/classification/lgd/test_golden_matches.py`` shows any
+change in how existing labels match; review it and regenerate with
+``LGD_GOLDEN_UPDATE=1`` if the change is expected.
 
 Options:
-  --downloaded YYYY-MM-DD   download date (default: read from LGD's file name)
-  --check                   validate and print the report; write nothing
-  --force                   replace an existing state file
+  --check   validate and print the report; write nothing
+  --force   replace an existing state file and its sources
 """
 from __future__ import annotations
 
@@ -29,16 +35,22 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data" / "lgd"
 sys.path.insert(0, str(ROOT))
 
+from app.services.classification.lgd_exports import (  # noqa: E402
+    build_state_from_exports,
+    describe,
+    export_summary,
+    read_export,
+    source_file_name,
+)
 from app.services.classification.lgd_state_files import (  # noqa: E402
     LgdBuildError,
-    build_state_file,
-    downloaded_date_from_name,
-    parse_village_csv,
     state_file_name,
 )
 
+_EXTENSIONS = {".csv", ".xls", ".xml"}
 
-def _index_state(code: str) -> dict | None:
+
+def load_index_state(code: str) -> dict | None:
     index = DATA / "states_index.json"
     if not index.is_file():
         return None
@@ -48,40 +60,54 @@ def _index_state(code: str) -> dict | None:
     return None
 
 
+def build(paths: list[Path]):
+    """(data, notes, exports) from export files. Raises LgdBuildError."""
+    exports = [read_export(p.name, p.read_bytes()) for p in paths]
+    probe, _ = build_state_from_exports(exports)
+    code = probe["state_lgd_code"]
+    data, notes = build_state_from_exports(exports, index_state=load_index_state(code))
+    folder = state_file_name(code, data["state_name_english"])[:-5]
+    data["source"] = f"sources/{folder}"
+    data["sources"] = export_summary(exports)
+    return data, notes, exports
+
+
+def _files(paths: list[Path]) -> list[Path]:
+    out: list[Path] = []
+    for path in paths:
+        if path.is_dir():
+            out.extend(sorted(p for p in path.iterdir() if p.suffix.lower() in _EXTENSIONS))
+        elif path.is_file():
+            out.append(path)
+        else:
+            raise LgdBuildError(f"{path} not found")
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("csv", type=Path)
-    parser.add_argument("--downloaded")
+    parser.add_argument("inputs", type=Path, nargs="+", help="export files and/or folders")
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args(argv)
 
-    src: Path = args.csv
-    if not src.is_file():
-        print(f"error: {src} not found", file=sys.stderr)
-        return 2
-    downloaded = args.downloaded or downloaded_date_from_name(src.name)
     try:
-        rows = parse_village_csv(src.read_bytes(), source=src.name)
-        code = rows[0]["state_code"]
-        state_name = rows[0]["state_name"]
-        slug = state_file_name(code, state_name)[:-5]
-        source_name = f"{slug.split('_', 1)[1]}_villages_{downloaded or 'undated'}.csv"
-        data = build_state_file(
-            rows, source=source_name, downloaded=downloaded, index_state=_index_state(code)
-        )
+        paths = _files(args.inputs)
+        data, notes, exports = build(paths)
     except LgdBuildError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
-    if _index_state(code) is None:
-        print(f"warning: state code {code} ({state_name}) is not in states_index.json")
-    out = DATA / "states" / state_file_name(code, state_name)
-    report = data["validation"]
-    print(f"{state_name} (LGD {code}), downloaded {downloaded or 'unknown'}")
-    print("  counts: " + ", ".join(f"{k} {v}" for k, v in report["counts"].items()))
-    for issue in report["issues"]:
-        print(f"  note: {issue}")
+    code, name = data["state_lgd_code"], data["state_name_english"]
+    if load_index_state(code) is None:
+        print(f"warning: state code {code} ({name}) is not in states_index.json")
+    out = DATA / "states" / state_file_name(code, name)
+    sources = DATA / data["source"]
+    print(f"{name} (LGD {code}), downloaded {data['downloaded'] or 'unknown'}")
+    print("\n".join(describe(exports)))
+    print("  counts: " + ", ".join(f"{k} {v}" for k, v in data["validation"]["counts"].items()))
+    for note in data["validation"]["issues"] + notes:
+        print(f"  note: {note}")
     if args.check:
         print(f"  --check: would write {out.relative_to(ROOT)}")
         return 0
@@ -90,13 +116,15 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    sources = DATA / "sources"
+    if sources.exists() and args.force:
+        shutil.rmtree(sources)
     sources.mkdir(parents=True, exist_ok=True)
-    kept = sources / source_name
-    if src.resolve() != kept.resolve():
-        shutil.copyfile(src, kept)
+    # Write from the bytes already read: an input may sit in the folder just cleared.
+    for export in exports:
+        if export.used:
+            (sources / source_file_name(export)).write_bytes(export.raw)
     print(f"  wrote {out.relative_to(ROOT)}")
-    print(f"  kept source as {kept.relative_to(ROOT)}")
+    print(f"  kept {sum(e.used for e in exports)} source file(s) in {sources.relative_to(ROOT)}")
     return 0
 
 

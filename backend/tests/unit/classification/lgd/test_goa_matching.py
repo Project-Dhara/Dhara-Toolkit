@@ -62,3 +62,33 @@ def test_delhi_short_forms_still_win_over_goa_districts():
     matches = match_lgd_values(["North", "South"])
     assert _code(matches["North"]) == "80"
     assert _code(matches["South"]) == "83"
+
+
+def test_goa_urban_local_bodies_and_wards_resolve():
+    matches = match_lgd_values(["City Corporation Panaji", "Mapusa", "Mapusa (M Cl) - Ward No.7"])
+    panaji = matches["City Corporation Panaji"]
+    assert (panaji["entity_type"], _code(panaji), panaji["auto_fill"]) == ("local_body", "252071", True)
+    assert matches["Mapusa"]["entity_type"] == "local_body" and matches["Mapusa"]["auto_fill"]
+    ward = matches["Mapusa (M Cl) - Ward No.7"]
+    assert ward["entity_type"] == "ward" and ward["auto_fill"]
+    assert ward["hierarchy"] == "Mapusa(Local Body) / Goa(State)"
+
+
+def test_town_and_municipality_with_one_name_need_review():
+    m = match_lgd_values(["Margao"])["Margao"]
+    assert m["ambiguous"] is True and m["auto_fill"] is False
+    assert {c["entity_type"] for c in m["candidates"]} == {"village", "local_body"}
+
+
+def test_gram_panchayats_add_no_names_or_codes():
+    """Villages keep auto-filling; panchayat names and codes don't resolve to villages."""
+    assert match_lgd_values(["Agonda"])["Agonda"]["auto_fill"] is True
+    directory = get_lgd_directory()
+    assert directory.by_code("254517") == []  # Tivrem-Orgao gram panchayat
+    assert directory.search("Tivrem-Orgao")["matches"] == []
+
+
+def test_goa_census_codes_are_searchable():
+    directory = get_lgd_directory()
+    assert [r["name_english"] for r in directory.by_code("585")] == ["North Goa"]
+    assert [r["name_english"] for r in directory.by_code("00018800")] == ["Tivrem"]

@@ -55,20 +55,35 @@ every other State / UT at state level only.
 
 The LGD portal has no API, so each state is downloaded by hand:
 
-1. On the LGD portal, download the state's **village-wise** list as CSV. Don't
-   open and re-save it in Excel: Excel can change codes into numbers.
-2. Build the state file:
+1. On the LGD portal, download the state's exports. The **village** list is
+   required (CSV and/or the Excel download; given both, they are
+   cross-checked). Also useful: districts, sub-districts, urban local bodies,
+   urban local bodies and wards, and the village to gram panchayat mapping.
+   Don't open and re-save files in Excel: it can change codes into numbers.
+2. Build the state file from the files and/or the download folder:
 
    ```bash
    cd backend
-   python scripts/build_lgd_state.py path/to/LGD_<State>_villages_<ddMonYYYY>.csv
+   python scripts/build_lgd_state.py LGD_<State>_villages_<ddMonYYYY>.csv ~/Downloads/downloadDir<...>/
    ```
 
-   This checks the export (required columns, whole-number codes, one name per
-   code, consistent parents), treats census code `0` as "none", writes
-   `data/lgd/states/<code>_<state>.json` and keeps the CSV in
-   `data/lgd/sources/`. Use `--check` to only validate, `--force` to replace
-   an older download of the same state.
+   The script works out what each file is from its title and lists every
+   file as used or skipped, with the reason. It checks the exports (required
+   columns, whole-number codes, one name per code, consistent parents, the
+   same villages in every village export, wards under known bodies), treats
+   census code `0` as "none", writes `data/lgd/states/<code>_<state>.json`
+   and keeps the used files in `data/lgd/sources/<code>_<state>/`. Use
+   `--check` to only validate, `--force` to replace an older download.
+
+   What goes in, and why some exports are left out:
+
+   | Export | In the state file |
+   |---|---|
+   | Villages, districts, sub-districts | Searchable, with census codes and local names |
+   | Urban local bodies + their wards | Searchable (ward numbers left out: they are bare numbers) |
+   | Village → gram panchayat mapping | Kept on each village as `gram_panchayats`, not searchable: panchayat names mostly equal village names |
+   | Blocks, panchayats, panchayat wards | Skipped: block names equal sub-district names, and panchayat wards are all "Ward No N" |
+
 3. Run `python -m pytest tests/unit/classification/lgd`. The golden snapshot
    (`test_golden_matches.py`) fails if any existing label now matches
    differently, for example a Delhi label that becomes ambiguous. Review each

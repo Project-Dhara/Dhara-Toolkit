@@ -49,20 +49,16 @@ def test_every_bundled_state_file_is_valid_and_loads():
     assert len(load_state_files()) == len(paths)
 
 
-def test_bundled_goa_file_matches_its_source_csv():
-    """The committed Goa JSON is exactly what the build script makes from the source CSV."""
+def test_bundled_goa_file_matches_its_sources():
+    """The committed Goa JSON is exactly what the build script makes from the kept exports."""
+    from scripts.build_lgd_state import build
+
     data_dir = sf.lgd_data_dir()
     goa = json.loads((data_dir / "states" / "30_goa.json").read_text(encoding="utf-8"))
-    raw = (data_dir / "sources" / goa["source"]).read_bytes()
-    rebuilt = build_state_file(
-        parse_village_csv(raw, source=goa["source"]),
-        source=goa["source"],
-        downloaded=goa["downloaded"],
-        index_state=next(
-            s for s in json.loads((data_dir / "states_index.json").read_text(encoding="utf-8"))["revenue"]
-            if s["state_lgd_code"] == "30"
-        ),
-    )
+    folder = data_dir / goa["source"]
+    kept = sorted(p.name for p in folder.iterdir())
+    assert kept == sorted(s["file"] for s in goa["sources"])
+    rebuilt, _notes, _exports = build([folder / s["file"] for s in goa["sources"]])
     assert rebuilt == goa
 
 

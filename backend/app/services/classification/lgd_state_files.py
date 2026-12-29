@@ -309,8 +309,19 @@ def _clean_code(value: str, field: str, line: int, source: str, *, optional: boo
 
 
 def parse_village_csv(raw: bytes, source: str = "csv") -> list[dict]:
-    """Rows of an LGD village export as canonical dicts. Raises LgdBuildError."""
+    """Rows of an LGD village export (CSV) as canonical dicts. Raises LgdBuildError."""
     rows = list(csv.reader(io.StringIO(_decode(raw, source))))
+    return parse_village_table(rows, source)
+
+
+def parse_village_table(
+    rows: list[list[str]], source: str, *, state: tuple[str, str] | None = None
+) -> list[dict]:
+    """Village rows from a table whose header is in its first 15 lines.
+
+    ``state`` (code, name) fills in State columns that an export leaves out
+    (the LGD Excel village export names the state only in its title).
+    """
     header_at, mapping = None, None
     for index, row in enumerate(rows[:15]):  # LGD exports may start with title lines
         mapping = _map_header(row)
@@ -322,7 +333,8 @@ def parse_village_csv(raw: bytes, source: str = "csv") -> list[dict]:
             f"{source}: no header row with a 'Village Code' column in the first 15 lines. "
             "Is this an LGD village-wise export?"
         )
-    missing = [f for f in _REQUIRED if f not in mapping]
+    required = [f for f in _REQUIRED if not (state and f in ("state_code", "state_name"))]
+    missing = [f for f in required if f not in mapping]
     if missing:
         raise LgdBuildError(
             f"{source}: missing required column(s) {', '.join(missing)}. "
@@ -330,9 +342,14 @@ def parse_village_csv(raw: bytes, source: str = "csv") -> list[dict]:
         )
     out = []
     for offset, row in enumerate(rows[header_at + 1:], start=header_at + 2):
-        if not any(cell.strip() for cell in row):
+        if not any(str(cell).strip() for cell in row):
             continue
-        rec = {f: (row[i].strip() if i < len(row) else "") for f, i in mapping.items()}
+        rec = {f: (str(row[i]).strip() if i < len(row) else "") for f, i in mapping.items()}
+        if state:
+            rec.setdefault("state_code", state[0])
+            rec.setdefault("state_name", state[1])
+            if not rec["state_code"]:
+                rec["state_code"], rec["state_name"] = state
         for field in _CODE_FIELDS:
             rec[field] = _clean_code(rec[field], field, offset, source, optional=False)
         for field in _OPTIONAL_CODE_FIELDS:
@@ -481,7 +498,18 @@ def build_state_file(
 
 
 def downloaded_date_from_name(name: str) -> str | None:
-    """``LGD_Goa_villages_08Dec2026.csv`` -> ``2026-12-08`` (LGD's default export name)."""
+    """Download date from an LGD export name.
+
+    ``LGD_Goa_villages_08Dec2026.csv`` -> ``2026-12-08`` (CSV export) and
+    ``villageofSpecificState2026:12:29:13:36:10:024.xls`` or
+    ``downloadDir2026_12_29_...`` -> ``2026-12-29`` (Excel exports).
+    """
+    numeric = re.search(r"(20\d\d)[:_-](\d\d)[:_-](\d\d)", name)
+    if numeric:
+        try:
+            return datetime(*map(int, numeric.groups())).date().isoformat()
+        except ValueError:
+            pass
     match = re.search(r"(\d{1,2})([A-Za-z]{3})(\d{4})", name)
     if not match:
         return None
