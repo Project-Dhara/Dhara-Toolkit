@@ -75,6 +75,10 @@ class MatchLgdRequest(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     values: List[Any] = Field(default_factory=list)
+    # Which states to match within: {"mode": "auto" | "all" | "states",
+    # "states": ["7", "30"]}. Omitted = the original all-states matching and
+    # response shape; given = the response adds "scope" and "available_states".
+    scope: Optional[Dict[str, Any]] = None
 
 
 class NcoAliasesRequest(BaseModel):

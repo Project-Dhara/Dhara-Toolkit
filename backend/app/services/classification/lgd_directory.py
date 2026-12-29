@@ -416,6 +416,9 @@ class Directory:
         self.parent_of: dict[str, str | None] = {}
         self.hierarchy_separator = detect_hierarchy_separator(data)
         self._ancestor_cache: dict[tuple[int, ...], tuple[set[str], dict[str, set[str]]]] = {}
+        # Normalized state name -> code, filled as state nodes are walked, so a
+        # state's local_governments group (keyed by its name) knows its state.
+        self._state_code_by_name: dict[str, str] = {}
         self._walk(data, None, [])
         del self._ancestor_cache
         self._apply_extra_aliases()
@@ -666,24 +669,34 @@ class Directory:
         )
         return record
 
-    def _walk(self, node, parent_id: str | None, ancestors: list[dict]) -> None:
+    def _walk(
+        self, node, parent_id: str | None, ancestors: list[dict], state_code: str | None = None
+    ) -> None:
         if isinstance(node, dict) and isinstance(node.get("entity_type"), str):
             record = self._index_entity(node, ancestors, parent_id)
+            if record["entity_type"] == "state" and record["lgd_code"]:
+                state_code = str(record["lgd_code"])
+                self._state_code_by_name.setdefault(
+                    normalize_name(record["name_english"]), state_code
+                )
+            # The state an entity belongs to, for matching within chosen states.
+            record["state_code"] = state_code
             next_ancestors = ancestors + [node]
             for value in node.values():
                 if isinstance(value, list):
                     for item in value:
                         if isinstance(item, dict) and isinstance(item.get("entity_type"), str):
-                            self._walk(item, record["node_id"], next_ancestors)
+                            self._walk(item, record["node_id"], next_ancestors, state_code)
             return
         if isinstance(node, list):
             for item in node:
-                self._walk(item, parent_id, ancestors)
+                self._walk(item, parent_id, ancestors, state_code)
             return
         if isinstance(node, dict):
             for key, value in node.items():
                 if not isinstance(value, (dict, list)) or not contains_entity(value):
                     continue
+                group_state = self._state_code_by_name.get(normalize_name(key), state_code)
                 group_id = f"group:{key}:{len(self.nodes)}"
                 self._add_node(
                     {
@@ -696,7 +709,7 @@ class Directory:
                     },
                     parent_id,
                 )
-                self._walk(value, group_id, ancestors)
+                self._walk(value, group_id, ancestors, group_state)
 
     def _layout(self) -> None:
         children: dict[str, list[str]] = defaultdict(list)
@@ -768,6 +781,7 @@ class Directory:
                     "aliases": record["aliases"],
                     "hierarchy": record["hierarchy"],
                     "hierarchy_parts": record["hierarchy_parts"],
+                    "state_code": record.get("state_code"),
                     "path": self.path(record["node_id"]),
                 }
             )
@@ -882,21 +896,49 @@ class Directory:
                     hits.append(record)
         return hits
 
-    def search(self, query: str, limit: int = 30, suggestions: int = 3) -> dict:
+    @staticmethod
+    def in_scope(record: dict, states: frozenset[str] | None) -> bool:
+        """Whether a record is inside the chosen states. State/UT nodes always are."""
+        return (
+            states is None
+            or record.get("entity_type") == "state"
+            or record.get("state_code") in states
+        )
+
+    def search(
+        self,
+        query: str,
+        limit: int = 30,
+        suggestions: int = 3,
+        states: frozenset[str] | None = None,
+    ) -> dict:
+        """Search cascade: code, exact, normalized, partial, fuzzy, similar, state-fuzzy.
+
+        ``states`` (LGD state codes) limits every stage to entities in those
+        states, before the stage decides whether it matched: an in-scope
+        partial match wins over an exact match elsewhere. ``None`` = all.
+        """
         raw = str(query).strip()
         folded = normalize_name(raw)
         if not folded:
             return {"query": "", "kind": None, "total": 0, "matches": []}
+        if states is not None:
+            states = frozenset(str(code) for code in states)
 
-        code_hits = self.by_code(raw)
+        def scoped(records: list[dict]) -> list[dict]:
+            if states is None:
+                return records
+            return [r for r in records if self.in_scope(r, states)]
+
+        code_hits = scoped(self.by_code(raw))
         if code_hits:
             return self._pack(raw, code_hits, "code", limit)
 
-        exact = self.lookup.get(folded, [])
+        exact = scoped(self.lookup.get(folded, []))
         if exact:
             return self._pack(raw, exact, "exact name", limit)
 
-        compact_hits = self.compact_lookup.get(compact_name(raw), [])
+        compact_hits = scoped(self.compact_lookup.get(compact_name(raw), []))
         if compact_hits:
             return self._pack(raw, compact_hits, "normalized name", limit)
 
@@ -904,15 +946,15 @@ class Directory:
         if not query_tokens:
             return {"query": raw, "kind": None, "total": 0, "matches": []}
 
-        partial = self._match_tokens(query_tokens, fuzzy=False)
+        partial = scoped(self._match_tokens(query_tokens, fuzzy=False))
         if partial:
             return self._pack(raw, partial, "partial name", limit)
 
-        fuzzy = self._match_tokens(query_tokens, fuzzy=True)
+        fuzzy = scoped(self._match_tokens(query_tokens, fuzzy=True))
         if fuzzy:
             return self._pack(raw, fuzzy, "fuzzy name", limit)
 
-        similar = self._similar_records(raw)
+        similar = scoped(self._similar_records(raw))
         if similar:
             return self._pack(raw, similar, "similar name", suggestions)
 

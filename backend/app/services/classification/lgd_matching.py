@@ -95,6 +95,7 @@ def _candidate_from_hit(hit: Dict[str, Any]) -> Dict[str, Any]:
         "entity_type": hit.get("entity_type"),
         "hierarchy": hit.get("hierarchy"),
         "hierarchy_parts": hit.get("hierarchy_parts"),
+        "state_code": hit.get("state_code"),
         "path": hit.get("path") or [],
     }
 
@@ -153,6 +154,7 @@ def _steward_match(search_result: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         "aliases": top.get("aliases") or [],
         "hierarchy": top.get("hierarchy"),
         "hierarchy_parts": top.get("hierarchy_parts"),
+        "state_code": top.get("state_code"),
         "kind": kind,
         "path": top.get("path") or [],
         "confidence": confidence,
@@ -195,6 +197,7 @@ def _steward_from_candidate(
         "aliases": candidate.get("aliases") or [],
         "hierarchy": candidate.get("hierarchy"),
         "hierarchy_parts": candidate.get("hierarchy_parts"),
+        "state_code": candidate.get("state_code"),
         "kind": kind,
         "path": candidate.get("path") or [],
         "confidence": "high" if auto_fill else "medium",
@@ -236,7 +239,25 @@ def _steward_from_state_abbrev(record: Dict[str, Any]) -> Dict[str, Any]:
     return _steward_from_candidate(candidate, kind="state abbrev")
 
 
-def match_lgd_values(values: List[Any]) -> Dict[str, Dict[str, Any]]:
+# Totals and country rows in place-name columns: never a place to code.
+_AGGREGATE_LABELS = frozenset(
+    {
+        "india", "allindia", "total", "grandtotal", "all", "allstates", "allstatesuts",
+        "allstatesandunionterritories", "alldistricts", "overall", "statetotal",
+        "districttotal", "subtotal",
+    }
+)
+
+
+def is_aggregate_label(value: Any) -> bool:
+    from app.services.classification.lgd_directory import compact_name
+
+    return compact_name(str(value or "")) in _AGGREGATE_LABELS
+
+
+def match_lgd_values(
+    values: List[Any], states: Optional[frozenset] = None
+) -> Dict[str, Dict[str, Any]]:
     """Return ``{ input_value: steward_match }`` using explorer search per value.
 
     Short Delhi area labels (East, West, North East, …) first try the raw
@@ -247,6 +268,10 @@ def match_lgd_values(values: List[Any]) -> Dict[str, Dict[str, Any]]:
 
     State/UT abbreviations autofill only when the full value batch passes the
     shared abbrev-column gate (API is otherwise ungated).
+
+    ``states`` (LGD state codes) limits matches to entities in those states;
+    State/UT nodes always stay in. Aggregate labels ("India", "Total") are
+    never matched.
     """
     from app.services.classification.lgd_aliases import ENABLE_STATE_ABBREV_ALIASES
     from app.services.classification.lgd_column_probe import state_abbrev_column_ok
@@ -267,6 +292,8 @@ def match_lgd_values(values: List[Any]) -> Dict[str, Dict[str, Any]]:
         if not value or value in seen:
             continue
         seen.add(value)
+        if is_aggregate_label(value):
+            continue
 
         if abbrev_ok:
             abbrev_hits = directory.lookup_state_abbrev(value)
@@ -277,19 +304,244 @@ def match_lgd_values(values: List[Any]) -> Dict[str, Dict[str, Any]]:
                 continue
 
         if is_delhi_area_short_form(value):
-            packed_raw = directory.search(value)
+            packed_raw = directory.search(value, states=states)
             district = _prefer_delhi_district(packed_raw)
             if district:
                 out[value] = district
                 continue
 
         query = expand_delhi_area_query(value)
-        packed = directory.search(query)
+        packed = directory.search(query, states=states)
         steward = _steward_match(packed)
         # Fallback: if expanded query missed, try the original token.
         if not steward and query != value:
-            packed = directory.search(value)
+            packed = directory.search(value, states=states)
             steward = _steward_match(packed)
         if steward:
             out[value] = steward
     return out
+
+
+# ---------------------------------------------------------------------------
+# Matching one column (or one set of title places) within chosen states
+# ---------------------------------------------------------------------------
+
+# Kinds that say clearly where a value is (used to detect a column's states
+# and its entity type). Partial and fuzzy matches are too loose to vote.
+_CLEAR_KINDS = frozenset({"code", "exact name", "normalized name"})
+# Village and ward names repeat across states far more than district or
+# town names, so a hit on only those counts half towards a state.
+_WEAK_VOTE_TYPES = frozenset({"village", "ward"})
+_AUTO_MIN_VOTES = 3
+_AUTO_SHARE = 0.8
+_AUTO_MAX_STATES = 3
+_TYPE_MIN_HITS = 3
+_TYPE_SHARE = 0.6
+_CANDIDATE_CAP = 30  # Directory.search's default limit
+
+
+def detailed_states(directory: Optional[Directory] = None) -> List[Dict[str, Any]]:
+    """States/UTs with codes below state level loaded: ``[{code, name, entities}]``."""
+    directory = directory or get_lgd_directory()
+    cached = getattr(directory, "_detailed_states", None)
+    if cached is not None:
+        return cached
+    counts: Dict[str, int] = {}
+    for record in directory.entities:
+        code = record.get("state_code")
+        if code and record.get("entity_type") != "state":
+            counts[code] = counts.get(code, 0) + 1
+    names = {
+        str(r.get("lgd_code")): r.get("name_english")
+        for r in directory.entities if r.get("entity_type") == "state"
+    }
+    out = [
+        {"code": code, "name": names.get(code) or code, "entities": n}
+        for code, n in sorted(counts.items(), key=lambda kv: int(kv[0]))
+    ]
+    directory._detailed_states = out  # type: ignore[attr-defined]
+    return out
+
+
+def _state_vote(match: Dict[str, Any]) -> Optional[tuple]:
+    """(state_code, weight) when a value clearly sits in exactly one state."""
+    if match.get("kind") not in _CLEAR_KINDS:
+        return None
+    candidates = [
+        c for c in (match.get("candidates") or []) if c.get("entity_type") != "state"
+    ]
+    if not candidates or len(match.get("candidates") or []) >= _CANDIDATE_CAP:
+        return None
+    states = {c.get("state_code") for c in candidates}
+    if len(states) != 1 or None in states:
+        return None
+    weak = all(c.get("entity_type") in _WEAK_VOTE_TYPES for c in candidates)
+    return next(iter(states)), (0.5 if weak else 1.0)
+
+
+def detect_states(matches: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
+    """Which states a column's values are in, from where they clearly match.
+
+    Deterministic counting, no model: each value that matches by code or
+    exact/normalized name in exactly one state votes for it (village- or
+    ward-only hits count half). With at least 3 votes, one state with 80% of
+    the weight, or up to 3 states that together have 80%, become the scope;
+    otherwise all states.
+    """
+    weights: Dict[str, float] = {}
+    votes = 0
+    for match in matches.values():
+        vote = _state_vote(match)
+        if vote is None:
+            continue
+        code, weight = vote
+        weights[code] = weights.get(code, 0.0) + weight
+        votes += 1
+    total = sum(weights.values())
+    ranked = sorted(weights.items(), key=lambda kv: (-kv[1], int(kv[0])))
+    chosen: Optional[List[str]] = None
+    if votes >= _AUTO_MIN_VOTES and total:
+        covered = 0.0
+        picks: List[str] = []
+        for code, weight in ranked[:_AUTO_MAX_STATES]:
+            picks.append(code)
+            covered += weight
+            if covered >= _AUTO_SHARE * total:
+                chosen = picks
+                break
+    return {
+        "states": chosen,
+        "votes": votes,
+        "in_scope_votes": sum(1 for m in matches.values()
+                              if (v := _state_vote(m)) and chosen and v[0] in chosen),
+        "weights": {code: round(w, 2) for code, w in ranked},
+    }
+
+
+def _dominant_type(matches: Dict[str, Dict[str, Any]]) -> Optional[str]:
+    counts: Dict[str, int] = {}
+    for match in matches.values():
+        if match.get("ambiguous") or match.get("kind") not in _CLEAR_KINDS:
+            continue
+        etype = str(match.get("entity_type") or "")
+        if etype:
+            counts[etype] = counts.get(etype, 0) + 1
+    if not counts:
+        return None
+    etype, n = max(counts.items(), key=lambda kv: (kv[1], kv[0]))
+    if n >= _TYPE_MIN_HITS and n >= _TYPE_SHARE * sum(counts.values()):
+        return etype
+    return None
+
+
+def _pick(match: Dict[str, Any], candidate: Dict[str, Any], reason: str) -> Dict[str, Any]:
+    kind = match.get("kind")
+    picked = _steward_from_candidate(candidate, kind=kind)
+    if candidate.get("entity_type") == "state" and kind in _REVIEW_KINDS:
+        # Same rule as a unique state fuzzy hit: only 36 states to confuse.
+        picked.update(auto_fill=True, needs_manual_review=False, confidence="high")
+    picked["resolved_by"] = reason
+    picked["alternates"] = [c for c in match.get("candidates") or [] if c is not candidate][:5]
+    return picked
+
+
+def resolve_ties(matches: Dict[str, Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+    """Settle ambiguous values using the rest of the column.
+
+    1. Column type: when most clear matches in the column are one entity type
+       (60%, at least 3), an ambiguous value with exactly one candidate of
+       that type takes it ("Lucknow" in a district column).
+    2. State first: an ambiguous value with exactly one State/UT candidate
+       takes it ("Bihar", code "7").
+    """
+    dominant = _dominant_type(matches)
+    out: Dict[str, Dict[str, Any]] = {}
+    for value, match in matches.items():
+        if not match.get("ambiguous"):
+            out[value] = match
+            continue
+        candidates = match.get("candidates") or []
+        typed = [c for c in candidates if dominant and c.get("entity_type") == dominant]
+        states = [c for c in candidates if c.get("entity_type") == "state"]
+        if len(typed) == 1:
+            out[value] = _pick(match, typed[0], f"column type: {dominant}")
+        elif len(states) == 1:
+            out[value] = _pick(match, states[0], "state first")
+        else:
+            out[value] = match
+    return out
+
+
+def normalize_scope(scope: Any) -> Dict[str, Any]:
+    """``{"mode": "auto"|"all"|"states", "states": [codes]}`` from request input."""
+    if not isinstance(scope, dict):
+        scope = {"mode": str(scope or "auto")}
+    mode = str(scope.get("mode") or "auto").strip().lower()
+    states = [str(c).strip().lstrip("0") or "0" for c in (scope.get("states") or []) if str(c).strip()]
+    if mode not in {"auto", "all", "states"}:
+        mode = "auto"
+    if mode == "states" and not states:
+        mode = "auto"
+    return {"mode": mode, "states": sorted(set(states), key=int) if mode == "states" else []}
+
+
+def _state_names(codes: Optional[List[str]], directory: Directory) -> List[str]:
+    names = {
+        str(r.get("lgd_code")): r.get("name_english")
+        for r in directory.entities if r.get("entity_type") == "state"
+    }
+    return [names.get(c) or c for c in codes or []]
+
+
+def match_lgd_column(values: List[Any], scope: Any = None) -> Dict[str, Any]:
+    """Match one column's values within a scope of states.
+
+    ``scope`` is ``{"mode": "auto"}`` (default: detect the states from the
+    values), ``{"mode": "all"}``, or ``{"mode": "states", "states": [codes]}``.
+    Returns ``{"matches", "scope", "available_states"}``; ``scope`` says
+    which states were used and, for auto, why.
+    """
+    directory = get_lgd_directory()
+    wanted = normalize_scope(scope)
+    detection = None
+    if wanted["mode"] == "states":
+        codes: Optional[List[str]] = wanted["states"]
+    elif wanted["mode"] == "all":
+        codes = None
+    else:
+        unscoped = match_lgd_values(values)
+        detection = detect_states(unscoped)
+        codes = detection["states"]
+    matches = match_lgd_values(values, states=frozenset(codes) if codes else None)
+    matches = resolve_ties(matches)
+    names = _state_names(codes, directory)
+    if codes:
+        label = ", ".join(names)
+        if detection is not None:
+            summary = f"Auto: {label} ({detection['in_scope_votes']} of {detection['votes']} clear matches)"
+        else:
+            summary = label
+    elif detection is not None:
+        summary = (
+            f"Auto: all states (only {detection['votes']} clear match(es))"
+            if detection["votes"] < _AUTO_MIN_VOTES
+            else "Auto: all states (no 1-3 states hold most clear matches)"
+        )
+    else:
+        summary = "All states"
+    resolved = {
+        "mode": wanted["mode"],
+        "states": codes,
+        "state_names": names,
+        "summary": summary,
+    }
+    if detection is not None:
+        resolved["detected"] = {
+            "votes": detection["votes"],
+            "weights": detection["weights"],
+        }
+    return {
+        "matches": matches,
+        "scope": resolved,
+        "available_states": detailed_states(directory),
+    }
