@@ -188,3 +188,13 @@ def test_route_with_scope_reports_it(directory):
     assert set(out) == {"matches", "scope", "available_states", "llm_used"}
     assert out["scope"]["states"] == ["2"]
     assert out["matches"]["Rampur"]["lgd_code"] == "2001"
+
+
+def test_auto_keeps_a_value_that_clearly_sits_outside_the_detected_state(directory):
+    # Alpha holds 80% of the votes; "Bayview" is clearly Beta's district.
+    values = ["Oakwood", "Maple", "Pine", "Cedar", "Riverside", "Hillcrest", "Bayview"]
+    result = match_lgd_column(values)
+    assert result["scope"]["states"] == ["1"]
+    assert result["scope"]["matched_outside"] == ["Bayview"]
+    assert result["scope"]["summary"].endswith("1 value(s) matched in their own state")
+    assert result["matches"]["Bayview"]["lgd_code"] == "21"

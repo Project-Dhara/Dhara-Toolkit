@@ -318,6 +318,20 @@ def match_lgd_values(
             packed = directory.search(value, states=states)
             steward = _steward_match(packed)
         if steward:
+            if (
+                states is None
+                and steward.get("kind") == "partial name"
+                and steward.get("entity_type") in _WEAK_VOTE_TYPES
+                and steward.get("auto_fill")
+            ):
+                # Across every state a partial hit on a village or ward name
+                # is too loose to fill ("Chennai" -> village "Chennaithodi").
+                steward.update(
+                    auto_fill=False,
+                    needs_manual_review=True,
+                    confidence="medium",
+                    review_reason="partial match on a village/ward name across all states",
+                )
             out[value] = steward
     return out
 
@@ -372,31 +386,37 @@ def _state_vote(match: Dict[str, Any]) -> Optional[tuple]:
     ]
     if not candidates or len(match.get("candidates") or []) >= _CANDIDATE_CAP:
         return None
-    states = {c.get("state_code") for c in candidates}
+    # A district, sub-district or town outweighs same-named villages
+    # elsewhere ("Agra" is also a village in West Bengal): when there are
+    # such candidates, only they decide the state.
+    strong = [c for c in candidates if c.get("entity_type") not in _WEAK_VOTE_TYPES]
+    states = {c.get("state_code") for c in (strong or candidates)}
     if len(states) != 1 or None in states:
         return None
-    weak = all(c.get("entity_type") in _WEAK_VOTE_TYPES for c in candidates)
-    return next(iter(states)), (0.5 if weak else 1.0)
+    return next(iter(states)), (1.0 if strong else 0.5)
 
 
 def detect_states(matches: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
     """Which states a column's values are in, from where they clearly match.
 
     Deterministic counting, no model: each value that matches by code or
-    exact/normalized name in exactly one state votes for it (village- or
-    ward-only hits count half). With at least 3 votes, one state with 80% of
+    exact/normalized name in exactly one state votes for it. Candidates above
+    village/ward level decide that state when there are any (a vote of 1);
+    otherwise the village/ward candidates do (a vote of 1/2). With at least 3 votes, one state with 80% of
     the weight, or up to 3 states that together have 80%, become the scope;
     otherwise all states.
     """
     weights: Dict[str, float] = {}
     votes = 0
-    for match in matches.values():
+    by_value: Dict[str, str] = {}
+    for value, match in matches.items():
         vote = _state_vote(match)
         if vote is None:
             continue
         code, weight = vote
         weights[code] = weights.get(code, 0.0) + weight
         votes += 1
+        by_value[value] = code
     total = sum(weights.values())
     ranked = sorted(weights.items(), key=lambda kv: (-kv[1], int(kv[0])))
     chosen: Optional[List[str]] = None
@@ -415,22 +435,45 @@ def detect_states(matches: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
         "in_scope_votes": sum(1 for m in matches.values()
                               if (v := _state_vote(m)) and chosen and v[0] in chosen),
         "weights": {code: round(w, 2) for code, w in ranked},
+        "by_value": by_value,
     }
 
 
 def _dominant_type(matches: Dict[str, Dict[str, Any]]) -> Optional[str]:
+    """The entity type most of a column's clearly matched values can be.
+
+    Counts, per value matched by code or exact/normalized name, each entity
+    type among its candidates once. A district column of Karnataka names
+    counts "district" for every value even though most are also
+    sub-districts and towns. The top type must cover 60% of those values
+    (at least 3). A tie settles nothing, except that "district" wins one:
+    a district's headquarters sub-district (and often its town) carries the
+    district's name, so a district column always ties with those.
+    """
     counts: Dict[str, int] = {}
+    clear = 0
     for match in matches.values():
-        if match.get("ambiguous") or match.get("kind") not in _CLEAR_KINDS:
+        if match.get("kind") not in _CLEAR_KINDS:
             continue
-        etype = str(match.get("entity_type") or "")
-        if etype:
+        types = {
+            str(c.get("entity_type") or "") for c in (match.get("candidates") or [])
+        } or {str(match.get("entity_type") or "")}
+        types.discard("")
+        if not types:
+            continue
+        clear += 1
+        for etype in types:
             counts[etype] = counts.get(etype, 0) + 1
     if not counts:
         return None
-    etype, n = max(counts.items(), key=lambda kv: (kv[1], kv[0]))
-    if n >= _TYPE_MIN_HITS and n >= _TYPE_SHARE * sum(counts.values()):
-        return etype
+    n = max(counts.values())
+    top = sorted(etype for etype, count in counts.items() if count == n)
+    if len(top) > 1:
+        if "district" not in top:
+            return None
+        top = ["district"]
+    if n >= _TYPE_MIN_HITS and n >= _TYPE_SHARE * clear:
+        return top[0]
     return None
 
 
@@ -513,6 +556,15 @@ def match_lgd_column(values: List[Any], scope: Any = None) -> Dict[str, Any]:
         detection = detect_states(unscoped)
         codes = detection["states"]
     matches = match_lgd_values(values, states=frozenset(codes) if codes else None)
+    outside: List[str] = []
+    if detection is not None and codes:
+        # A value that clearly sits in a state outside the detected scope
+        # keeps its own match rather than being forced into the scope
+        # ("Allahabad" in a mostly Haryana column is not a Haryana village).
+        for value, state in detection["by_value"].items():
+            if state not in codes and value in unscoped:
+                matches[value] = unscoped[value]
+                outside.append(value)
     matches = resolve_ties(matches)
     names = _state_names(codes, directory)
     if codes:
@@ -540,6 +592,9 @@ def match_lgd_column(values: List[Any], scope: Any = None) -> Dict[str, Any]:
             "votes": detection["votes"],
             "weights": detection["weights"],
         }
+        if outside:
+            resolved["matched_outside"] = outside
+            resolved["summary"] += f"; {len(outside)} value(s) matched in their own state"
     return {
         "matches": matches,
         "scope": resolved,

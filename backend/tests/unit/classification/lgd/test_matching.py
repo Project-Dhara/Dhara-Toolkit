@@ -113,7 +113,11 @@ def test_misspelled_state_names_fuzzy_match_unique_lgd_codes():
         "Uttaranchal": ("5", "Uttarakhand"),
         "NCT of Delhi": ("7", "Delhi"),
     }
-    matches = match_lgd_values(list(cases))
+    # A column of state names (with every state's villages loaded, "Bihar"
+    # or "Maharastra" alone also match villages; the column settles it).
+    from app.services.classification.lgd_matching import match_lgd_column
+
+    matches = match_lgd_column(list(cases), {"mode": "all"})["matches"]
     for raw, (code, title) in cases.items():
         assert raw in matches, raw
         m = matches[raw]
@@ -136,8 +140,9 @@ def test_all_states_merged_without_duplicate_delhi():
         if e.get("entity_type") == "state" and str(e.get("lgd_code") or "") == "7"
     ]
     assert len(state_delhi) == 1
-    # Other states from hierarchy_all_states.json are searchable.
-    matches = match_lgd_values(["Bihar", "Maharashtra"])
+    # Other states from states_index.json are searchable, and State/UT
+    # nodes stay in scope whatever states are chosen.
+    matches = match_lgd_values(["Bihar", "Maharashtra"], states=frozenset({"7"}))
     assert matches["Bihar"]["code"] == "10"
     assert matches["Bihar"]["entity_type"] == "state"
     assert matches["Maharashtra"]["entity_type"] == "state"

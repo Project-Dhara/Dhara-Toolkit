@@ -686,53 +686,6 @@
   "Ward No. 4",
   "Wazir Pur"
  ],
- "probes": {
-  "aggregates": {
-   "lgd_eligible": 2,
-   "lgd_hits": 2,
-   "lgd_matchable": true
-  },
-  "common_words": {
-   "lgd_eligible": 5,
-   "lgd_hits": 2,
-   "lgd_matchable": true
-  },
-  "delhi_districts": {
-   "lgd_eligible": 6,
-   "lgd_hits": 6,
-   "lgd_matchable": true
-  },
-  "disease": {
-   "lgd_eligible": 3,
-   "lgd_hits": 0,
-   "lgd_matchable": false
-  },
-  "sex": {
-   "lgd_eligible": 2,
-   "lgd_hits": 0,
-   "lgd_matchable": false
-  },
-  "states": {
-   "lgd_eligible": 4,
-   "lgd_hits": 4,
-   "lgd_matchable": true
-  },
-  "states_misspelled": {
-   "lgd_eligible": 5,
-   "lgd_hits": 5,
-   "lgd_matchable": true
-  },
-  "two_places_of_ten": {
-   "lgd_eligible": 10,
-   "lgd_hits": 2,
-   "lgd_matchable": false
-  },
-  "vehicle": {
-   "lgd_eligible": 3,
-   "lgd_hits": 0,
-   "lgd_matchable": false
-  }
- },
  "singles": {
   "0": {
    "ambiguous": true,
@@ -3141,7 +3094,7 @@
    "code": "21",
    "entity_type": "state",
    "hierarchy": null,
-   "kind": "fuzzy name",
+   "kind": "exact name",
    "title": "Odisha"
   },
   "Others": null,
@@ -3400,7 +3353,7 @@
    "code": "34",
    "entity_type": "state",
    "hierarchy": null,
-   "kind": "fuzzy name",
+   "kind": "exact name",
    "title": "Puducherry"
   },
   "Pooth Khurd": {
@@ -4355,7 +4308,7 @@
    "code": "5",
    "entity_type": "state",
    "hierarchy": null,
-   "kind": "fuzzy name",
+   "kind": "exact name",
    "title": "Uttarakhand"
   },
   "Uttrakhand": {

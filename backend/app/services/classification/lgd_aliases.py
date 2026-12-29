@@ -61,6 +61,38 @@ EXTRA_LGD_ALIAS_RULES: Sequence[Tuple[str, NamePredicate]] = (
     ("S.D.M.C", _exact("South Delhi Municipal Corporation")),
     ("SDMC", _exact("South Delhi Municipal Corporation")),
     ("N.D.M.C", _exact("North Delhi Municipal Corporation")),
+    # Former names of States/UTs.
+    ("Uttaranchal", _exact("Uttarakhand")),
+    ("Orissa", _exact("Odisha")),
+    ("Pondicherry", _exact("Puducherry")),
+    # Former names of renamed districts (LGD lists only the current name).
+    # Each attaches to every record carrying the current name, so "Mysore"
+    # is as ambiguous as "Mysuru" (district, sub-district, city) and the
+    # column decides. Split districts attach to each part.
+    ("Bangalore", _exact("Bengaluru Urban")),
+    ("Bangalore Urban", _exact("Bengaluru Urban")),
+    ("Bangalore Rural", _exact("Bengaluru Rural")),
+    ("Mysore", _exact("Mysuru")),
+    ("Belgaum", _exact("Belagavi")),
+    ("Gulbarga", _exact("Kalaburagi")),
+    ("Bijapur", _exact("Vijayapura")),
+    ("Shimoga", _exact("Shivamogga")),
+    ("Tumkur", _exact("Tumakuru")),
+    ("Bellary", _exact("Ballari")),
+    ("Chikmagalur", _exact("Chikkamagaluru")),
+    ("Mangalore", _exact("Mangaluru")),
+    ("Gurgaon", _exact("Gurugram")),
+    ("Mewat", _exact("Nuh")),
+    ("Allahabad", _exact("Prayagraj")),
+    ("Faizabad", _exact("Ayodhya")),
+    ("Sant Ravidas Nagar", _exact("Bhadohi")),
+    ("Kanshiram Nagar", _exact("Kasganj")),
+    ("Calcutta", _exact("Kolkata")),
+    ("Burdwan", _exact("Purba Bardhaman", "Paschim Bardhaman")),
+    ("Bardhaman", _exact("Purba Bardhaman", "Paschim Bardhaman")),
+    ("Midnapore", _exact("Purba Medinipur", "Paschim Medinipur")),
+    ("Medinipur", _exact("Purba Medinipur", "Paschim Medinipur")),
+    ("Hugli", _exact("Hooghly")),
 )
 
 # ---------------------------------------------------------------------------

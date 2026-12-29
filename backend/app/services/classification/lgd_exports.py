@@ -427,6 +427,9 @@ def _add_village_panchayats(state: dict, exports: list[LgdExport] | None, notes:
         notes.append(f"{without} village(s) have no gram panchayat (urban or unmapped)")
 
 
+_BARE_WARD_RE = re.compile(r"^\s*(ward)?\s*(no\.?|number)?\s*[-.:]?\s*\d*\s*$", re.IGNORECASE)
+
+
 def _urban_local_bodies(
     state: dict,
     bodies: list[LgdExport] | None,
@@ -484,6 +487,7 @@ def _urban_local_bodies(
             "wards": [],
         }
     seen_wards: set[str] = set()
+    qualified = 0
     for rec in (wards[0].records() if wards else []):
         body = _code(rec.get("localbodycode", ""))
         ward = _code(rec.get("wardcode", ""))
@@ -495,6 +499,14 @@ def _urban_local_bodies(
             raise LgdBuildError(f"{wards[0].source}: ward {ward} appears twice")
         seen_wards.add(ward)
         lb = out[body]
+        listed = _text(rec.get("wardname", ""))
+        name = listed
+        if _BARE_WARD_RE.match(listed):
+            # "Ward No. 1" alone names nothing: UP lists it under 143 bodies.
+            # Name it the way LGD names wards elsewhere ("Mapusa (M Cl) -
+            # Ward No.7") and keep the listed form, unsearched, beside it.
+            name = f"{lb['local_body_name_english']} - {listed or 'Ward'}"
+            qualified += 1
         # Ward numbers are left out on purpose: they are bare numbers ("7")
         # and the ward name already carries them ("Mapusa (M Cl) - Ward No.7").
         lb["wards"].append(
@@ -502,7 +514,8 @@ def _urban_local_bodies(
                 "entity_type": "ward",
                 "local_body_lgd_code": body,
                 "ward_code": ward,
-                "ward_name_english": _text(rec.get("wardname", "")),
+                "ward_name_english": name,
+                **({"listed_as": listed} if name != listed else {}),
                 "hierarchy": (
                     f"{lb['local_body_name_english']}({lb['local_body_type'] or 'Local Body'})"
                     f" / {state_name}(State)"
@@ -512,6 +525,11 @@ def _urban_local_bodies(
                     "state": state_name,
                 },
             }
+        )
+    if qualified:
+        notes.append(
+            f"{qualified} ward(s) are listed by number only (\"Ward No. 1\"); named "
+            "\"<local body> - <listed name>\" so they can be told apart"
         )
     for lb in out.values():
         lb["wards"].sort(key=lambda w: int(w["ward_code"]))

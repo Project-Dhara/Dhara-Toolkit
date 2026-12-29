@@ -91,4 +91,6 @@ def test_gram_panchayats_add_no_names_or_codes():
 def test_goa_census_codes_are_searchable():
     directory = get_lgd_directory()
     assert [r["name_english"] for r in directory.by_code("585")] == ["North Goa"]
-    assert [r["name_english"] for r in directory.by_code("00018800")] == ["Tivrem"]
+    # 2001 census codes repeat across states; within Goa this one is Tivrem.
+    in_goa = [r for r in directory.by_code("00018800") if r.get("state_code") == "30"]
+    assert [r["name_english"] for r in in_goa] == ["Tivrem"]

@@ -242,6 +242,20 @@ def test_urban_local_bodies_and_wards_become_entities():
     assert not any("shifted" in n for n in notes)
 
 
+def test_wards_listed_by_number_only_are_named_with_their_body():
+    bare = wards()
+    bare.rows[0][5] = "Ward No. 1"
+    bare.rows[1][5] = "ward"
+    data, notes = build_state_from_exports([villages(), ulbs(), bare])
+    first, second = data["local_governments"]["urban"]["municipalities_and_corporations"][0]["wards"]
+    assert first["ward_name_english"] == "Margao - Ward No. 1"
+    assert first["listed_as"] == "Ward No. 1"
+    assert second["ward_name_english"] == "Margao - ward"
+    assert any("2 ward(s) are listed by number only" in n for n in notes)
+    named = build_state_from_exports([villages(), ulbs(), wards()])[0]
+    assert "listed_as" not in named["local_governments"]["urban"]["municipalities_and_corporations"][0]["wards"][0]
+
+
 def test_shifted_urban_census_columns_are_kept_without_a_year():
     data, notes = build_state_from_exports([villages(), ulbs(c01="803249", c11="5")])
     margao = data["local_governments"]["urban"]["municipalities_and_corporations"][0]
