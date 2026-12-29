@@ -21,3 +21,9 @@ test('Required follows settings, and NMDS 2.0 mandatory items are always Yes', (
   assert.equal(required('Coherence'), 'No')
   assert.equal(required('Contact'), '') // section header
 })
+
+test('filled download carries the entered details', () => {
+  const rows = nmdsTemplateRows({}, { 'Data description': 'Annual SDP estimates' })
+  assert.equal(rows.find((r) => r[1] === 'Data description')[2], 'Annual SDP estimates')
+  assert.equal(rows.find((r) => r[1] === 'Coherence')[2], '')
+})

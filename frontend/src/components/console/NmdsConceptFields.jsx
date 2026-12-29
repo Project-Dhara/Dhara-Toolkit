@@ -7,15 +7,16 @@ import { getNmdsRequiredFields, getSdgRequiredFields } from '../../lib/settingsC
 import Button from '../ui/Button'
 import { REQUIRED_EMPTY_INPUT_CLASS } from './MetadataSheetGrid'
 
-// Builds the blank NMDS template in the browser and downloads it. The
-// layout is what "Auto-fill from file" parses, so a filled copy uploads back.
-async function downloadNmdsTemplate() {
+// Builds the NMDS sheet in the browser and downloads it: blank when no
+// fields are passed, otherwise with the values filled in so far. The layout
+// is what "Auto-fill from file" parses, so either file uploads back.
+async function downloadNmdsSheet(filename, fields = {}) {
   const XLSX = await import('xlsx')
-  const ws = XLSX.utils.aoa_to_sheet(nmdsTemplateRows(getNmdsRequiredFields()))
+  const ws = XLSX.utils.aoa_to_sheet(nmdsTemplateRows(getNmdsRequiredFields(), fields))
   ws['!cols'] = [{ wch: 8 }, { wch: 44 }, { wch: 80 }, { wch: 10 }]
   const wb = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(wb, ws, NMDS_TEMPLATE_SHEET)
-  XLSX.writeFile(wb, 'DHARA_NMDS_template.xlsx')
+  XLSX.writeFile(wb, filename)
 }
 
 function GrowingTextarea({ value, onChange, placeholder, missing }) {
@@ -194,11 +195,22 @@ export default function NmdsConceptFields({
                 <Button
                   variant="secondary"
                   size="sm"
-                  onClick={downloadNmdsTemplate}
+                  onClick={() => downloadNmdsSheet('DHARA_NMDS_template.xlsx')}
                   className="inline-flex w-fit items-center gap-1.5"
                 >
                   <Download className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
                   Download blank template
+                </Button>
+              )}
+              {isNmds && filledCount > 0 && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => downloadNmdsSheet('DHARA_NMDS_filled.xlsx', fields)}
+                  className="inline-flex w-fit items-center gap-1.5"
+                >
+                  <Download className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
+                  Download filled data
                 </Button>
               )}
             </div>

@@ -153,10 +153,11 @@ export function nmdsFieldsToList(fields) {
 export const NMDS_TEMPLATE_SHEET = 'nmds_concept_meta_data'
 export const NMDS_TEMPLATE_HEADERS = ['Item No', 'Concept Name', 'Details (Summary)', 'Required']
 
-// Rows for the blank NMDS template: a header row, then every section and
-// concept in form order with an empty Details cell. `required` is the
-// {concept: boolean} map from Settings; mandatory NMDS 2.0 items are always Yes.
-export function nmdsTemplateRows(required = {}) {
+// Rows for the NMDS sheet: a header row, then every section and concept in
+// form order. Details come from `fields` ({concept: details}); leave it out
+// for the blank template. `required` is the {concept: boolean} map from
+// Settings; mandatory NMDS 2.0 items are always Yes.
+export function nmdsTemplateRows(required = {}, fields = {}) {
   const rows = [NMDS_TEMPLATE_HEADERS]
   for (const row of NMDS_CONCEPT_TEMPLATE) {
     if (row.section) {
@@ -164,7 +165,7 @@ export function nmdsTemplateRows(required = {}) {
       continue
     }
     const isRequired = isNmdsMandatoryItem(row.item_no) || Boolean(required?.[row.concept])
-    rows.push([row.item_no, row.concept, '', isRequired ? 'Yes' : 'No'])
+    rows.push([row.item_no, row.concept, String(fields?.[row.concept] ?? ''), isRequired ? 'Yes' : 'No'])
   }
   return rows
 }
