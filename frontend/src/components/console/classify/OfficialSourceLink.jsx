@@ -21,3 +21,26 @@ export default function OfficialSourceLink({ source }) {
     </a>
   )
 }
+
+/**
+ * One line naming who publishes a code list and which version Dhara uses (#115):
+ * "Source: <publisher> · <version>". Nothing for uploaded lists.
+ */
+export function OfficialSourceNote({ source, className = '' }) {
+  if (!source?.href) return null
+  return (
+    <span className={className}>
+      Source:{' '}
+      <a
+        className="text-teal underline-offset-2 hover:underline"
+        href={source.href}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {source.publisher || source.label}
+      </a>
+      {source.version ? ` · ${source.version}` : ''}
+    </span>
+  )
+}

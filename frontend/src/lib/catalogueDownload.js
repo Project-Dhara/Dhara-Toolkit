@@ -61,7 +61,7 @@ function filenameFromResponse(res, title, id) {
 export async function downloadCatalogueGroupZip(metadataId, title = '') {
   const id = String(metadataId || '').trim()
   if (!id) {
-    throw new Error('No published release id to download')
+    throw new Error('No finalised release id to download')
   }
   const res = await fetch(
     `/api/catalogue/groups/${encodeURIComponent(id)}/download`,
@@ -87,7 +87,7 @@ export async function downloadCatalogueGroupsZip(metadataIds, title = '') {
     .filter(Boolean)
   const unique = [...new Set(ids)]
   if (!unique.length) {
-    throw new Error('No published release ids to download')
+    throw new Error('No finalised release ids to download')
   }
   if (unique.length === 1) {
     return downloadCatalogueGroupZip(unique[0], title)

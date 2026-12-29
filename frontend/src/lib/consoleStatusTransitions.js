@@ -39,11 +39,11 @@ export const STATUS_TRANSITIONS = {
     ],
   },
   classifyToPublish: {
-    title: 'Preparing publication',
-    subtitle: 'Finalising classifications and opening publish.',
+    title: 'Finalising release',
+    subtitle: 'Saving classifications and opening the final step.',
     steps: [
       { key: 'save', label: 'Saving classifications and code maps' },
-      { key: 'open', label: 'Opening publication' },
+      { key: 'open', label: 'Opening the final step' },
     ],
   },
 }

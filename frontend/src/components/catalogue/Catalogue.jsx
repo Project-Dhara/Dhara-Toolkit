@@ -350,14 +350,14 @@ export default function Catalogue() {
                     `${d.table_count ?? (d.tables || []).length} table${(d.table_count ?? (d.tables || []).length) === 1 ? '' : 's'}`,
                     d.geo,
                     d.freq,
-                  ].filter((x) => !isEmptyMeta(x)).join(' · ') || 'Published release'}
+                  ].filter((x) => !isEmptyMeta(x)).join(' · ') || 'Finalised release'}
                 </div>
               </div>
             ))}
             {!error && !loading && list.length === 0 && (
               <div className="rounded-[10px] border border-dashed border-line bg-white p-5 text-sm text-[#8E9398]">
                 {groups.length === 0
-                  ? 'No published releases yet. Finish classification and continue to publish.'
+                  ? 'No finalised releases yet. Finish classification and continue to finalise.'
                   : 'Nothing matches that search.'}
               </div>
             )}
@@ -550,7 +550,7 @@ export default function Catalogue() {
                     copied={copied}
                     copyLabel="api"
                     onCopy={() => copy('api', apiUrl)}
-                    hint="List tables that belong to this published group."
+                    hint="List tables that belong to this finalised group."
                   >
                     <div className={`${tagListClass} pt-0`}>
                       <span className={tagChipClass}>GET</span>

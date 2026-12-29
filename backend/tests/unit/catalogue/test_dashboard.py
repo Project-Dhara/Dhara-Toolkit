@@ -194,3 +194,23 @@ def test_dashboard_keeps_child_whose_batch_is_gone(monkeypatch):
         _summary("orphan", "a.xlsx", parent_batch_id="deleted-batch"),
     ])
     assert [r["job_id"] for r in out["rows"]] == ["orphan"]
+
+
+def test_dashboard_stat_cards_add_up_to_uploads(monkeypatch):
+    # #127: failed uploads counted in Uploads but had no card of their own.
+    out = _dashboard_with(
+        monkeypatch,
+        [
+            _summary("ok", "a.pdf", pipeline_step=5, grouping_status="saved"),
+            _summary("pub", "b.pdf", pipeline_step=7, grouping_status="saved"),
+            _summary("err", "c.pdf", status="error", message="boom"),
+            _summary("empty", "d.pdf", extracted_table_count=0),
+        ],
+        published_job_ids={"pub"},
+    )
+    stats = out["stats"]
+    assert stats["datasets"] == 4
+    assert stats["failed"] == 2
+    assert stats["published"] == 1
+    assert stats["awaiting_review"] == 1
+    assert stats["awaiting_review"] + stats["published"] + stats["failed"] == stats["datasets"]

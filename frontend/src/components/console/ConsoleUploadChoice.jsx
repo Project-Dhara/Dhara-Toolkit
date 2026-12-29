@@ -38,11 +38,11 @@ export function stepInfoFor(step) {
     {
       title: 'Harmonisation',
       purpose: 'Verify clubbed values across related tables.',
-      next: 'Next: publish this release.',
+      next: 'Next: finalise this release.',
     },
     {
-      title: 'Publish this release',
-      purpose: 'Register the API and MCP endpoints for this release.',
+      title: 'Finalise this release',
+      purpose: 'Save the harmonised release to your catalogue and register its API and MCP endpoints. Nothing is shared outside the toolkit.',
       next: null,
     },
   ][step]

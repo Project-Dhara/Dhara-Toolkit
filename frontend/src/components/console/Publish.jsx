@@ -19,6 +19,14 @@ const PUBLISH_STEPS = [
 
 const MCP_TOOLS = ['search_datasets', 'get_table', 'get_metadata']
 
+/** #195: officers read "publish" as the data leaving the system. Say where it stays. */
+function dataStaysNote() {
+  const desktop = typeof window !== 'undefined' && window.dharaDesktop?.isDesktop
+  return desktop
+    ? 'Your data stays on this machine. Nothing is shared or sent anywhere unless you choose to.'
+    : "Your data stays in this toolkit's catalogue. Nothing is made public or sent anywhere unless you choose to."
+}
+
 export default function Publish({
   datasetLabel,
   metadataId,
@@ -108,7 +116,7 @@ export default function Publish({
             <Check className="h-6 w-6" strokeWidth={2.5} aria-hidden />
           </div>
         </div>
-        <div className="font-display text-[24px] font-medium text-ink">Publishing to the catalogue…</div>
+        <div className="font-display text-[24px] font-medium text-ink">Saving to your catalogue…</div>
         <div className="text-[15px] text-ink-soft">Almost there — this only takes a moment.</div>
         <div className="flex min-w-[320px] flex-col gap-2.5">
           {PUBLISH_STEPS.map((label, i) => (
@@ -129,7 +137,8 @@ export default function Publish({
       <div className="flex items-center justify-between gap-5 rounded-[10px] bg-sage px-[22px] py-[18px]">
         <div>
           <div className="text-xs font-semibold uppercase tracking-wide text-[#4a5f3c]">{datasetLabel}</div>
-          <div className="text-[19px] font-semibold text-[#3d5230]">Published to the catalogue</div>
+          <div className="text-[19px] font-semibold text-[#3d5230]">Saved to your catalogue</div>
+          <div className="mt-0.5 text-[13px] text-[#4a5f3c]">{dataStaysNote()}</div>
         </div>
         <div className="flex flex-none flex-wrap items-center gap-2">
           <button
@@ -162,7 +171,7 @@ export default function Publish({
             API endpoint
           </div>
           <div className="text-sm leading-relaxed text-ink-soft">
-            List tables in this published group as JSON.
+            List tables in this finalised group as JSON.
           </div>
           <div className="flex items-center gap-2">
             <div className="min-w-0 flex-1 truncate rounded-md border border-line bg-[#F7F3EA] px-2.5 py-2.5 text-[11.5px] text-ink">

@@ -30,6 +30,8 @@ import { isNmdsMandatoryItem, NMDS_TOPICS } from '../lib/nmdsConcepts'
 import { withAuthHeaders } from '../lib/auth'
 import FileUpload from './FileUpload'
 import GemmaTermsDialog from './GemmaTermsDialog'
+import { CLASSIFICATION_TEMPLATE_URL } from '../lib/classificationSources'
+import { officialClassificationSource } from '../lib/classifyColumns'
 
 const PROVIDERS = [
   { value: 'openai', label: 'OpenAI' },
@@ -630,6 +632,26 @@ function defaultNameFromFile(file) {
 // LLM provider/key + user info. API key is loaded decrypted from Postgres via
 // GET /api/llm-key (AppContext); classification standards also in Postgres.
 const VALID_TABS = new Set(CONFIG_TABS.map((t) => t.key))
+
+/** Official source of a bundled code list (#121); nothing for uploads. */
+function StandardSource({ standard }) {
+  const src = officialClassificationSource({ name: standard?.kind === 'lgd' ? 'LGD codes' : standard?.name })
+  if (!src) return null
+  return (
+    <div className="text-[12.5px] text-ink-muted">
+      Source:{' '}
+      <a
+        className="text-teal underline-offset-2 hover:underline"
+        href={src.href}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {src.publisher || src.label}
+      </a>
+      {src.version ? ` · ${src.version}` : ''}
+    </div>
+  )
+}
 
 export default function Settings({
   settings,
@@ -1677,8 +1699,15 @@ export default function Settings({
           <>
             <div className="-mt-2.5 text-sm text-ink-soft">
               NCO 2015, NIC 2008, NIC 2025, and LGD codes are all pre-configured from the backend.
-              In Classify, pick which standard to use per column when suggesting codes. You can
-              still upload more CSVs below.
+              In Classify, pick which standard to use per column when suggesting codes.
+              You can add support for more classification codes by uploading them as a CSV file
+              (<a
+                className="font-semibold text-teal underline-offset-2 hover:underline"
+                href={CLASSIFICATION_TEMPLATE_URL}
+                download
+              >
+                download the template
+              </a>).
             </div>
 
             <div className="flex flex-col overflow-hidden rounded-lg border border-line bg-white">
@@ -1739,6 +1768,7 @@ export default function Settings({
                           ? ` · ${s.original_filename}`
                           : ''}
                       </div>
+                      {bundled && <StandardSource standard={s} />}
                     </div>
                     {!bundled && (
                       <button
@@ -1772,6 +1802,7 @@ export default function Settings({
                       Pre-configured — available in Classify.
                       {s.row_count != null ? ` ${(s.row_count ?? 0).toLocaleString()} codes` : ''}
                     </div>
+                    <StandardSource standard={s} />
                   </div>
                 </div>
               ))}
@@ -1809,7 +1840,7 @@ export default function Settings({
                     accept=".csv,text/csv"
                     extensionRegex={/\.csv$/i}
                     label="Drop your file here"
-                    hint="CSV — drag and drop or browse"
+                    hint="CSV with a Code and a Title column — see the template above"
                     selectedName={pendingFile?.name}
                     loading={standardsBusy}
                     onUpload={(file) => {

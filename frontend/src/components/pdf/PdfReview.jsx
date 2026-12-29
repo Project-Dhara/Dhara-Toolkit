@@ -1089,7 +1089,7 @@ export default function PdfReview({ jobId, filename, onDone }) {
       .filter((id) => (filterCounts[id] ?? 0) > 0)
       .map((id) => ({
         id,
-        label: id === 'needs_review' ? 'Review needed' : 'No issues found',
+        label: id === 'needs_review' ? 'Check recommended' : 'Looks fine',
       })),
     ...(filterCounts.reviewed > 0 ? [{ id: 'reviewed', label: 'Reviewed' }] : []),
     // DEV-ONLY: isolate tables that went through the LLM classification

@@ -193,7 +193,7 @@ Stack: **Next.js 14** App Router, React, Tailwind. Authenticated routes live und
 |------------|------------------|
 | `/login` | JWT session |
 | `/dashboard` | Workspace summary |
-| `/console/*` | Files → Preview → Grouping → Metadata → Classify → Publish |
+| `/console/*` | Files → Preview → Grouping → Metadata → Classify → Finalise |
 | `/catalogue` | Published dataset browser |
 | `/settings` | Configuration modules and LLM |
 

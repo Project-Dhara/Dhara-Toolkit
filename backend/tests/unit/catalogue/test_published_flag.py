@@ -300,7 +300,7 @@ def test_dashboard_dedupes_catalogue_row_when_job_covers_metadata(monkeypatch):
                 "status_key": "published",
                 "product": "—",
                 "readiness_pct": 100,
-                "status": "Published",
+                "status": "Finalised",
                 "action": "View",
                 "href": "/catalogue",
             }

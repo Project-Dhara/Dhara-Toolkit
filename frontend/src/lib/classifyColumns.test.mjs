@@ -230,5 +230,12 @@ assert.equal(officialClassificationSource({ name: 'NCO 2015' })?.key, 'nco_2015'
 assert.equal(officialClassificationSource({ configKey: 'lgd' })?.href, 'https://lgdirectory.gov.in/')
 assert.equal(officialClassificationSource({ configKey: 'custom_list', name: 'NIC 2008' }), null)
 assert.equal(officialClassificationSource({ name: 'My uploaded list' }), null)
+// Every bundled list names its publisher and the version Dhara uses (#115).
+for (const key of ['nic_2008', 'nic_2025', 'nco_2015', 'lgd']) {
+  const src = officialClassificationSource({ configKey: key })
+  assert.ok(src.publisher, `${key} has a publisher`)
+  assert.ok(src.version, `${key} has a version`)
+}
+assert.equal(officialClassificationSource({ configKey: 'nic_2025' }).version, '2025 edition')
 
 console.log('classifyColumns.test.mjs: ok')
