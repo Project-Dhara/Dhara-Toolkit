@@ -210,6 +210,8 @@ def _fuzzy(a: str, b: str) -> float:
     if a == b:
         return 1.0
     try:
+        if not probe_knobs.rapidfuzz_enabled():
+            raise ImportError("rapidfuzz scoring is off for NCO/NIC")
         from rapidfuzz import fuzz
         return float(fuzz.WRatio(a, b)) / 100.0
     except Exception:
@@ -485,8 +487,10 @@ def _best_keyword_match(
     if not candidates:
         return None
 
-    # Prefer rapidfuzz over candidate subset when available.
+    # rapidfuzz over the candidate subset, when turned on (probe_knobs).
     try:
+        if not probe_knobs.rapidfuzz_enabled():
+            raise ImportError("rapidfuzz scoring is off for NCO/NIC")
         from rapidfuzz import fuzz, process
         subset = [titles[i] for i in candidates]
         found = process.extractOne(

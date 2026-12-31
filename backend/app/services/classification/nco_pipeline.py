@@ -20,6 +20,8 @@ import re
 from collections import Counter, defaultdict
 from difflib import SequenceMatcher
 
+from app.services.classification import probe_knobs
+
 # Conservative expansions only. Related jobs are not treated as synonyms.
 _ABBREV = {
     "sr": "senior",
@@ -268,6 +270,8 @@ def _fuzzy(a: str, b: str) -> float:
     if a == b:
         return 1.0
     try:
+        if not probe_knobs.rapidfuzz_enabled():
+            raise ImportError("rapidfuzz scoring is off for NCO/NIC")
         from rapidfuzz import fuzz
         return float(fuzz.WRatio(a, b)) / 100.0
     except Exception:
@@ -846,6 +850,8 @@ def _fuzzy_top(index, normalized, k):
     if not titles or not normalized:
         return []
     try:
+        if not probe_knobs.rapidfuzz_enabled():
+            raise ImportError("rapidfuzz scoring is off for NCO/NIC")
         from rapidfuzz import fuzz, process
         found = process.extract(normalized, titles, scorer=fuzz.WRatio, limit=k)
         return [
