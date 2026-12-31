@@ -90,14 +90,30 @@ def _header_looks_numeric_fragment(name: str) -> bool:
     digits = sum(ch.isdigit() for ch in compact)
     return len(compact) <= 6 and digits >= max(2, len(compact) - 1)
 
-def _count_fat_rects_in_bbox(page: Any, bbox: Optional[List[float]]) -> int:
-    """Count bar-like filled rectangles overlapping a candidate bbox."""
+# Shaded header cells sit in the top band of a ruled table; chart bars stand
+# on a shared baseline and reach well below it.
+_HEADER_BAND_FRAC = 0.25
+
+
+def _count_fat_rects_in_bbox(
+    page: Any,
+    bbox: Optional[List[float]],
+    *,
+    skip_header_band: bool = False,
+) -> int:
+    """Count bar-like filled rectangles overlapping a candidate bbox.
+
+    ``skip_header_band`` ignores rects that end within the top quarter of the
+    bbox: shaded header cells (and the highlight boxes behind their text) of
+    a ruled statement table, not bars.
+    """
     if page is None or not bbox or len(bbox) < 4:
         return 0
     try:
         x0, y0, x1, y1 = (float(bbox[0]), float(bbox[1]), float(bbox[2]), float(bbox[3]))
     except (TypeError, ValueError):
         return 0
+    band_y1 = y0 + (y1 - y0) * _HEADER_BAND_FRAC if skip_header_band else None
     fat = 0
     try:
         drawings = page.get_drawings()
@@ -114,6 +130,8 @@ def _count_fat_rects_in_bbox(page: Any, bbox: Optional[List[float]]) -> int:
         except Exception:
             continue
         if rw < 8 or rh < 8:
+            continue
+        if band_y1 is not None and float(r.y1) <= band_y1:
             continue
         aspect = max(rw, rh) / max(min(rw, rh), 1e-6)
         if aspect < 6.0:
@@ -192,9 +210,10 @@ def looks_like_chart_candidate(
         # cells / decorative fills inside real statement tables (Cause of
         # Death, Sl. No., Male/Female, …) create many "fat" rects — keep those
         # when ≥2 text headers are present. Skip drawings entirely in that case.
+        # Shaded header cells are not bars, so the header band is not counted.
         if text_hdr >= 2:
             return False, ""
-        fat = _count_fat_rects_in_bbox(page, bbox)
+        fat = _count_fat_rects_in_bbox(page, bbox, skip_header_band=True)
         if fat >= 8:
             return True, f"dense filled rectangles in region ({fat})"
         return False, ""
