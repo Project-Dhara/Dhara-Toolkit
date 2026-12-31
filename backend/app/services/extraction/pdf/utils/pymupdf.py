@@ -263,6 +263,10 @@ def _candidate_fill_density(cand: Dict[str, Any]) -> float:
     return filled / total
 
 
+# A grid this full is a real cell grid, not rows glued into one cell.
+_GLUED_GRID_MIN_FILL = 0.6
+
+
 def _is_substantially_richer(challenger: Dict[str, Any], incumbent: Dict[str, Any]) -> bool:
     """True when challenger is clearly the full table and incumbent a fragment.
 
@@ -287,6 +291,16 @@ def _is_substantially_richer(challenger: Dict[str, Any], incumbent: Dict[str, An
     if sc[0] > si[0] and sc[1] >= max(si[1] * 2, si[1] + 20):
         return dens_c + 0.02 >= dens_i * 0.9
     if sc[0] == si[0] and sc[1] >= si[1] * 2 + 10:
+        return True
+    # Same table at least as wide, but the incumbent strategy missed the inner
+    # column rules: each row's text is glued into its first cell and the rest
+    # of the grid is empty. The challenger that actually fills the cells wins.
+    if (
+        sc[0] >= si[0]
+        and sc[1] >= si[1]
+        and dens_c >= _GLUED_GRID_MIN_FILL
+        and dens_c >= dens_i * 2
+    ):
         return True
     return False
 
