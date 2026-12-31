@@ -13,7 +13,7 @@ import re
 from typing import Any, Iterable, Optional, Sequence
 
 from app.services.classification.column_match_probe import stratified_sample
-from app.services.classification.lgd_directory import compact_name, normalize_name
+from app.services.classification.lgd_directory import compact_name, normalize_name, strip_list_number
 from app.services.classification.residual_profiles import (
     CLASSIFY_AGGREGATE_LABELS,
     normalize_for_residual,
@@ -183,10 +183,19 @@ def lgd_name_hit(directory: Any, label: str) -> bool:
 
     General fuzzy village/district hits stay excluded so chip keep does not
     degrade. Misspelled state labels can still open Suggest LGD.
+    A label with a list number ("10. Jammu & Kashmir") that misses is tried
+    once more without it, so it counts exactly as the bare name would.
     """
     raw = str(label or "").strip()
     if not raw or directory is None:
         return False
+    if _lgd_name_hit_as_written(directory, raw):
+        return True
+    bare = strip_list_number(raw)
+    return bool(bare) and _lgd_name_hit_as_written(directory, bare)
+
+
+def _lgd_name_hit_as_written(directory: Any, raw: str) -> bool:
     folded = normalize_name(raw)
     lookup = getattr(directory, "lookup", None) or {}
     if folded and lookup.get(folded):

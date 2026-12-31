@@ -275,10 +275,7 @@ def match_lgd_values(
     """
     from app.services.classification.lgd_aliases import ENABLE_STATE_ABBREV_ALIASES
     from app.services.classification.lgd_column_probe import state_abbrev_column_ok
-    from app.services.classification.title_places import (
-        expand_delhi_area_query,
-        is_delhi_area_short_form,
-    )
+    from app.services.classification.lgd_directory import strip_list_number
 
     directory = get_lgd_directory()
     value_list = list(values or [])
@@ -294,46 +291,93 @@ def match_lgd_values(
         seen.add(value)
         if is_aggregate_label(value):
             continue
-
-        if abbrev_ok:
-            abbrev_hits = directory.lookup_state_abbrev(value)
-            if len(abbrev_hits) == 1 and str(
-                abbrev_hits[0].get("entity_type") or ""
-            ) == "state":
-                out[value] = _steward_from_state_abbrev(abbrev_hits[0])
-                continue
-
-        if is_delhi_area_short_form(value):
-            packed_raw = directory.search(value, states=states)
-            district = _prefer_delhi_district(packed_raw)
-            if district:
-                out[value] = district
-                continue
-
-        query = expand_delhi_area_query(value)
-        packed = directory.search(query, states=states)
-        steward = _steward_match(packed)
-        # Fallback: if expanded query missed, try the original token.
-        if not steward and query != value:
-            packed = directory.search(value, states=states)
-            steward = _steward_match(packed)
+        steward = _match_one(directory, value, states, abbrev_ok)
+        if not _fills(steward):
+            # "10. Jammu & Kashmir": the list number defeats the search. Match the
+            # bare name with the same rules and use it when it does better than
+            # the label as written; a label that already fills a code is kept.
+            bare = strip_list_number(value)
+            if bare and not is_aggregate_label(bare):
+                bare_match = _match_one(directory, bare, states, abbrev_ok)
+                if _better(bare_match, steward):
+                    bare_match["matched_as"] = bare
+                    steward = bare_match
         if steward:
-            if (
-                states is None
-                and steward.get("kind") == "partial name"
-                and steward.get("entity_type") in _WEAK_VOTE_TYPES
-                and steward.get("auto_fill")
-            ):
-                # Across every state a partial hit on a village or ward name
-                # is too loose to fill ("Chennai" -> village "Chennaithodi").
-                steward.update(
-                    auto_fill=False,
-                    needs_manual_review=True,
-                    confidence="medium",
-                    review_reason="partial match on a village/ward name across all states",
-                )
             out[value] = steward
     return out
+
+
+# Search kinds from clearest to loosest (Directory.search's cascade order).
+_KIND_RANK = {
+    kind: i for i, kind in enumerate(
+        ("code", "state abbrev", "exact name", "normalized name",
+         "partial name", "fuzzy name", "similar name")
+    )
+}
+
+
+def _fills(match: Optional[Dict[str, Any]]) -> bool:
+    return bool(match and match.get("auto_fill") and not match.get("ambiguous"))
+
+
+def _better(candidate: Optional[Dict[str, Any]], current: Optional[Dict[str, Any]]) -> bool:
+    """True when candidate is a better match than current (which does not fill)."""
+    if not candidate:
+        return False
+    if current is None or _fills(candidate):
+        return True
+    worst = len(_KIND_RANK)
+    return _KIND_RANK.get(candidate.get("kind"), worst) < _KIND_RANK.get(current.get("kind"), worst)
+
+
+def _match_one(
+    directory: Directory,
+    value: str,
+    states: Optional[frozenset],
+    abbrev_ok: bool,
+) -> Optional[Dict[str, Any]]:
+    """One value through the abbrev → Delhi area → search cascade (or None)."""
+    from app.services.classification.title_places import (
+        expand_delhi_area_query,
+        is_delhi_area_short_form,
+    )
+
+    if abbrev_ok:
+        abbrev_hits = directory.lookup_state_abbrev(value)
+        if len(abbrev_hits) == 1 and str(
+            abbrev_hits[0].get("entity_type") or ""
+        ) == "state":
+            return _steward_from_state_abbrev(abbrev_hits[0])
+
+    if is_delhi_area_short_form(value):
+        packed_raw = directory.search(value, states=states)
+        district = _prefer_delhi_district(packed_raw)
+        if district:
+            return district
+
+    query = expand_delhi_area_query(value)
+    packed = directory.search(query, states=states)
+    steward = _steward_match(packed)
+    # Fallback: if expanded query missed, try the original token.
+    if not steward and query != value:
+        packed = directory.search(value, states=states)
+        steward = _steward_match(packed)
+    if (
+        steward
+        and states is None
+        and steward.get("kind") == "partial name"
+        and steward.get("entity_type") in _WEAK_VOTE_TYPES
+        and steward.get("auto_fill")
+    ):
+        # Across every state a partial hit on a village or ward name
+        # is too loose to fill ("Chennai" -> village "Chennaithodi").
+        steward.update(
+            auto_fill=False,
+            needs_manual_review=True,
+            confidence="medium",
+            review_reason="partial match on a village/ward name across all states",
+        )
+    return steward
 
 
 # ---------------------------------------------------------------------------

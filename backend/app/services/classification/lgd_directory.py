@@ -173,6 +173,28 @@ _STATE_QUERY_PREFIX_RE = re.compile(
 )
 
 
+# A list number in front of a place name: "1. Andhra Pradesh", "10) Goa",
+# "(3) Goa", "2 - Bihar". A dash or colon needs a space after it, so codes
+# such as "4-A Block" keep their number.
+_LIST_NUMBER_RE = re.compile(r"^(?:\(\s*\d{1,3}\s*\)\s*|\d{1,3}\s*[.)]\s*|\d{1,3}\s*[-–:]\s+)")
+
+
+def strip_list_number(label: str) -> str | None:
+    """The label without a leading list number, or None when it has none.
+
+    Only strips when a name follows (at least two letters), so "10",
+    "1.5 lakh" and "2011-12" are left alone.
+    """
+    raw = str(label or "").strip()
+    m = _LIST_NUMBER_RE.match(raw)
+    if not m:
+        return None
+    rest = raw[m.end():].strip()
+    if not rest or not rest[0].isalpha() or sum(ch.isalpha() for ch in rest) < 2:
+        return None
+    return rest
+
+
 def strip_parentheticals(name: str) -> str:
     """Remove ``(...)`` qualifiers; used only for matching variants."""
     return normalize_name(PARENTHETICAL_RE.sub(" ", str(name or "")))
