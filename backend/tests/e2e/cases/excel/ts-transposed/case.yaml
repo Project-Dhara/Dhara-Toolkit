@@ -2,7 +2,7 @@ id: ts-transposed
 scenario: excel
 input: TS_Transposed.xlsx
 upload_type: excel
-status: known_fail
+status: smoke
 budget_s: 20
 source: Team functional-testing folder (DHARA Toolkit Functional testing data); synthetic edge case
 expect:
@@ -10,6 +10,12 @@ expect:
   shapes:
   - - 8
     - 7
-reason: 'A transposed record table (fields as rows, people as columns) is split into a 1-row and a 4-row table, and rows are lost. Issue #159.'
+  rows_contain:
+  - [Personal, Age, '39', '47', '46', '35', '40']
+  - [Personal, City, Pune, Delhi, Dubai, Perth, Kochi]
+  - [Work, Years Exp, '4', '7', '8', '2', '14']
+  - [Contact, Email, asha@example.com, bilal@example.com, chen@example.com, dara@example.com, esha@example.com]
 known_issues:
 - 'Team testing verdict (Dec 2026): structure and cell content incorrect.'
+- 'Fixed in issue #159: the table was split where a group label merged down column A (Personal /
+  Work / Contact) covered several rows.'

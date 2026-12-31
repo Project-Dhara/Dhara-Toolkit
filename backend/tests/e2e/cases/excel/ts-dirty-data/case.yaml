@@ -2,7 +2,7 @@ id: ts-dirty-data
 scenario: excel
 input: TS_Dirty Data.xlsx
 upload_type: excel
-status: known_fail
+status: smoke
 budget_s: 20
 source: Team functional-testing folder (DHARA Toolkit Functional testing data); synthetic edge case
 expect:
@@ -12,10 +12,21 @@ expect:
     - Zenith Corp
     - info@zenith.com
     - '500000'
-    - '2025-09-01 00:00:00'
+    - 01-Sep-25
     - zenith.com
     - '0.2'
-reason: 'Values are shifted against their IDs: C001''s details appear on the C002 row and the C001 row
-  is blank (silent data corruption). Issue #158.'
+  - - C003
+    - Pioneer & Sons
+    - accounts@pioneer.in
+    - 2,50,000
+    - 19-Jul-25
+    - pioneer.in
+    - '0.55'
+    - Check credit
 known_issues:
 - Not in the team's testing sheet; found by this suite (Dec 2026).
+- 'Fixed in issue #158: the record rows under the header (text IDs, names and emails with a few
+  values) were folded into a five-row header until the subtotal row. Last Order is shown as Excel
+  shows it (the cells are formatted dd-mmm-yy).'
+- Not checked here; the subtotal row, the duplicated ID and the footer rows stay as they are in the
+  sheet.
