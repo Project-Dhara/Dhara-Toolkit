@@ -792,6 +792,37 @@ def _post_index_data_row(infos: dict, rest: list, i: int) -> bool:
     return serial is not None and serial >= 1
 
 
+def _record_row_after_header(infos: dict, rest: list, i: int, width: int) -> bool:
+    """A text-heavy record row (IDs, names, emails + a few values) under a header row.
+
+    ``_data_like`` needs mostly-numeric rows, so record tables (customer lists, registers)
+    never reach it until a sparse row such as a subtotal, and every record above that row
+    was folded into a deep "header" (TS_Dirty Data, issue #158). Header cells are labels:
+    besides years and column indexes they don't hold values. So once a header row is
+    above, a near-full row with at least two value cells (numbers that are not years, or
+    dates) starts the data.
+    """
+    if i < 1 or width < 3:
+        return False
+    inf = infos[rest[i]]
+    if inf.blank or inf.is_index or inf.is_year or inf.n_anchor < max(3, math.ceil(0.6 * width)):
+        return False
+    if not any(infos[r].n_text >= 2 and infos[r].n_num == 0 for r in rest[:i]):
+        return False
+    values = 0
+    for _, v in inf.anchors:
+        if isinstance(v, (date, datetime)):
+            values += 1
+            continue
+        x = parse_number(v)
+        if x is None:
+            continue
+        if _is_integral(x) and 1900 <= x <= 2100:     # a year label, not a value
+            continue
+        values += 1
+    return values >= 2
+
+
 def _is_title_peel_row(inf: RowInfo, width: int) -> bool:
     """Leading caption row (single or bilingual dual-anchor, no numbers)."""
     if inf.blank or inf.n_num > 0 or inf.is_index or inf.is_year or width < 3:
@@ -836,6 +867,7 @@ def analyze(grid: Grid, r0: int, r1: int, c0: int, c1: int, cfg: Config, fallbac
             _data_like(infos[r], width, cfg)
             or _data_like_ctx(infos, rest, i, cfg)
             or _post_index_data_row(infos, rest, i)
+            or _record_row_after_header(infos, rest, i, width)
         )
     ), None)
     if ds is not None:
@@ -855,7 +887,18 @@ def analyze(grid: Grid, r0: int, r1: int, c0: int, c1: int, cfg: Config, fallbac
     return an
 
 
-def _embedded_split_start(an: Analysis, cfg: Config, width: int) -> Optional[int]:
+def _merge_crosses(grid: Optional[Grid], row: int, c0: int, c1: int) -> bool:
+    """True when a merged cell in columns c0..c1 spans both row-1 and row (a table can't start inside it)."""
+    if grid is None:
+        return False
+    return any(
+        m0 < row <= m1 and mc0 <= c1 and mc1 >= c0 and grid.val[m0][mc0] is not None
+        for m0, mc0, m1, mc1 in grid.merges
+    )
+
+
+def _embedded_split_start(an: Analysis, cfg: Config, width: int,
+                          grid: Optional[Grid] = None, c0: int = 0) -> Optional[int]:
     """Row where a second table starts inside one blank-free band (new, different header)."""
     if an.data_start is None:
         return None
@@ -876,6 +919,10 @@ def _embedded_split_start(an: Analysis, cfg: Config, width: int) -> Optional[int
                     while j >= 0 and infos[nz[j]].n_num == 0:
                         start = nz[j]
                         j -= 1
+                    # A row group merged down the stub column (transposed records, issue #159)
+                    # holds the rows together: never split inside it.
+                    if _merge_crosses(grid, start, c0, c0 + width - 1):
+                        continue
                     return start
     return None
 
@@ -921,12 +968,48 @@ def _band_has_numeric_data(an: Analysis, a: int, b: int, c0: int, c1: int, cfg: 
     return False
 
 
+def _section_label(inf: RowInfo, c0: int, cfg: Config) -> bool:
+    """A short one-cell label in the stub column (e.g. a region name heading a block of rows)."""
+    if inf.n_anchor != 1 or inf.n_num or inf.n_ph or inf.merge_w != 1:
+        return False
+    c, v = inf.anchors[0]
+    t = clean_text(v)
+    return c == c0 and bool(t) and len(t) <= cfg.total_label_max_len and not looks_like_note(t, cfg)
+
+
+def _is_section_block_band(prev: list, nxt: list, cfg: Config) -> bool:
+    """nxt starts with a section label like the ones prev already uses, then data.
+
+    One table split into blocks by blank rows, each block opened by a label row
+    ("North" … "South" …), analyses as one table per block: the later labels look
+    like titles. When the table above already has such a label row in its stub column,
+    a block that opens the same way is a continuation, not a new table (issue #159).
+    """
+    a, b, c0, c1, an = nxt
+    pa, pb, pc0, pc1, pan = prev
+    if (an.data_start is None or an.header_rows or an.index_rows or c0 != pc0
+            or not an.title_rows or len(an.title_rows) > 1):
+        return False
+    if not _section_label(an.infos[an.title_rows[0]], c0, cfg):
+        return False
+    first_body = pan.data_start if not pan.pre_sections else min(pan.pre_sections)
+    return any(
+        _section_label(pan.infos[r], pc0, cfg)
+        for r in range(first_body, pb + 1)
+        if r in pan.infos
+    )
+
+
 def _is_continuation_band(prev: list, nxt: list, cfg: Config) -> bool:
     """True when nxt should be glued under prev (same table, blank-row gap)."""
     a, b, c0, c1, an = nxt
     pa, pb, pc0, pc1, pan = prev
-    if pan.data_start is None or an.title_rows:
+    if pan.data_start is None:
         return False
+    if an.title_rows:
+        if a - pb - 1 > 3 or (c0, c1) != (pc0, pc1):
+            return False
+        return _is_section_block_band(prev, nxt, cfg)
     if a - pb - 1 > 3:
         return False
     overlap = min(c1, pc1) - max(c0, pc0) + 1
@@ -1010,7 +1093,7 @@ def segment_sheet(grid: Grid, cfg: Config) -> list[Block]:
     stack = list(reversed(side))
     while stack:
         a, b, c0, c1, an, inherit = stack.pop()
-        s = _embedded_split_start(an, cfg, c1 - c0 + 1)
+        s = _embedded_split_start(an, cfg, c1 - c0 + 1, grid, c0)
         if s is not None and s > a:
             stack.append([s, b, c0, c1, analyze(grid, s, b, c0, c1, cfg), inherit])
             stack.append([a, s - 1, c0, c1, analyze(grid, a, s - 1, c0, c1, cfg), inherit])
@@ -1426,9 +1509,23 @@ def _num_rows(grid: Grid, rows: list[int], cols: list[int], cfg: Config) -> dict
 
 def _reconcile(row: dict, scope: list[dict], cfg: Config) -> tuple[float, int]:
     """(share of columns where row == sum(scope), number of columns compared)."""
+    sums: dict[int, float] = {}
+    for s in scope:
+        _add_into(sums, s)
+    return _reconcile_sums(row, sums, cfg)
+
+
+def _add_into(sums: dict[int, float], row: dict) -> None:
+    """Add one row's numbers into running column sums (in row order, like ``sum`` over the scope)."""
+    for c, x in row.items():
+        sums[c] = sums.get(c, 0) + x
+
+
+def _reconcile_sums(row: dict, sums: dict[int, float], cfg: Config) -> tuple[float, int]:
+    """Like ``_reconcile`` with the scope's column sums already added up."""
     ok = n = 0
     for c, v in row.items():
-        exp = sum(s.get(c, 0.0) for s in scope)
+        exp = sums.get(c, 0.0)
         if exp == 0 and v == 0:
             continue
         n += 1
@@ -1487,10 +1584,18 @@ def detect_totals(grid: Grid, data_rows: list[int], stub_cols: list[int], num_co
         return clean_text(_cell_value(grid, r, leaf_col)) if leaf_col is not None else None
 
     def frac(r: int, scope: list[int]) -> float:
+        if scope is since_prev:
+            return _reconcile_sums(nums[r], since_sums, cfg)[0]
+        if scope is all_rows:
+            return _reconcile_sums(nums[r], all_sums, cfg)[0]
         return _reconcile(nums[r], [nums[x] for x in scope], cfg)[0]
 
+    # Running column sums of since_prev / all_rows: re-adding every row above for each row
+    # made this quadratic in the number of rows (250k-row sheets never finished, issue #157).
     since_prev: list[int] = []        # ordinary rows since the previous confident total
     all_rows: list[int] = []          # all ordinary rows so far
+    since_sums: dict[int, float] = {}
+    all_sums: dict[int, float] = {}
     run: list[int] = []               # consecutive confident totals directly above
     conf: list[tuple[int, bool, bool, bool]] = []
     poss: dict[int, str] = {}
@@ -1499,11 +1604,13 @@ def detect_totals(grid: Grid, data_rows: list[int], stub_cols: list[int], num_co
         lab, fm = own_label_hit(r), formula_ev(r)
         by_sum = False
         if not (lab or fm) and len(since_prev) >= 2 and len(nums[r]) >= 2:
-            fr, n = _reconcile(nums[r], [nums[x] for x in since_prev], cfg)
+            fr, n = _reconcile_sums(nums[r], since_sums, cfg)
             by_sum = n >= 2 and fr == 1.0
         if not (lab or fm or by_sum):
             since_prev.append(r)
             all_rows.append(r)
+            _add_into(since_sums, nums[r])
+            _add_into(all_sums, nums[r])
             run = []
             continue
 
@@ -1532,6 +1639,7 @@ def detect_totals(grid: Grid, data_rows: list[int], stub_cols: list[int], num_co
             if can_reconcile and attempted and not matched and nums[r]:
                 warns.append(f"row {r + 1}: total formula found but the values do not reconcile with the rows above")
             since_prev = []
+            since_sums = {}
             run.append(r)
         else:
             poss[r] = evidence[r]
