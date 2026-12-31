@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import bisect
+import functools
 import json
 import re
 from collections import Counter, defaultdict
 from pathlib import Path
+
+from rapidfuzz import process as _rf_process
+from rapidfuzz.distance import Levenshtein as _RfLevenshtein
 
 TOKEN_RE = re.compile(r"[0-9a-z]+")
 # Drop parenthetical qualifiers for index variants only (display names stay intact).
@@ -33,10 +38,11 @@ def _data_roots() -> list[Path]:
 
 
 def find_hierarchy_path() -> Path:
-    """Resolve bundled LGD hierarchy (explorer reference data).
+    """Legacy single-file LGD hierarchy (``hierarchy_lgd.json``).
 
-    Prefer ``backend/data/hierarchy_lgd.json`` shipped with the app, then the
-    toolkit paths used by ``lgd_explorer.py``.
+    Used only when ``backend/data/lgd/states/`` is absent (older checkouts or
+    hand-placed files). Bundled data now lives in per-state files; see
+    ``lgd_state_files``.
     """
     roots = _data_roots()
     backend_root, repo_root, here, cwd = roots[0], roots[1], roots[2], roots[3]
@@ -53,12 +59,17 @@ def find_hierarchy_path() -> Path:
         if candidate.is_file():
             return candidate
     raise FileNotFoundError(
-        "Could not find hierarchy_lgd.json. Expected backend/data/hierarchy_lgd.json."
+        "Could not find LGD data. Expected backend/data/lgd/states/*.json."
     )
 
 
 def find_all_states_path() -> Path | None:
-    """Optional all-India states file (top-level revenue states / UTs)."""
+    """All-India states / UTs index (top-level revenue states only)."""
+    from app.services.classification.lgd_state_files import states_index_path
+
+    index = states_index_path()
+    if index is not None:
+        return index
     roots = _data_roots()
     backend_root, repo_root, cwd = roots[0], roots[1], roots[3]
     candidates = [
@@ -72,21 +83,27 @@ def find_all_states_path() -> Path | None:
     return None
 
 
-def _is_delhi_state(state: dict) -> bool:
-    """True for the Delhi state/UT node (already fully present in hierarchy_lgd)."""
-    code = str(state.get("state_lgd_code") or "").strip()
-    if code == "7":
-        return True
-    name = normalize_name(state.get("state_name_english") or "")
-    return name == "delhi"
+def lgd_state_files() -> list[tuple[Path, dict]]:
+    """Valid detailed state files, or the legacy single file when none are bundled."""
+    from app.services.classification.lgd_state_files import (
+        load_state_files,
+        state_file_paths,
+    )
+
+    if state_file_paths():
+        files = load_state_files()
+        if files:
+            return files
+        raise FileNotFoundError("No valid LGD state file in backend/data/lgd/states/.")
+    return load_state_files([find_hierarchy_path()])
 
 
 def merge_all_states_into_hierarchy(primary: dict, all_states: dict | None) -> dict:
-    """Append non-Delhi states from ``hierarchy_all_states.json`` into primary revenue.
+    """Append index states that have no detailed tree into primary revenue.
 
-    Delhi is skipped because ``hierarchy_lgd.json`` already carries the full
-    Delhi tree (districts / villages / local bodies). Other states are
-    top-level only in the all-states file.
+    A state already present in ``primary`` (matched by LGD code, or by name
+    when a code is missing) keeps its detailed tree; the index adds only the
+    top-level node for every other State / UT.
     """
     if not isinstance(all_states, dict):
         return primary
@@ -99,18 +116,24 @@ def merge_all_states_into_hierarchy(primary: dict, all_states: dict | None) -> d
         str(s.get("state_lgd_code") or "").strip()
         for s in revenue
         if isinstance(s, dict)
-    }
+    } - {""}
+    existing_names = {
+        normalize_name(s.get("state_name_english") or "")
+        for s in revenue
+        if isinstance(s, dict)
+    } - {""}
     for state in extra:
         if not isinstance(state, dict):
             continue
-        if _is_delhi_state(state):
-            continue
         code = str(state.get("state_lgd_code") or "").strip()
-        if code and code in existing_codes:
+        name = normalize_name(state.get("state_name_english") or "")
+        if (code and code in existing_codes) or (name and name in existing_names):
             continue
         revenue.append(state)
         if code:
             existing_codes.add(code)
+        if name:
+            existing_names.add(name)
     out["revenue"] = revenue
     sources = []
     if primary.get("source"):
@@ -127,8 +150,11 @@ def merge_all_states_into_hierarchy(primary: dict, all_states: dict | None) -> d
     return out
 
 
+_WHITESPACE_RE = re.compile(r"\s+")
+
+
 def normalize_name(name: str) -> str:
-    return re.sub(r"\s+", " ", str(name).strip().casefold())
+    return _WHITESPACE_RE.sub(" ", str(name).strip().casefold())
 
 
 def tokenize(name: str) -> tuple[str, ...]:
@@ -145,6 +171,28 @@ _STATE_QUERY_PREFIX_RE = re.compile(
     r"^(?:nct(?:\s+of)?|state\s+of|ut\s+of|union\s+territory(?:\s+of)?)\s+",
     re.IGNORECASE,
 )
+
+
+# A list number in front of a place name: "1. Andhra Pradesh", "10) Goa",
+# "(3) Goa", "2 - Bihar". A dash or colon needs a space after it, so codes
+# such as "4-A Block" keep their number.
+_LIST_NUMBER_RE = re.compile(r"^(?:\(\s*\d{1,3}\s*\)\s*|\d{1,3}\s*[.)]\s*|\d{1,3}\s*[-–:]\s+)")
+
+
+def strip_list_number(label: str) -> str | None:
+    """The label without a leading list number, or None when it has none.
+
+    Only strips when a name follows (at least two letters), so "10",
+    "1.5 lakh" and "2011-12" are left alone.
+    """
+    raw = str(label or "").strip()
+    m = _LIST_NUMBER_RE.match(raw)
+    if not m:
+        return None
+    rest = raw[m.end():].strip()
+    if not rest or not rest[0].isalpha() or sum(ch.isalpha() for ch in rest) < 2:
+        return None
+    return rest
 
 
 def strip_parentheticals(name: str) -> str:
@@ -229,9 +277,12 @@ def ancestor_names(ancestors: list[dict]) -> set[str]:
     return names
 
 
-def own_alias_texts(node: dict, ancestors: list[dict]) -> list[str]:
+def own_alias_texts(
+    node: dict, ancestors: list[dict], taken: set[str] | None = None
+) -> list[str]:
     entity_type = str(node.get("entity_type") or "")
-    taken = ancestor_names(ancestors)
+    if taken is None:
+        taken = ancestor_names(ancestors)
     texts = []
     seen = set()
     for key, value in node.items():
@@ -248,17 +299,28 @@ def own_alias_texts(node: dict, ancestors: list[dict]) -> list[str]:
     return texts
 
 
-def own_codes(node: dict, ancestors: list[dict]) -> list[tuple[str, str]]:
+def ancestor_codes(ancestors: list[dict]) -> dict[str, set[str]]:
     inherited: dict[str, set[str]] = {}
     for ancestor in ancestors:
         for key, value in ancestor.items():
             text = scalar_text(value)
             if text and key.endswith("_code"):
                 inherited.setdefault(key, set()).add(text)
+    return inherited
+
+
+def own_codes(
+    node: dict, ancestors: list[dict], inherited: dict[str, set[str]] | None = None
+) -> list[tuple[str, str]]:
+    if inherited is None:
+        inherited = ancestor_codes(ancestors)
     pairs = []
     for key, value in node.items():
         text = scalar_text(value)
         if not text or not key.endswith("_code"):
+            continue
+        # Census placeholders (0 / 000 / 000000) are "no code", not a searchable code.
+        if set(text) == {"0"}:
             continue
         if text in inherited.get(key, set()):
             continue
@@ -338,11 +400,22 @@ def levenshtein(left: str, right: str, budget: int) -> int | None:
     return distance if distance <= budget else None
 
 
-def add_to_bucket(index: dict, key: str, record: dict) -> None:
+def add_to_bucket(index: dict, key: str, record: dict, *, contiguous: bool = False) -> None:
+    """Append ``record`` to ``index[key]`` unless it is already there.
+
+    ``contiguous=True`` is for the hierarchy walk, which indexes all of one
+    record's keys before moving on: a repeat can then only be the bucket's
+    last element, so the check is O(1) instead of a scan. With every state
+    loaded, a common token like "ward" has tens of thousands of records and
+    the full scan made loading quadratic.
+    """
     if not key:
         return
     bucket = index.setdefault(key, [])
-    if all(existing is not record for existing in bucket):
+    if contiguous:
+        if not bucket or bucket[-1] is not record:
+            bucket.append(record)
+    elif all(existing is not record for existing in bucket):
         bucket.append(record)
 
 
@@ -364,7 +437,12 @@ class Directory:
         self.edges: list[dict] = []
         self.parent_of: dict[str, str | None] = {}
         self.hierarchy_separator = detect_hierarchy_separator(data)
+        self._ancestor_cache: dict[tuple[int, ...], tuple[set[str], dict[str, set[str]]]] = {}
+        # Normalized state name -> code, filled as state nodes are walked, so a
+        # state's local_governments group (keyed by its name) knows its state.
+        self._state_code_by_name: dict[str, str] = {}
         self._walk(data, None, [])
+        del self._ancestor_cache
         self._apply_extra_aliases()
         self._apply_state_abbrevs()
         self._state_records = [
@@ -372,6 +450,63 @@ class Directory:
         ]
         self._layout()
         self.legend = self._legend()
+        self._build_search_tables()
+
+    def _build_search_tables(self) -> None:
+        """Lookup tables for the prefix, fuzzy and similar-name stages.
+
+        Built once after every alias is indexed. With all states loaded the
+        token index has ~10^5 tokens and the directory ~2x10^5 entities, so
+        these stages must not walk them in Python per query.
+        """
+        self._sorted_tokens = sorted(self.token_index)
+        by_length: dict[int, list[str]] = defaultdict(list)
+        for token in self._sorted_tokens:
+            by_length[len(token)].append(token)
+        self._tokens_by_length = dict(by_length)
+        # Every compact name form of every record, flat, for "similar name".
+        forms: list[str] = []
+        owners: list[int] = []
+        for position, record in enumerate(self.entities):
+            seen: set[str] = set()
+            for text in [record.get("name_english"), *(record.get("aliases") or [])]:
+                if not text:
+                    continue
+                for form in indexable_name_forms(text):
+                    compact = compact_name(form)
+                    if compact in seen:
+                        continue
+                    seen.add(compact)
+                    forms.append(compact)
+                    owners.append(position)
+        self._similar_forms = forms
+        self._similar_owner = owners
+        self._similar_forms_by_length: dict[int, list[int]] = defaultdict(list)
+        for index, form in enumerate(forms):
+            self._similar_forms_by_length[len(form)].append(index)
+
+    def _tokens_with_prefix(self, prefix: str):
+        tokens = self._sorted_tokens
+        start = bisect.bisect_left(tokens, prefix)
+        for index in range(start, len(tokens)):
+            token = tokens[index]
+            if not token.startswith(prefix):
+                return
+            yield token
+
+    def _tokens_within(self, query: str, budget: int) -> list[tuple[str, int]]:
+        """(token, distance) for index tokens within ``budget`` edits of ``query``."""
+        out: list[tuple[str, int]] = []
+        for length in range(len(query) - budget, len(query) + budget + 1):
+            choices = self._tokens_by_length.get(length)
+            if not choices:
+                continue
+            for token, distance, _ in _rf_process.extract(
+                query, choices, scorer=_RfLevenshtein.distance,
+                score_cutoff=budget, limit=None,
+            ):
+                out.append((token, int(distance)))
+        return out
 
     def _index_alias_text(self, record: dict, text: str) -> None:
         """Index one steward alias onto an existing directory record."""
@@ -448,16 +583,20 @@ class Directory:
 
     @classmethod
     def load(cls) -> Directory:
-        path = find_hierarchy_path()
-        with path.open(encoding="utf-8") as handle:
-            primary = json.load(handle)
+        from app.services.classification.lgd_state_files import (
+            lgd_data_dir,
+            merge_state_files,
+        )
+
+        files = lgd_state_files()
+        primary = merge_state_files(files)
         all_states_path = find_all_states_path()
         all_states = None
         if all_states_path is not None:
             with all_states_path.open(encoding="utf-8") as handle:
                 all_states = json.load(handle)
         merged = merge_all_states_into_hierarchy(primary, all_states)
-        return cls(merged, path)
+        return cls(merged, lgd_data_dir() or files[0][0])
 
     def _add_node(self, node: dict, parent_id: str | None) -> None:
         node["parent_id"] = parent_id
@@ -469,11 +608,19 @@ class Directory:
     def _index_entity(self, node: dict, ancestors: list[dict], parent_id: str | None) -> dict:
         entity_type = str(node["entity_type"])
         display = display_name(node)
-        alias_texts = own_alias_texts(node, ancestors)
+        # Siblings share their ancestors: work out the ancestors' names and
+        # codes once per parent, not once per village.
+        chain = tuple(id(a) for a in ancestors)
+        cached = self._ancestor_cache.get(chain)
+        if cached is None:
+            cached = self._ancestor_cache[chain] = (
+                ancestor_names(ancestors), ancestor_codes(ancestors)
+            )
+        alias_texts = own_alias_texts(node, ancestors, cached[0])
         if normalize_name(display) not in {normalize_name(text) for text in alias_texts}:
             alias_texts.insert(0, display)
 
-        code_pairs = own_codes(node, ancestors)
+        code_pairs = own_codes(node, ancestors, cached[1])
         code = primary_code(code_pairs, entity_type)
         source_hierarchy = node.get("hierarchy")
         if isinstance(source_hierarchy, str) and source_hierarchy.strip():
@@ -510,22 +657,23 @@ class Directory:
             "hierarchy": hierarchy,
             "hierarchy_parts": hierarchy_parts,
         }
+        add = functools.partial(add_to_bucket, record=record, contiguous=True)
         for text in alias_texts:
             for form in indexable_name_forms(text):
-                add_to_bucket(self.lookup, form, record)
+                add(self.lookup, form)
                 tokens = tokenize(form)
                 compact = "".join(tokens)
                 if compact:
-                    add_to_bucket(self.compact_lookup, compact, record)
+                    add(self.compact_lookup, compact)
                 for token in tokens:
-                    add_to_bucket(self.token_index, token, record)
+                    add(self.token_index, token)
                 # Spaced official names ↔ compound query tokens (general).
                 for joined in consecutive_token_joins(tokens):
-                    add_to_bucket(self.token_index, joined, record)
-                    add_to_bucket(self.compact_lookup, joined, record)
+                    add(self.token_index, joined)
+                    add(self.compact_lookup, joined)
         for _, coded in code_pairs:
-            add_to_bucket(self.code_lookup, coded, record)
-            add_to_bucket(self.code_lookup, coded.casefold(), record)
+            add(self.code_lookup, coded)
+            add(self.code_lookup, coded.casefold())
 
         self.record_by_id[id(record)] = record
         self.name_token_count[id(record)] = len(tokenize(display))
@@ -543,24 +691,34 @@ class Directory:
         )
         return record
 
-    def _walk(self, node, parent_id: str | None, ancestors: list[dict]) -> None:
+    def _walk(
+        self, node, parent_id: str | None, ancestors: list[dict], state_code: str | None = None
+    ) -> None:
         if isinstance(node, dict) and isinstance(node.get("entity_type"), str):
             record = self._index_entity(node, ancestors, parent_id)
+            if record["entity_type"] == "state" and record["lgd_code"]:
+                state_code = str(record["lgd_code"])
+                self._state_code_by_name.setdefault(
+                    normalize_name(record["name_english"]), state_code
+                )
+            # The state an entity belongs to, for matching within chosen states.
+            record["state_code"] = state_code
             next_ancestors = ancestors + [node]
             for value in node.values():
                 if isinstance(value, list):
                     for item in value:
                         if isinstance(item, dict) and isinstance(item.get("entity_type"), str):
-                            self._walk(item, record["node_id"], next_ancestors)
+                            self._walk(item, record["node_id"], next_ancestors, state_code)
             return
         if isinstance(node, list):
             for item in node:
-                self._walk(item, parent_id, ancestors)
+                self._walk(item, parent_id, ancestors, state_code)
             return
         if isinstance(node, dict):
             for key, value in node.items():
                 if not isinstance(value, (dict, list)) or not contains_entity(value):
                     continue
+                group_state = self._state_code_by_name.get(normalize_name(key), state_code)
                 group_id = f"group:{key}:{len(self.nodes)}"
                 self._add_node(
                     {
@@ -573,7 +731,7 @@ class Directory:
                     },
                     parent_id,
                 )
-                self._walk(value, group_id, ancestors)
+                self._walk(value, group_id, ancestors, group_state)
 
     def _layout(self) -> None:
         children: dict[str, list[str]] = defaultdict(list)
@@ -645,6 +803,7 @@ class Directory:
                     "aliases": record["aliases"],
                     "hierarchy": record["hierarchy"],
                     "hierarchy_parts": record["hierarchy_parts"],
+                    "state_code": record.get("state_code"),
                     "path": self.path(record["node_id"]),
                 }
             )
@@ -661,22 +820,19 @@ class Directory:
 
         for record in self.token_index.get(query_token, []):
             offer(record, 0)
-        for token, records in self.token_index.items():
-            if token == query_token or not token.startswith(query_token):
+        for token in self._tokens_with_prefix(query_token):
+            if token == query_token:
                 continue
             gap = len(token) - len(query_token)
-            for record in records:
+            for record in self.token_index[token]:
                 offer(record, gap)
         if fuzzy:
             budget = len(query_token) // 4
             if budget:
-                for token, records in self.token_index.items():
-                    if token.startswith(query_token):
+                for token, distance in self._tokens_within(query_token, budget):
+                    if not distance or token.startswith(query_token):
                         continue
-                    distance = levenshtein(query_token, token, budget)
-                    if not distance:
-                        continue
-                    for record in records:
+                    for record in self.token_index[token]:
                         offer(record, distance)
         return options
 
@@ -721,20 +877,24 @@ class Directory:
         budget = len(folded) // 4
         if budget <= 0:
             return []
-        ranked = []
-        for record in self.entities:
-            best = None
-            for text in [record.get("name_english"), *(record.get("aliases") or [])]:
-                if not text:
-                    continue
-                for form in indexable_name_forms(text):
-                    distance = levenshtein(folded, compact_name(form), budget)
-                    if distance is None:
-                        continue
-                    if best is None or distance < best:
-                        best = distance
-            if best is None:
+        best_by_position: dict[int, int] = {}
+        forms = self._similar_forms
+        for length in range(len(folded) - budget, len(folded) + budget + 1):
+            indexes = self._similar_forms_by_length.get(length)
+            if not indexes:
                 continue
+            for _form, distance, at in _rf_process.extract(
+                folded, [forms[i] for i in indexes], scorer=_RfLevenshtein.distance,
+                score_cutoff=budget, limit=None,
+            ):
+                position = self._similar_owner[indexes[at]]
+                current = best_by_position.get(position)
+                if current is None or distance < current:
+                    best_by_position[position] = int(distance)
+        ranked = []
+        for position in sorted(best_by_position):
+            record = self.entities[position]
+            best = best_by_position[position]
             ranked.append(
                 (
                     best,
@@ -758,21 +918,49 @@ class Directory:
                     hits.append(record)
         return hits
 
-    def search(self, query: str, limit: int = 30, suggestions: int = 3) -> dict:
+    @staticmethod
+    def in_scope(record: dict, states: frozenset[str] | None) -> bool:
+        """Whether a record is inside the chosen states. State/UT nodes always are."""
+        return (
+            states is None
+            or record.get("entity_type") == "state"
+            or record.get("state_code") in states
+        )
+
+    def search(
+        self,
+        query: str,
+        limit: int = 30,
+        suggestions: int = 3,
+        states: frozenset[str] | None = None,
+    ) -> dict:
+        """Search cascade: code, exact, normalized, partial, fuzzy, similar, state-fuzzy.
+
+        ``states`` (LGD state codes) limits every stage to entities in those
+        states, before the stage decides whether it matched: an in-scope
+        partial match wins over an exact match elsewhere. ``None`` = all.
+        """
         raw = str(query).strip()
         folded = normalize_name(raw)
         if not folded:
             return {"query": "", "kind": None, "total": 0, "matches": []}
+        if states is not None:
+            states = frozenset(str(code) for code in states)
 
-        code_hits = self.by_code(raw)
+        def scoped(records: list[dict]) -> list[dict]:
+            if states is None:
+                return records
+            return [r for r in records if self.in_scope(r, states)]
+
+        code_hits = scoped(self.by_code(raw))
         if code_hits:
             return self._pack(raw, code_hits, "code", limit)
 
-        exact = self.lookup.get(folded, [])
+        exact = scoped(self.lookup.get(folded, []))
         if exact:
             return self._pack(raw, exact, "exact name", limit)
 
-        compact_hits = self.compact_lookup.get(compact_name(raw), [])
+        compact_hits = scoped(self.compact_lookup.get(compact_name(raw), []))
         if compact_hits:
             return self._pack(raw, compact_hits, "normalized name", limit)
 
@@ -780,15 +968,15 @@ class Directory:
         if not query_tokens:
             return {"query": raw, "kind": None, "total": 0, "matches": []}
 
-        partial = self._match_tokens(query_tokens, fuzzy=False)
+        partial = scoped(self._match_tokens(query_tokens, fuzzy=False))
         if partial:
             return self._pack(raw, partial, "partial name", limit)
 
-        fuzzy = self._match_tokens(query_tokens, fuzzy=True)
+        fuzzy = scoped(self._match_tokens(query_tokens, fuzzy=True))
         if fuzzy:
             return self._pack(raw, fuzzy, "fuzzy name", limit)
 
-        similar = self._similar_records(raw)
+        similar = scoped(self._similar_records(raw))
         if similar:
             return self._pack(raw, similar, "similar name", suggestions)
 

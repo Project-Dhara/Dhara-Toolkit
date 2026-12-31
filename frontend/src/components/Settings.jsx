@@ -643,7 +643,7 @@ export default function Settings({
 }) {
   const [local, setLocal] = useState(settings)
   const [standards, setStandards] = useState([])
-  // Read-only bundled code lists (e.g. Delhi LGD) — pre-configured, not selectable or removable.
+  // Read-only bundled code lists (e.g. LGD) — pre-configured, not selectable or removable.
   const [referenceStandards, setReferenceStandards] = useState([])
   const [standardsLoading, setStandardsLoading] = useState(false)
   const [standardsError, setStandardsError] = useState('')
@@ -1772,6 +1772,12 @@ export default function Settings({
                       Pre-configured — available in Classify.
                       {s.row_count != null ? ` ${(s.row_count ?? 0).toLocaleString()} codes` : ''}
                     </div>
+                    {Array.isArray(s.states) && s.states.length > 0 && (
+                      <div className="text-[12px] text-ink-soft">
+                        Detailed codes for {s.states.map((st) => st.state_name_english).join(', ')}; other
+                        States and UTs at state level only.
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}

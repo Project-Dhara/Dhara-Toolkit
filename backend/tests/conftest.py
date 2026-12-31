@@ -5,6 +5,8 @@ import os
 
 # Must run before test modules import ``main`` / ``app.main``.
 os.environ.setdefault("JWT_SECRET", "test-jwt-secret-for-pytest")
+# Tests load the LGD directory when they need it, not at app startup.
+os.environ.setdefault("LGD_WARM_ON_STARTUP", "0")
 os.environ.setdefault(
     "DATABASE_URL",
     "postgresql://dhara:dhara_local_password@localhost:5432/dhara",

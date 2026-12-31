@@ -65,6 +65,16 @@ def domain_verify_all_enabled() -> bool:
     return _env_bool("DHARA_CLASSIFY_DOMAIN_VERIFY_ALL", True)
 
 
+def rapidfuzz_enabled() -> bool:
+    """Use rapidfuzz (WRatio) in NCO/NIC fuzzy scoring instead of difflib.
+
+    Off by default. rapidfuzz is installed for LGD search, but NCO/NIC
+    matching was tuned on the difflib path that production has always run;
+    WRatio is far more lenient on short strings ("Car", "Bus" get hits).
+    """
+    return _env_bool("DHARA_CLASSIFY_USE_RAPIDFUZZ", False)
+
+
 def probe_cache_enabled() -> bool:
     return _env_bool("DHARA_CLASSIFY_PROBE_CACHE", True)
 
@@ -80,5 +90,6 @@ def knobs_fingerprint() -> str:
         f"dm={domain_strong_margin():.3f}",
         f"fb={int(domain_fallback_enabled())}",
         f"va={int(domain_verify_all_enabled())}",
+        f"rf={int(rapidfuzz_enabled())}",
     )
     return "|".join(parts)

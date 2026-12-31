@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import OfficialSourceLink from './OfficialSourceLink'
@@ -45,6 +45,94 @@ function sortUnconfirmedFirst(rows) {
     .map(({ row }) => row)
 }
 
+const SCOPE_MODES = [
+  { mode: 'auto', label: 'Auto', hint: 'Find the states from the values that match clearly' },
+  { mode: 'all', label: 'All states', hint: 'Match against every state' },
+  { mode: 'states', label: 'Choose states', hint: 'Match only within the states you pick' },
+]
+
+/** "Match within": Auto (detect the column's states), all states, or chosen states. */
+function ScopeControl({ scope, scopeResult, availableStates, onChangeScope, disabled }) {
+  const mode = scope?.mode || scopeResult?.mode || 'auto'
+  const [picking, setPicking] = useState(mode === 'states')
+  const [picked, setPicked] = useState(() => new Set(
+    (scope?.states || (mode === 'states' ? scopeResult?.states : null) || []).map(String),
+  ))
+  useEffect(() => {
+    setPicking(mode === 'states')
+  }, [mode])
+  if (!onChangeScope) return null
+  const states = Array.isArray(availableStates) ? availableStates : []
+  const active = picking ? 'states' : mode
+  const toggle = (code) => setPicked((prev) => {
+    const next = new Set(prev)
+    if (next.has(code)) next.delete(code)
+    else next.add(code)
+    return next
+  })
+  return (
+    <div className="border-b border-line px-5 py-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-[12px] font-semibold uppercase tracking-wide text-ink-soft">Match within</span>
+        <div className="inline-flex overflow-hidden rounded-md border border-[#cfc6b4]" role="radiogroup" aria-label="Match within">
+          {SCOPE_MODES.map((m) => (
+            <button
+              key={m.mode}
+              type="button"
+              role="radio"
+              aria-checked={active === m.mode}
+              title={m.hint}
+              disabled={disabled || (m.mode === 'states' && !states.length)}
+              className={`px-3 py-1.5 text-[12.5px] font-semibold transition-colors disabled:opacity-50 ${
+                active === m.mode ? 'bg-teal text-white' : 'bg-white text-ink hover:bg-sage/40'
+              }`}
+              onClick={() => {
+                if (m.mode === 'states') {
+                  setPicking(true)
+                  return
+                }
+                setPicking(false)
+                onChangeScope({ mode: m.mode })
+              }}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+        {scopeResult?.summary && !picking && (
+          <span className="text-[12.5px] text-ink-soft">{scopeResult.summary}</span>
+        )}
+      </div>
+      {picking && (
+        <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+          {states.map((st) => (
+            <label key={st.code} className="inline-flex items-center gap-1.5 text-[12.5px] text-ink">
+              <input
+                type="checkbox"
+                checked={picked.has(String(st.code))}
+                disabled={disabled}
+                onChange={() => toggle(String(st.code))}
+              />
+              {st.name}
+            </label>
+          ))}
+          <button
+            type="button"
+            disabled={disabled || !picked.size}
+            className="rounded-md bg-teal px-3 py-1.5 text-[12.5px] font-semibold text-white disabled:opacity-50"
+            onClick={() => onChangeScope({ mode: 'states', states: [...picked] })}
+          >
+            Match in {picked.size || 'no'} state{picked.size === 1 ? '' : 's'}
+          </button>
+        </div>
+      )}
+      <p className="m-0 mt-1.5 text-[11.5px] leading-snug text-ink-soft">
+        States/UTs themselves always match. Only states with detailed codes are listed.
+      </p>
+    </div>
+  )
+}
+
 /** Modal preview of LGD suggestions (same fields as lgd_explorer result cards). */
 export default function LgdSuggestPanel({
   open,
@@ -54,6 +142,10 @@ export default function LgdSuggestPanel({
   lgdLoading,
   lgdMatches,
   onPickCandidate,
+  scope = null,
+  scopeResult = null,
+  availableStates = [],
+  onChangeScope,
 }) {
   useEffect(() => {
     if (!open) return undefined
@@ -100,6 +192,14 @@ export default function LgdSuggestPanel({
             <X className="h-4 w-4" strokeWidth={2} aria-hidden />
           </button>
         </div>
+
+        <ScopeControl
+          scope={scope}
+          scopeResult={scopeResult}
+          availableStates={availableStates}
+          onChangeScope={onChangeScope}
+          disabled={lgdLoading}
+        />
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
           {lgdError && <div className="mb-3 text-[13px] text-[#b91c1c]">{lgdError}</div>}
@@ -164,6 +264,7 @@ export default function LgdSuggestPanel({
                             <div className="mt-0.5 text-[11.5px] leading-snug text-ink-soft">
                               {m.kind || m.confidence}
                               {m.auto_fill ? ' · auto-filled' : ' · review before using'}
+                              {m.resolved_by ? ` · picked by ${m.resolved_by}` : ''}
                             </div>
                           )}
                           {multiPick && (

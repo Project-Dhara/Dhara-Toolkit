@@ -1,16 +1,14 @@
 """Settings shows bundled LGD codes (read-only) next to the selectable NCO standard."""
 import asyncio
 import contextlib
-import json
 
 from app.api.routes import catalogue_standards as routes
-from app.services.classification.lgd_directory import find_hierarchy_path
+from app.services.classification.lgd_directory import lgd_state_files
 from app.services.standards import reference_standards as ref
 
 
 def _bundled_total() -> int:
-    data = json.loads(find_hierarchy_path().read_text(encoding="utf-8"))
-    return sum(ref._count_entities(data).values())
+    return sum(sum(ref._count_entities(data).values()) for _path, data in lgd_state_files())
 
 
 def test_lgd_reference_entry_is_read_only_and_counts_codes():
@@ -23,14 +21,18 @@ def test_lgd_reference_entry_is_read_only_and_counts_codes():
     # Never selectable: must not look like a classification standard row.
     assert "is_selected" not in lgd
     assert sum(lgd["breakdown"].values()) == lgd["row_count"]
-    assert lgd["summary"].startswith("1 state")
+    # One entry per detailed state file, e.g. Delhi and Goa.
+    codes = {st["state_lgd_code"] for st in lgd["states"]}
+    assert {"7", "30"} <= codes
+    assert lgd["summary"].startswith(f"{len(lgd['states'])} states")
+    assert lgd["data_version"]
 
 
 def test_missing_lgd_file_returns_empty(monkeypatch):
     def _missing():
         raise FileNotFoundError("no hierarchy")
 
-    monkeypatch.setattr(ref, "find_hierarchy_path", _missing)
+    monkeypatch.setattr(ref, "lgd_state_files", _missing)
     assert ref.list_reference_standards() == []
 
 

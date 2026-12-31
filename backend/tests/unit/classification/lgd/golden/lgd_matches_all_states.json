@@ -1,0 +1,6611 @@
+{
+ "columns": {
+  "delhi_agencies": {
+   "matches": {
+    "Delhi Cantt": {
+     "ambiguous": true,
+     "auto_fill": false,
+     "candidates": [
+      "sub_district:452",
+      "cantonment_board:276403"
+     ],
+     "code": "452",
+     "entity_type": "sub_district",
+     "hierarchy": "New Delhi(District) / Delhi(State)",
+     "kind": "exact name",
+     "title": "Delhi Cantonment"
+    },
+    "MCD": {
+     "ambiguous": true,
+     "auto_fill": false,
+     "candidates": [
+      "local_body:276400",
+      "local_body:276401",
+      "local_body:276402"
+     ],
+     "code": "276400",
+     "entity_type": "local_body",
+     "hierarchy": null,
+     "kind": "exact name",
+     "title": "East Delhi Municipal Corporation"
+    },
+    "NDMC": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "local_body:276447"
+     ],
+     "code": "276447",
+     "entity_type": "local_body",
+     "hierarchy": null,
+     "kind": "exact name",
+     "title": "New Delhi Municipal Council"
+    },
+    "Rural": null,
+    "Urban": null
+   },
+   "scope": "Auto: Delhi (3 of 3 clear matches)"
+  },
+  "delhi_districts": {
+   "matches": {
+    "Central": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:77"
+     ],
+     "code": "77",
+     "entity_type": "district",
+     "hierarchy": "Delhi(State)",
+     "kind": "exact name",
+     "title": "Central"
+    },
+    "East": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:78"
+     ],
+     "code": "78",
+     "entity_type": "district",
+     "hierarchy": "Delhi(State)",
+     "kind": "exact name",
+     "title": "East"
+    },
+    "North": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:80"
+     ],
+     "code": "80",
+     "entity_type": "district",
+     "hierarchy": "Delhi(State)",
+     "kind": "exact name",
+     "title": "North"
+    },
+    "Shahdara": {
+     "ambiguous": true,
+     "auto_fill": false,
+     "candidates": [
+      "sub_district:437",
+      "ward:1289816"
+     ],
+     "code": "437",
+     "entity_type": "sub_district",
+     "hierarchy": "North East(District) / Delhi(State)",
+     "kind": "exact name",
+     "title": "Shahdara"
+    },
+    "South": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:83"
+     ],
+     "code": "83",
+     "entity_type": "district",
+     "hierarchy": "Delhi(State)",
+     "kind": "exact name",
+     "title": "South"
+    },
+    "West": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:85"
+     ],
+     "code": "85",
+     "entity_type": "district",
+     "hierarchy": "Delhi(State)",
+     "kind": "exact name",
+     "title": "West"
+    }
+   },
+   "scope": "Auto: Delhi (6 of 6 clear matches)"
+  },
+  "goa_villages": {
+   "matches": {
+    "Agonda": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "village:627023"
+     ],
+     "code": "627023",
+     "entity_type": "village",
+     "hierarchy": "Canacona(Sub-District) / Kushavati(District) / Goa(State)",
+     "kind": "exact name",
+     "title": "Agonda"
+    },
+    "Assagao": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "village:626672"
+     ],
+     "code": "626672",
+     "entity_type": "village",
+     "hierarchy": "Bardez(Sub-District) / North Goa(District) / Goa(State)",
+     "kind": "exact name",
+     "title": "Assagao"
+    },
+    "Colva": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "village:626897"
+     ],
+     "code": "626897",
+     "entity_type": "village",
+     "hierarchy": "Salcete(Sub-District) / South Goa(District) / Goa(State)",
+     "kind": "exact name",
+     "title": "Colva"
+    },
+    "Moira": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "village:626692"
+     ],
+     "code": "626692",
+     "entity_type": "village",
+     "hierarchy": "Bardez(Sub-District) / North Goa(District) / Goa(State)",
+     "kind": "exact name",
+     "title": "Moira (Ct)"
+    },
+    "Nagoa": {
+     "ambiguous": true,
+     "auto_fill": false,
+     "candidates": [
+      "village:626674",
+      "village:626888"
+     ],
+     "code": "626674",
+     "entity_type": "village",
+     "hierarchy": "Bardez(Sub-District) / North Goa(District) / Goa(State)",
+     "kind": "exact name",
+     "title": "Nagoa"
+    },
+    "Pale": {
+     "ambiguous": true,
+     "auto_fill": false,
+     "candidates": [
+      "village:626764",
+      "village:626783",
+      "village:626878"
+     ],
+     "code": "626764",
+     "entity_type": "village",
+     "hierarchy": "Bicholim(Sub-District) / North Goa(District) / Goa(State)",
+     "kind": "exact name",
+     "title": "Pale (Ct)"
+    }
+   },
+   "scope": "Auto: Goa (5 of 5 clear matches)"
+  },
+  "hr_districts": {
+   "matches": {
+    "Ambala": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:58"
+     ],
+     "code": "58",
+     "entity_type": "district",
+     "hierarchy": "Haryana(State)",
+     "kind": "exact name",
+     "resolved_by": "column type: district",
+     "title": "Ambala"
+    },
+    "Faridabad": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:60"
+     ],
+     "code": "60",
+     "entity_type": "district",
+     "hierarchy": "Haryana(State)",
+     "kind": "exact name",
+     "resolved_by": "column type: district",
+     "title": "Faridabad"
+    },
+    "Gurugram": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:62"
+     ],
+     "code": "62",
+     "entity_type": "district",
+     "hierarchy": "Haryana(State)",
+     "kind": "exact name",
+     "resolved_by": "column type: district",
+     "title": "Gurugram"
+    },
+    "Hisar": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:63"
+     ],
+     "code": "63",
+     "entity_type": "district",
+     "hierarchy": "Haryana(State)",
+     "kind": "exact name",
+     "resolved_by": "column type: district",
+     "title": "Hisar"
+    },
+    "Karnal": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:67"
+     ],
+     "code": "67",
+     "entity_type": "district",
+     "hierarchy": "Haryana(State)",
+     "kind": "exact name",
+     "resolved_by": "column type: district",
+     "title": "Karnal"
+    },
+    "Panipat": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:71"
+     ],
+     "code": "71",
+     "entity_type": "district",
+     "hierarchy": "Haryana(State)",
+     "kind": "exact name",
+     "resolved_by": "column type: district",
+     "title": "Panipat"
+    },
+    "Rohtak": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:73"
+     ],
+     "code": "73",
+     "entity_type": "district",
+     "hierarchy": "Haryana(State)",
+     "kind": "exact name",
+     "resolved_by": "column type: district",
+     "title": "Rohtak"
+    },
+    "Sonipat": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:75"
+     ],
+     "code": "75",
+     "entity_type": "district",
+     "hierarchy": "Haryana(State)",
+     "kind": "exact name",
+     "resolved_by": "column type: district",
+     "title": "Sonipat"
+    }
+   },
+   "scope": "Auto: Haryana (8 of 8 clear matches)"
+  },
+  "ka_districts": {
+   "matches": {
+    "Belagavi": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:527"
+     ],
+     "code": "527",
+     "entity_type": "district",
+     "hierarchy": "Karnataka(State)",
+     "kind": "exact name",
+     "resolved_by": "column type: district",
+     "title": "Belagavi"
+    },
+    "Bengaluru Urban": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:525"
+     ],
+     "code": "525",
+     "entity_type": "district",
+     "hierarchy": "Karnataka(State)",
+     "kind": "exact name",
+     "title": "Bengaluru Urban"
+    },
+    "Dharwad": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:536"
+     ],
+     "code": "536",
+     "entity_type": "district",
+     "hierarchy": "Karnataka(State)",
+     "kind": "exact name",
+     "resolved_by": "column type: district",
+     "title": "Dharwad"
+    },
+    "Hassan": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:539"
+     ],
+     "code": "539",
+     "entity_type": "district",
+     "hierarchy": "Karnataka(State)",
+     "kind": "exact name",
+     "resolved_by": "column type: district",
+     "title": "Hassan"
+    },
+    "Kodagu": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:541"
+     ],
+     "code": "541",
+     "entity_type": "district",
+     "hierarchy": "Karnataka(State)",
+     "kind": "exact name",
+     "title": "Kodagu"
+    },
+    "Mandya": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:544"
+     ],
+     "code": "544",
+     "entity_type": "district",
+     "hierarchy": "Karnataka(State)",
+     "kind": "exact name",
+     "resolved_by": "column type: district",
+     "title": "Mandya"
+    },
+    "Mysuru": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:545"
+     ],
+     "code": "545",
+     "entity_type": "district",
+     "hierarchy": "Karnataka(State)",
+     "kind": "exact name",
+     "resolved_by": "column type: district",
+     "title": "Mysuru"
+    },
+    "Udupi": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:549"
+     ],
+     "code": "549",
+     "entity_type": "district",
+     "hierarchy": "Karnataka(State)",
+     "kind": "exact name",
+     "resolved_by": "column type: district",
+     "title": "Udupi"
+    }
+   },
+   "scope": "Auto: Karnataka (8 of 8 clear matches)"
+  },
+  "ka_towns": {
+   "matches": {
+    "Belagavi": {
+     "ambiguous": true,
+     "auto_fill": false,
+     "candidates": [
+      "district:527",
+      "sub_district:5438",
+      "village:938220",
+      "village:607716",
+      "local_body:251824"
+     ],
+     "code": "527",
+     "entity_type": "district",
+     "hierarchy": "Karnataka(State)",
+     "kind": "exact name",
+     "title": "Belagavi"
+    },
+    "Hubballi-Dharwad": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "local_body:251893"
+     ],
+     "code": "251893",
+     "entity_type": "local_body",
+     "hierarchy": "City Corporation / Karnataka(State)",
+     "kind": "exact name",
+     "title": "Hubballi-Dharwad"
+    },
+    "Kalaburagi": {
+     "ambiguous": true,
+     "auto_fill": false,
+     "candidates": [
+      "district:538",
+      "sub_district:5582"
+     ],
+     "code": "538",
+     "entity_type": "district",
+     "hierarchy": "Karnataka(State)",
+     "kind": "exact name",
+     "title": "Kalaburagi"
+    },
+    "Mangaluru": {
+     "ambiguous": true,
+     "auto_fill": false,
+     "candidates": [
+      "sub_district:5561",
+      "local_body:252021"
+     ],
+     "code": "5561",
+     "entity_type": "sub_district",
+     "hierarchy": "Dakshina Kannada(District) / Karnataka(State)",
+     "kind": "exact name",
+     "title": "Mangaluru"
+    },
+    "Mysuru": {
+     "ambiguous": true,
+     "auto_fill": false,
+     "candidates": [
+      "district:545",
+      "sub_district:5572",
+      "local_body:252045"
+     ],
+     "code": "545",
+     "entity_type": "district",
+     "hierarchy": "Karnataka(State)",
+     "kind": "exact name",
+     "title": "Mysuru"
+    },
+    "Udupi": {
+     "ambiguous": true,
+     "auto_fill": false,
+     "candidates": [
+      "district:549",
+      "sub_district:5523",
+      "local_body:251955"
+     ],
+     "code": "549",
+     "entity_type": "district",
+     "hierarchy": "Karnataka(State)",
+     "kind": "exact name",
+     "title": "Udupi"
+    }
+   },
+   "scope": "Auto: Karnataka (6 of 6 clear matches)"
+  },
+  "mixed_states_districts": {
+   "matches": {
+    "Bengaluru Urban": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:525"
+     ],
+     "code": "525",
+     "entity_type": "district",
+     "hierarchy": "Karnataka(State)",
+     "kind": "exact name",
+     "title": "Bengaluru Urban"
+    },
+    "Chennai": {
+     "ambiguous": false,
+     "auto_fill": false,
+     "candidates": [
+      "village:617535"
+     ],
+     "code": "617535",
+     "entity_type": "village",
+     "hierarchy": "Bantval(Sub-District) / Dakshina Kannada(District) / Karnataka(State)",
+     "kind": "partial name",
+     "title": "Chennaithodi"
+    },
+    "Gurugram": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:62"
+     ],
+     "code": "62",
+     "entity_type": "district",
+     "hierarchy": "Haryana(State)",
+     "kind": "exact name",
+     "resolved_by": "column type: district",
+     "title": "Gurugram"
+    },
+    "Kolkata": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:315"
+     ],
+     "code": "315",
+     "entity_type": "district",
+     "hierarchy": "West Bengal(State)",
+     "kind": "exact name",
+     "resolved_by": "column type: district",
+     "title": "Kolkata"
+    },
+    "Lucknow": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:162"
+     ],
+     "code": "162",
+     "entity_type": "district",
+     "hierarchy": "Uttar Pradesh(State)",
+     "kind": "exact name",
+     "resolved_by": "column type: district",
+     "title": "Lucknow"
+    },
+    "New Delhi": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:79"
+     ],
+     "code": "79",
+     "entity_type": "district",
+     "hierarchy": "Delhi(State)",
+     "kind": "exact name",
+     "title": "New Delhi"
+    },
+    "North Goa": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:551"
+     ],
+     "code": "551",
+     "entity_type": "district",
+     "hierarchy": "Goa(State)",
+     "kind": "exact name",
+     "title": "North Goa"
+    },
+    "Patna": {
+     "ambiguous": true,
+     "auto_fill": false,
+     "candidates": [
+      "village:192788",
+      "village:172113",
+      "village:198295",
+      "village:164128",
+      "village:130874",
+      "village:179446",
+      "village:207811",
+      "village:191545",
+      "village:215150",
+      "village:196305",
+      "village:117253",
+      "village:132713",
+      "village:172673",
+      "village:177718",
+      "village:178115",
+      "village:138258",
+      "village:169682",
+      "village:119852",
+      "village:316485",
+      "village:309207",
+      "village:345188",
+      "village:345617",
+      "village:345902",
+      "village:341480",
+      "village:342064",
+      "village:315235",
+      "village:622095"
+     ],
+     "code": "192788",
+     "entity_type": "village",
+     "hierarchy": "Sagri(Sub-District) / Azamgarh(District) / Uttar Pradesh(State)",
+     "kind": "exact name",
+     "title": "Patna"
+    }
+   },
+   "scope": "Auto: all states (no 1-3 states hold most clear matches)"
+  },
+  "state_abbrevs": {
+   "matches": {
+    "DL": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "state:7"
+     ],
+     "code": "7",
+     "entity_type": "state",
+     "hierarchy": null,
+     "kind": "state abbrev",
+     "title": "Delhi"
+    },
+    "GA": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "state:30"
+     ],
+     "code": "30",
+     "entity_type": "state",
+     "hierarchy": null,
+     "kind": "state abbrev",
+     "title": "Goa"
+    },
+    "GJ": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "state:24"
+     ],
+     "code": "24",
+     "entity_type": "state",
+     "hierarchy": null,
+     "kind": "state abbrev",
+     "title": "Gujarat"
+    },
+    "KL": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "state:32"
+     ],
+     "code": "32",
+     "entity_type": "state",
+     "hierarchy": null,
+     "kind": "state abbrev",
+     "title": "Kerala"
+    },
+    "MH": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "state:27"
+     ],
+     "code": "27",
+     "entity_type": "state",
+     "hierarchy": null,
+     "kind": "state abbrev",
+     "title": "Maharashtra"
+    },
+    "PB": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "state:3"
+     ],
+     "code": "3",
+     "entity_type": "state",
+     "hierarchy": null,
+     "kind": "state abbrev",
+     "title": "Punjab"
+    },
+    "RJ": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "state:8"
+     ],
+     "code": "8",
+     "entity_type": "state",
+     "hierarchy": null,
+     "kind": "state abbrev",
+     "title": "Rajasthan"
+    },
+    "TN": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "state:33"
+     ],
+     "code": "33",
+     "entity_type": "state",
+     "hierarchy": null,
+     "kind": "state abbrev",
+     "title": "Tamil Nadu"
+    },
+    "UP": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "state:9"
+     ],
+     "code": "9",
+     "entity_type": "state",
+     "hierarchy": null,
+     "kind": "state abbrev",
+     "title": "Uttar Pradesh"
+    },
+    "WB": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "state:19"
+     ],
+     "code": "19",
+     "entity_type": "state",
+     "hierarchy": null,
+     "kind": "state abbrev",
+     "title": "West Bengal"
+    }
+   },
+   "scope": "Auto: all states (only 0 clear match(es))"
+  },
+  "state_abbrevs_dotted": {
+   "matches": {
+    "MH": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "state:27"
+     ],
+     "code": "27",
+     "entity_type": "state",
+     "hierarchy": null,
+     "kind": "state abbrev",
+     "title": "Maharashtra"
+    },
+    "T.N.": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "state:33"
+     ],
+     "code": "33",
+     "entity_type": "state",
+     "hierarchy": null,
+     "kind": "state abbrev",
+     "title": "Tamil Nadu"
+    },
+    "Tn": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "state:33"
+     ],
+     "code": "33",
+     "entity_type": "state",
+     "hierarchy": null,
+     "kind": "state abbrev",
+     "title": "Tamil Nadu"
+    },
+    "U.P.": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "state:9"
+     ],
+     "code": "9",
+     "entity_type": "state",
+     "hierarchy": null,
+     "kind": "state abbrev",
+     "title": "Uttar Pradesh"
+    },
+    "UP": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "state:9"
+     ],
+     "code": "9",
+     "entity_type": "state",
+     "hierarchy": null,
+     "kind": "state abbrev",
+     "title": "Uttar Pradesh"
+    },
+    "W.B.": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "state:19"
+     ],
+     "code": "19",
+     "entity_type": "state",
+     "hierarchy": null,
+     "kind": "state abbrev",
+     "title": "West Bengal"
+    },
+    "WB": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "state:19"
+     ],
+     "code": "19",
+     "entity_type": "state",
+     "hierarchy": null,
+     "kind": "state abbrev",
+     "title": "West Bengal"
+    },
+    "tn": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "state:33"
+     ],
+     "code": "33",
+     "entity_type": "state",
+     "hierarchy": null,
+     "kind": "state abbrev",
+     "title": "Tamil Nadu"
+    }
+   },
+   "scope": "Auto: all states (only 0 clear match(es))"
+  },
+  "state_abbrevs_short": {
+   "matches": {
+    "AS": {
+     "ambiguous": true,
+     "auto_fill": false,
+     "candidates": [
+      "village:140178",
+      "village:148371",
+      "village:602651",
+      "village:133597",
+      "village:128685",
+      "village:148386",
+      "village:214566",
+      "village:214562",
+      "village:147908",
+      "village:149189",
+      "village:138808",
+      "village:125534",
+      "village:198679",
+      "village:343436",
+      "village:146637",
+      "village:148282",
+      "village:599441",
+      "village:327073",
+      "village:328818",
+      "village:329751",
+      "village:143937",
+      "village:144134",
+      "village:156687",
+      "village:172699",
+      "village:158199",
+      "village:155637",
+      "village:123125",
+      "village:119961",
+      "village:118730",
+      "village:197467"
+     ],
+     "code": "140178",
+     "entity_type": "village",
+     "hierarchy": "Hardoi(Sub-District) / Hardoi(District) / Uttar Pradesh(State)",
+     "kind": "partial name",
+     "title": "Asa"
+    },
+    "MP": {
+     "ambiguous": true,
+     "auto_fill": false,
+     "candidates": [
+      "village:205495",
+      "village:334784",
+      "village:204964",
+      "village:109258",
+      "ward:3320972",
+      "village:62992",
+      "village:132229",
+      "village:205993",
+      "village:197733"
+     ],
+     "code": "205495",
+     "entity_type": "village",
+     "hierarchy": "Kasimabad(Sub-District) / Ghazipur(District) / Uttar Pradesh(State)",
+     "kind": "partial name",
+     "title": "Jami M. Pah"
+    },
+    "UP": {
+     "ambiguous": true,
+     "auto_fill": false,
+     "candidates": [
+      "village:168875",
+      "village:180685",
+      "village:336472",
+      "village:153649",
+      "village:328293",
+      "village:340797",
+      "village:318338",
+      "village:340861",
+      "village:336114",
+      "village:339276",
+      "village:326561",
+      "village:327051",
+      "village:314212",
+      "village:331203",
+      "village:337218",
+      "village:329893",
+      "village:341233",
+      "village:313167",
+      "village:338216",
+      "village:314444",
+      "village:330675",
+      "village:340660",
+      "village:343736",
+      "village:330311",
+      "village:59380",
+      "village:341355",
+      "village:307051",
+      "village:338460",
+      "village:161742",
+      "village:312609"
+     ],
+     "code": "168875",
+     "entity_type": "village",
+     "hierarchy": "Baldirai(Sub-District) / Sultanpur(District) / Uttar Pradesh(State)",
+     "kind": "partial name",
+     "title": "Upri"
+    }
+   },
+   "scope": "Auto: all states (only 0 clear match(es))"
+  },
+  "states": {
+   "matches": {
+    "Bihar": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "state:10"
+     ],
+     "code": "10",
+     "entity_type": "state",
+     "hierarchy": null,
+     "kind": "exact name",
+     "resolved_by": "column type: state",
+     "title": "Bihar"
+    },
+    "Delhi": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "state:7"
+     ],
+     "code": "7",
+     "entity_type": "state",
+     "hierarchy": null,
+     "kind": "exact name",
+     "resolved_by": "column type: state",
+     "title": "Delhi"
+    },
+    "Goa": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "state:30"
+     ],
+     "code": "30",
+     "entity_type": "state",
+     "hierarchy": null,
+     "kind": "exact name",
+     "title": "Goa"
+    },
+    "Haryana": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "state:6"
+     ],
+     "code": "6",
+     "entity_type": "state",
+     "hierarchy": null,
+     "kind": "exact name",
+     "resolved_by": "column type: state",
+     "title": "Haryana"
+    },
+    "India": null,
+    "Karnataka": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "state:29"
+     ],
+     "code": "29",
+     "entity_type": "state",
+     "hierarchy": null,
+     "kind": "exact name",
+     "title": "Karnataka"
+    },
+    "Maharastra": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "state:27"
+     ],
+     "code": "27",
+     "entity_type": "state",
+     "hierarchy": null,
+     "kind": "fuzzy name",
+     "resolved_by": "column type: state",
+     "title": "Maharashtra"
+    },
+    "Uttar Pradesh": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "state:9"
+     ],
+     "code": "9",
+     "entity_type": "state",
+     "hierarchy": null,
+     "kind": "exact name",
+     "title": "Uttar Pradesh"
+    },
+    "West Bengal": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "state:19"
+     ],
+     "code": "19",
+     "entity_type": "state",
+     "hierarchy": null,
+     "kind": "exact name",
+     "title": "West Bengal"
+    }
+   },
+   "scope": "Auto: all states (only 2 clear match(es))"
+  },
+  "up_districts": {
+   "matches": {
+    "Agra": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:118"
+     ],
+     "code": "118",
+     "entity_type": "district",
+     "hierarchy": "Uttar Pradesh(State)",
+     "kind": "exact name",
+     "resolved_by": "column type: district",
+     "title": "Agra"
+    },
+    "Aligarh": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:119"
+     ],
+     "code": "119",
+     "entity_type": "district",
+     "hierarchy": "Uttar Pradesh(State)",
+     "kind": "exact name",
+     "resolved_by": "column type: district",
+     "title": "Aligarh"
+    },
+    "Ghaziabad": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:145"
+     ],
+     "code": "145",
+     "entity_type": "district",
+     "hierarchy": "Uttar Pradesh(State)",
+     "kind": "exact name",
+     "resolved_by": "column type: district",
+     "title": "Ghaziabad"
+    },
+    "Kanpur Nagar": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:157"
+     ],
+     "code": "157",
+     "entity_type": "district",
+     "hierarchy": "Uttar Pradesh(State)",
+     "kind": "exact name",
+     "title": "Kanpur Nagar"
+    },
+    "Lucknow": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:162"
+     ],
+     "code": "162",
+     "entity_type": "district",
+     "hierarchy": "Uttar Pradesh(State)",
+     "kind": "exact name",
+     "resolved_by": "column type: district",
+     "title": "Lucknow"
+    },
+    "Meerut": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:169"
+     ],
+     "code": "169",
+     "entity_type": "district",
+     "hierarchy": "Uttar Pradesh(State)",
+     "kind": "exact name",
+     "resolved_by": "column type: district",
+     "title": "Meerut"
+    },
+    "Prayagraj": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:120"
+     ],
+     "code": "120",
+     "entity_type": "district",
+     "hierarchy": "Uttar Pradesh(State)",
+     "kind": "exact name",
+     "resolved_by": "column type: district",
+     "title": "Prayagraj"
+    },
+    "Varanasi": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:187"
+     ],
+     "code": "187",
+     "entity_type": "district",
+     "hierarchy": "Uttar Pradesh(State)",
+     "kind": "exact name",
+     "resolved_by": "column type: district",
+     "title": "Varanasi"
+    }
+   },
+   "scope": "Auto: Uttar Pradesh (8 of 8 clear matches)"
+  },
+  "wb_districts": {
+   "matches": {
+    "Birbhum": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:307"
+     ],
+     "code": "307",
+     "entity_type": "district",
+     "hierarchy": "West Bengal(State)",
+     "kind": "exact name",
+     "title": "Birbhum"
+    },
+    "Darjeeling": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:309"
+     ],
+     "code": "309",
+     "entity_type": "district",
+     "hierarchy": "West Bengal(State)",
+     "kind": "exact name",
+     "resolved_by": "column type: district",
+     "title": "Darjeeling"
+    },
+    "Hooghly": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:312"
+     ],
+     "code": "312",
+     "entity_type": "district",
+     "hierarchy": "West Bengal(State)",
+     "kind": "exact name",
+     "title": "Hooghly"
+    },
+    "Howrah": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:313"
+     ],
+     "code": "313",
+     "entity_type": "district",
+     "hierarchy": "West Bengal(State)",
+     "kind": "exact name",
+     "resolved_by": "column type: district",
+     "title": "Howrah"
+    },
+    "Kolkata": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:315"
+     ],
+     "code": "315",
+     "entity_type": "district",
+     "hierarchy": "West Bengal(State)",
+     "kind": "exact name",
+     "resolved_by": "column type: district",
+     "title": "Kolkata"
+    },
+    "Malda": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:316"
+     ],
+     "code": "316",
+     "entity_type": "district",
+     "hierarchy": "West Bengal(State)",
+     "kind": "exact name",
+     "title": "Malda"
+    },
+    "Nadia": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:320"
+     ],
+     "code": "320",
+     "entity_type": "district",
+     "hierarchy": "West Bengal(State)",
+     "kind": "exact name",
+     "resolved_by": "column type: district",
+     "title": "Nadia"
+    },
+    "Purulia": {
+     "ambiguous": false,
+     "auto_fill": true,
+     "candidates": [
+      "district:321"
+     ],
+     "code": "321",
+     "entity_type": "district",
+     "hierarchy": "West Bengal(State)",
+     "kind": "exact name",
+     "resolved_by": "column type: district",
+     "title": "Purulia"
+    }
+   },
+   "scope": "Auto: West Bengal (8 of 8 clear matches)"
+  }
+ },
+ "labels": [
+  "Delhi",
+  "NCT of Delhi",
+  "NCT Delhi",
+  "New Delhi",
+  "Old Delhi",
+  "DL",
+  "North",
+  "South",
+  "East",
+  "West",
+  "Central",
+  "North East",
+  "North West",
+  "South East",
+  "South West",
+  "Outer North",
+  "Shahdara",
+  "Northeast",
+  "NDMC",
+  "ndmc",
+  "N.D.M.C",
+  "MCD",
+  "M.C.D.",
+  "Municipal Corporation of Delhi",
+  "E.D.M.C",
+  "EDMC",
+  "S.D.M.C",
+  "SDMC",
+  "Delhi cantt",
+  "Delhi cant",
+  "Delhi Cantt.",
+  "Shahbad Daulatpur",
+  "Tehri Daulatpur",
+  "Narela",
+  "Badarpur",
+  "Ward",
+  "Maharastra",
+  "West Bangal",
+  "Chattisgarh",
+  "Telengana",
+  "Uttrakhand",
+  "Orissa",
+  "Pondicherry",
+  "Uttaranchal",
+  "Tamilnadu",
+  "Bihar",
+  "Maharashtra",
+  "Kerala",
+  "Goa",
+  "Up Nagar",
+  "Ar Rahman",
+  "A.S.",
+  "Total",
+  "Grand Total",
+  "All",
+  "All Districts",
+  "India",
+  "Urban",
+  "Rural",
+  "Male",
+  "Female",
+  "Others",
+  "Not stated",
+  "NA",
+  "Yes",
+  "No",
+  "0",
+  "00",
+  "000000",
+  "1",
+  "7",
+  "30",
+  "100",
+  "551",
+  "793",
+  "2011",
+  "2024-25",
+  "Pale",
+  "Ella",
+  "Colva",
+  "Ponda",
+  "Moira",
+  "Delhi Cantonment Board",
+  "Central North",
+  "East Delhi Municipal Corporation",
+  "New Delhi Municipal Council",
+  "North Delhi Municipal Corporation",
+  "South Delhi Municipal Corporation",
+  "Adarsh Nagar",
+  "Badli",
+  "Bawana",
+  "Bijwasan",
+  "Burari",
+  "Chandni Chowk",
+  "Chhatarpur",
+  "Delhi Cantonment",
+  "Deoli",
+  "Dwarka",
+  "Gandhi Nagar",
+  "Gokalpur",
+  "Janakpuri",
+  "Jangpura",
+  "Kalkaji",
+  "Karawal Nagar",
+  "Karol Bagh",
+  "Kirari",
+  "Malviya Nagar",
+  "Matiala",
+  "Mehrauli",
+  "Model Town",
+  "Mundka",
+  "Najafgarh",
+  "Nangloi Jat",
+  "Patel Nagar",
+  "Patparganj",
+  "Rajouri Garden",
+  "Rohini",
+  "Sadar Bazar",
+  "Shakur Basti",
+  "Shalimar Bagh",
+  "Vikaspuri",
+  "Vishwas Nagar",
+  "Yamuna Vihar",
+  "Aali (Ct)",
+  "Asalat Pur Khawad",
+  "Babar Pur (Ct)",
+  "Bamnoli",
+  "Baqiabad (Ct)",
+  "Begum Pur (Ct)",
+  "Bharthal",
+  "Bindapur",
+  "Chak Chilla",
+  "Chattar Pur (Ct)",
+  "Chirag Delhi",
+  "Darya Pur Kalan (Ct)",
+  "Deorala",
+  "Dheerpur",
+  "Fateh Pur Jat",
+  "Garhi Rindhala",
+  "Gheora (Ct)",
+  "Ghonda Gujran Bangar",
+  "Goela Khurd",
+  "Hareoli",
+  "Hiran Kudna",
+  "Ibrahim Pur (Ct)",
+  "Jaffrabad (Ct)",
+  "Jait Pur (Ct)",
+  "Jhangola",
+  "Jiwan Pur Alias Johri Pur (Ct)",
+  "Kakrola",
+  "Kanjhawala (Ct)",
+  "Katewara",
+  "Khan Pur Dhani (Ct)",
+  "Kharkhari Rond",
+  "Khichripur",
+  "Kilokari",
+  "Kotla Mubarakpur",
+  "Libas Pur (Ct)",
+  "Madanpur Khadar",
+  "Malik Pur Kohi Alias Rang Puri (Ct)",
+  "Mangolpur Kalan",
+  "Maujpur",
+  "Mohammad Pur Majri (Ct)",
+  "Mukhmel Pur (Ct)",
+  "Muradabad Pahari (Ct)",
+  "Nangal Dawat",
+  "Nangli Razapur",
+  "Nilothi (Ct)",
+  "Oidenpuri",
+  "Paprawat",
+  "Pindwala Khurd",
+  "Posangipur",
+  "Qadi Pur (Ct)",
+  "Raghu Pur",
+  "Rajokri (Ct)",
+  "Rewla Kham Pur",
+  "Saboli",
+  "Sahbad Mohd",
+  "Sakdarpur",
+  "Samas Pur Khalsa",
+  "Sarai Sahji",
+  "Shadipur",
+  "Shahur Pur",
+  "Shanjar Pur(Un-Inhabited)",
+  "Singhu",
+  "Sunger Pur Delhi",
+  "Taj Pur Kalan",
+  "Tigri (Ct)",
+  "Timarpur",
+  "Tuglakabad",
+  "Yakutpur",
+  "Abul Fazal Enclave",
+  "Anand Parbat",
+  "Ashok Vihar",
+  "Baljit Nagar",
+  "Bazar Sita Ram",
+  "Chitaranjan Park",
+  "Daryaganj",
+  "Dichaon Kalan",
+  "Dwarka-C",
+  "Gharoli",
+  "Gopal Nagar",
+  "Hari Nagar-B",
+  "Holambi Khurd",
+  "Jaitpur",
+  "Jharoda",
+  "Kanti Nagar",
+  "Kardam Puri",
+  "Khanpur",
+  "Kohat Enclave",
+  "Lajpat Nagar",
+  "Madanpur Khadar West",
+  "Mahipalpur",
+  "Mangolpuri-A",
+  "Mubarak Pur Dabas",
+  "Mustafabad",
+  "Nangloi",
+  "Nehru Vihar",
+  "Nimri Colony",
+  "Pandav Nagar",
+  "Pooth Khurd",
+  "Punjabi Bagh",
+  "Raghubir Nagar",
+  "Ram Nagar",
+  "Rani Khera",
+  "Rohini-C",
+  "Rohini-H",
+  "Sagarpur-West",
+  "Sangam Vihar-A",
+  "Sant Nagar",
+  "Sawan Park",
+  "Shalimar Bagh -North",
+  "Sidharth Nagar",
+  "Subhash Mohalla",
+  "Sunder Nagri",
+  "Tughlakabad Extension",
+  "Vikas Nagar",
+  "Vivek Vihar",
+  "Ward No. 5",
+  "Welcome Colony",
+  "Bicholim",
+  "Canacona",
+  "City Corporation Panaji",
+  "Cuncolim",
+  "Curchorem Cacora",
+  "Mapusa",
+  "Margao",
+  "Mormugao",
+  "Pernem",
+  "Quepem",
+  "Sanguem",
+  "Sankhali",
+  "Valpoi",
+  "Bicholim (M CI) - Ward No 13",
+  "Bicholim (M Cl) - Ward No.10",
+  "Bicholim (M Cl) - Ward No.6",
+  "Canacona (M CI) - Ward No. 12",
+  "Canacona (M Cl) - Ward No.4",
+  "Canacona (M Cl) - Ward No.9",
+  "Cuncolim (M Ci)- Ward No. 11",
+  "Cuncolim (M Cl) - Ward No.3",
+  "Cuncolim (M Cl) - Ward No.8",
+  "Curchorem Cacora (M Cl) - Ward No.1",
+  "Curchorem Cacora (M Cl) - Ward No.5",
+  "Curchorem Cacora (Mci) - Ward No.11",
+  "Mapusa (M Ci) - Ward No. 14",
+  "Mapusa (M Ci) - Ward No. 20",
+  "Mapusa (M Cl) - Ward No.13",
+  "Mapusa (M Cl) - Ward No.6",
+  "Margao (M Cl) - Ward No.1",
+  "Margao (M Cl) - Ward No.14",
+  "Margao (M Cl) - Ward No.4",
+  "Margao (M Cl) - Ward No.9",
+  "Margao (Mci) - Ward No.18",
+  "Mormugao (M Ci) - Ward No. 22",
+  "Mormugao (M Cl) - Ward No.10",
+  "Mormugao (M Cl) - Ward No.15",
+  "Mormugao (M Cl) - Ward No.2",
+  "Mormugao (M Cl) - Ward No.6",
+  "Panaji (M Ci) - Ward No.17",
+  "Panaji (M Ci) - Ward No.22",
+  "Panaji (M Cl) - Ward No.13",
+  "Panaji (M Cl) - Ward No.3",
+  "Panaji (M Cl) - Ward No.8",
+  "Panaji (Mci) - Ward No.26",
+  "Pernem (M Cl) - Ward No.10",
+  "Pernem (M Cl) - Ward No.6",
+  "Ponda (M Cl) - Ward No.1",
+  "Ponda (M Cl) - Ward No.5",
+  "Ponda (Mci) - Ward No. 15",
+  "Quepem (M Cl) - Ward No.1",
+  "Quepem (M Cl) - Ward No.5",
+  "Quraish Nagar",
+  "Raja Garden",
+  "Ramesh Nagar",
+  "Rithala",
+  "Rohini-E",
+  "Rohtash Nagar",
+  "Sadh Nagar",
+  "Sainik Enclave",
+  "Sangam Vihar-C",
+  "Sanguem (M Cl) - Ward No.2",
+  "Sanguem (M Cl) - Ward No.7",
+  "Sanquelim (M Cl) - Ward No.1",
+  "Sanquelim (M Cl) - Ward No.4",
+  "Sanquelim (M Cl) - Ward No.9",
+  "Sarup Nagar",
+  "Shakur Pur",
+  "Shiv Vihar",
+  "Sri Ram Colony",
+  "Sultanpuri-C",
+  "Tilak Nagar",
+  "Tughlakabad",
+  "Valpoi (M Cl) - Ward No.2",
+  "Valpoi (M Cl) - Ward No.7",
+  "Vijay Vihar",
+  "Ward No. 4",
+  "Wazir Pur",
+  "Lucknow",
+  "Kanpur Nagar",
+  "Prayagraj",
+  "Allahabad",
+  "Ghaziabad",
+  "Rampur",
+  "Aurangabad",
+  "Kolkata",
+  "Howrah",
+  "Darjeeling",
+  "Medinipur",
+  "Bardhaman",
+  "Purba Bardhaman",
+  "Bengaluru Urban",
+  "Bangalore",
+  "Mysuru",
+  "Mysore",
+  "Belagavi",
+  "Hubballi-Dharwad",
+  "Gurugram",
+  "Gurgaon",
+  "Faridabad",
+  "Mewat",
+  "Nuh",
+  "Panipat",
+  "Patna",
+  "Chennai",
+  "Mumbai",
+  "Hyderabad"
+ ],
+ "probes": {
+  "aggregates": {
+   "lgd_eligible": 2,
+   "lgd_hits": 2,
+   "lgd_matchable": true
+  },
+  "common_words": {
+   "lgd_eligible": 5,
+   "lgd_hits": 2,
+   "lgd_matchable": true
+  },
+  "delhi_districts": {
+   "lgd_eligible": 6,
+   "lgd_hits": 6,
+   "lgd_matchable": true
+  },
+  "disease": {
+   "lgd_eligible": 3,
+   "lgd_hits": 1,
+   "lgd_matchable": false
+  },
+  "sex": {
+   "lgd_eligible": 2,
+   "lgd_hits": 0,
+   "lgd_matchable": false
+  },
+  "states": {
+   "lgd_eligible": 4,
+   "lgd_hits": 4,
+   "lgd_matchable": true
+  },
+  "states_misspelled": {
+   "lgd_eligible": 5,
+   "lgd_hits": 5,
+   "lgd_matchable": true
+  },
+  "two_places_of_ten": {
+   "lgd_eligible": 10,
+   "lgd_hits": 2,
+   "lgd_matchable": false
+  },
+  "vehicle": {
+   "lgd_eligible": 3,
+   "lgd_hits": 0,
+   "lgd_matchable": false
+  }
+ },
+ "singles": {
+  "0": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:940818",
+    "village:121719",
+    "village:161738",
+    "village:943309",
+    "village:943532",
+    "village:162333",
+    "village:167044",
+    "village:167360",
+    "village:167543",
+    "village:167622",
+    "village:167780",
+    "village:167793",
+    "village:940646",
+    "village:148140",
+    "village:192137",
+    "village:192473",
+    "village:192502",
+    "village:192521",
+    "village:192523",
+    "village:192527",
+    "village:941241",
+    "village:941261",
+    "village:193427",
+    "village:193553",
+    "village:193824",
+    "village:193825",
+    "village:941177",
+    "village:194250",
+    "village:941220",
+    "village:195054"
+   ],
+   "code": "940818",
+   "entity_type": "village",
+   "hierarchy": "Agra(Sub-District) / Agra(District) / Uttar Pradesh(State)",
+   "kind": "normalized name",
+   "title": "Basai Mushatkil Chungi Andar"
+  },
+  "00": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:943325",
+    "village:941271",
+    "village:942592",
+    "village:112020",
+    "village:112142",
+    "village:112342",
+    "village:112348",
+    "village:112351",
+    "village:112496",
+    "village:112925",
+    "village:112939",
+    "village:112940",
+    "village:112946",
+    "village:113250",
+    "village:113531",
+    "village:113621",
+    "village:113793",
+    "village:942012",
+    "village:942014",
+    "village:146253",
+    "village:146350",
+    "village:942884",
+    "village:942057",
+    "village:942084",
+    "village:118484",
+    "village:940458",
+    "village:940297",
+    "village:118636",
+    "village:211304",
+    "village:211389"
+   ],
+   "code": "943325",
+   "entity_type": "village",
+   "hierarchy": "Allahabad(Sub-District) / Prayagraj(District) / Uttar Pradesh(State)",
+   "kind": "normalized name",
+   "title": "Mo Pur Taluks Ibrahimpur"
+  },
+  "000000": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:110620",
+    "village:940504",
+    "village:942817"
+   ],
+   "code": "110620",
+   "entity_type": "village",
+   "hierarchy": "Kairana(Sub-District) / Shamli(District) / Uttar Pradesh(State)",
+   "kind": "similar name",
+   "title": "Kandhla"
+  },
+  "1": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:358",
+    "sub_district:397",
+    "sub_district:425",
+    "sub_district:386",
+    "sub_district:416",
+    "sub_district:393",
+    "sub_district:407",
+    "sub_district:382",
+    "sub_district:367",
+    "sub_district:370",
+    "sub_district:364",
+    "sub_district:411",
+    "sub_district:356",
+    "sub_district:375",
+    "sub_district:413",
+    "sub_district:404",
+    "sub_district:389",
+    "sub_district:378",
+    "sub_district:361",
+    "sub_district:362",
+    "sub_district:447",
+    "sub_district:439",
+    "sub_district:430",
+    "sub_district:451",
+    "sub_district:765",
+    "sub_district:752",
+    "sub_district:888",
+    "sub_district:907",
+    "sub_district:841",
+    "sub_district:964"
+   ],
+   "code": "358",
+   "entity_type": "sub_district",
+   "hierarchy": "Ambala(District) / Haryana(State)",
+   "kind": "code",
+   "title": "Naraingarh"
+  },
+  "100": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:57296",
+    "village:62375",
+    "village:645586",
+    "village:63864",
+    "village:60313",
+    "village:60374",
+    "village:58593",
+    "village:59765",
+    "village:60758",
+    "village:61240",
+    "village:61626",
+    "village:61851",
+    "village:62340",
+    "ward:1289949",
+    "village:61187",
+    "village:57381",
+    "village:63490",
+    "village:61091",
+    "village:63115",
+    "village:58789",
+    "ward:1290053",
+    "village:60142",
+    "village:62049",
+    "village:60038",
+    "village:63294",
+    "village:58151",
+    "village:61585",
+    "village:56947",
+    "ward:3301927",
+    "ward:2897443"
+   ],
+   "code": "57296",
+   "entity_type": "village",
+   "hierarchy": "Naraingarh(Sub-District) / Ambala(District) / Haryana(State)",
+   "kind": "partial name",
+   "title": "Azampur (100)"
+  },
+  "2011": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "ward:1289860",
+    "village:59848",
+    "village:62960",
+    "village:60340",
+    "village:63764",
+    "village:60780",
+    "village:62583",
+    "village:60590",
+    "village:62284",
+    "village:62548",
+    "village:63394",
+    "village:61856",
+    "village:59793",
+    "village:62956",
+    "village:63378",
+    "village:57096",
+    "village:57767",
+    "village:57127",
+    "ward:1289964",
+    "village:57614",
+    "village:58186",
+    "village:58663",
+    "village:63130",
+    "village:60331",
+    "village:63560",
+    "village:61942",
+    "village:176374",
+    "village:58214",
+    "village:57620",
+    "village:62259"
+   ],
+   "code": "1289860",
+   "entity_type": "ward",
+   "hierarchy": "North Delhi Municipal Corporation(Local Body)",
+   "kind": "fuzzy name",
+   "title": "Mukundpur"
+  },
+  "2024-25": null,
+  "30": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "district:155",
+    "sub_district:2297",
+    "sub_district:2463",
+    "state:30"
+   ],
+   "code": "155",
+   "entity_type": "district",
+   "hierarchy": "Uttar Pradesh(State)",
+   "kind": "code",
+   "title": "Kannauj"
+  },
+  "551": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "district:551"
+   ],
+   "code": "551",
+   "entity_type": "district",
+   "hierarchy": "Goa(State)",
+   "kind": "code",
+   "title": "North Goa"
+  },
+  "7": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:424",
+    "state:7",
+    "sub_district:894",
+    "sub_district:970",
+    "sub_district:751",
+    "sub_district:829",
+    "sub_district:2322",
+    "sub_district:2418",
+    "sub_district:2362",
+    "sub_district:2255",
+    "sub_district:2185",
+    "sub_district:2160",
+    "sub_district:2206",
+    "sub_district:2197",
+    "sub_district:2344",
+    "sub_district:2214",
+    "sub_district:2447",
+    "sub_district:2229",
+    "sub_district:2305",
+    "sub_district:2384",
+    "sub_district:2172",
+    "sub_district:2274",
+    "sub_district:5439",
+    "sub_district:5531",
+    "sub_district:5586",
+    "sub_district:5559",
+    "sub_district:5495",
+    "sub_district:5590",
+    "sub_district:5552",
+    "sub_district:5575"
+   ],
+   "code": "424",
+   "entity_type": "sub_district",
+   "hierarchy": "Nuh(District) / Haryana(State)",
+   "kind": "code",
+   "title": "Punahana"
+  },
+  "793": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "sub_district:793"
+   ],
+   "code": "793",
+   "entity_type": "sub_district",
+   "hierarchy": "Shahjahanpur(District) / Uttar Pradesh(State)",
+   "kind": "code",
+   "title": "Powayan"
+  },
+  "A.S.": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "ward:1289989",
+    "ward:1289963",
+    "village:598625",
+    "village:598702",
+    "village:597474",
+    "ward:1290030",
+    "village:598321",
+    "village:941021",
+    "ward:1290026",
+    "ward:33073",
+    "ward:28507",
+    "ward:28508",
+    "ward:1290055",
+    "village:598724",
+    "village:306222",
+    "village:114493",
+    "village:600221",
+    "village:600218",
+    "village:598672",
+    "ward:1290024",
+    "village:942595",
+    "village:158935",
+    "ward:3320923",
+    "village:112947",
+    "village:940441",
+    "village:940443",
+    "village:113699",
+    "village:114502",
+    "village:340929",
+    "village:339212"
+   ],
+   "code": "1289989",
+   "entity_type": "ward",
+   "hierarchy": "South Delhi Municipal Corporation(Local Body)",
+   "kind": "partial name",
+   "title": "Dwarka - A"
+  },
+  "Aali (Ct)": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:64086"
+   ],
+   "code": "64086",
+   "entity_type": "village",
+   "hierarchy": "Kalkaji(Sub-District) / South East(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Aali (Ct)"
+  },
+  "Abul Fazal Enclave": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1290055"
+   ],
+   "code": "1290055",
+   "entity_type": "ward",
+   "hierarchy": "South Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Abul Fazal Enclave"
+  },
+  "Adarsh Nagar": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:7571",
+    "ward:1289866"
+   ],
+   "code": "7571",
+   "entity_type": "sub_district",
+   "hierarchy": "North(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Adarsh Nagar"
+  },
+  "All": null,
+  "All Districts": null,
+  "Allahabad": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:63371",
+    "sub_district:890",
+    "village:113461",
+    "village:184674",
+    "local_body:277256",
+    "district:120",
+    "local_body:249369"
+   ],
+   "code": "63371",
+   "entity_type": "village",
+   "hierarchy": "Punahana(Sub-District) / Nuh(District) / Haryana(State)",
+   "kind": "exact name",
+   "title": "Allahabad(181)"
+  },
+  "Anand Parbat": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289931"
+   ],
+   "code": "1289931",
+   "entity_type": "ward",
+   "hierarchy": "North Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Anand Parbat"
+  },
+  "Ar Rahman": {
+   "ambiguous": false,
+   "auto_fill": false,
+   "candidates": [
+    "village:192479"
+   ],
+   "code": "192479",
+   "entity_type": "village",
+   "hierarchy": "Sagri(Sub-District) / Azamgarh(District) / Uttar Pradesh(State)",
+   "kind": "partial name",
+   "title": "Arazi Rahman Chak"
+  },
+  "Asalat Pur Khawad": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:64035"
+   ],
+   "code": "64035",
+   "entity_type": "village",
+   "hierarchy": "Matiala(Sub-District) / South West(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Asalat Pur Khawad"
+  },
+  "Ashok Vihar": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289924"
+   ],
+   "code": "1289924",
+   "entity_type": "ward",
+   "hierarchy": "North Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Ashok Vihar"
+  },
+  "Aurangabad": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:59868",
+    "village:57872",
+    "village:63818",
+    "village:122537",
+    "village:940755",
+    "village:192676",
+    "village:193419",
+    "village:195112",
+    "village:164017",
+    "village:164604",
+    "village:129549",
+    "village:129802",
+    "village:130073",
+    "village:130633",
+    "village:131036",
+    "village:179820",
+    "village:111624",
+    "village:112577",
+    "village:120639",
+    "village:157201",
+    "village:126105",
+    "village:120194",
+    "village:120254",
+    "village:205118",
+    "village:118182",
+    "village:149026",
+    "village:136012",
+    "village:126495",
+    "village:126215",
+    "village:109080"
+   ],
+   "code": "59868",
+   "entity_type": "village",
+   "hierarchy": "Rai St(Sub-District) / Sonipat(District) / Haryana(State)",
+   "kind": "exact name",
+   "title": "Aurangabad (38)"
+  },
+  "Babar Pur (Ct)": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:63980"
+   ],
+   "code": "63980",
+   "entity_type": "village",
+   "hierarchy": "Shahdara(Sub-District) / North East(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Babar Pur (Ct)"
+  },
+  "Badarpur": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:59139",
+    "village:58713",
+    "village:63224",
+    "sub_district:7573",
+    "village:961262",
+    "village:128462",
+    "village:121257",
+    "village:119686",
+    "ward:1290048"
+   ],
+   "code": "59139",
+   "entity_type": "village",
+   "hierarchy": "Indri(Sub-District) / Karnal(District) / Haryana(State)",
+   "kind": "exact name",
+   "title": "Badarpur (41)"
+  },
+  "Badli": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:6444",
+    "village:61795",
+    "village:63356",
+    "sub_district:7570",
+    "village:961383",
+    "village:116554",
+    "village:598230"
+   ],
+   "code": "6444",
+   "entity_type": "sub_district",
+   "hierarchy": "Jhajjar(District) / Haryana(State)",
+   "kind": "exact name",
+   "title": "Badli"
+  },
+  "Baljit Nagar": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289946"
+   ],
+   "code": "1289946",
+   "entity_type": "ward",
+   "hierarchy": "North Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Baljit Nagar"
+  },
+  "Bamnoli": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:961370",
+    "village:112439",
+    "village:113596",
+    "village:113789",
+    "village:114120",
+    "village:110585"
+   ],
+   "code": "961370",
+   "entity_type": "village",
+   "hierarchy": "Bijwasan(Sub-District) / South West(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Bamnoli"
+  },
+  "Bangalore": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:939411",
+    "district:525"
+   ],
+   "code": "939411",
+   "entity_type": "village",
+   "hierarchy": "Bengaluru North(Sub-District) / Bengaluru Urban(District) / Karnataka(State)",
+   "kind": "exact name",
+   "title": "Bangalore"
+  },
+  "Baqiabad (Ct)": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:63969"
+   ],
+   "code": "63969",
+   "entity_type": "village",
+   "hierarchy": "Karawal Nagar(Sub-District) / North East(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Baqiabad (Ct)"
+  },
+  "Bardhaman": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "district:306",
+    "district:704"
+   ],
+   "code": "306",
+   "entity_type": "district",
+   "hierarchy": "West Bengal(State)",
+   "kind": "exact name",
+   "title": "Purba Bardhaman"
+  },
+  "Bawana": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:61985",
+    "sub_district:7582",
+    "village:63922",
+    "village:111075",
+    "ward:1289879"
+   ],
+   "code": "61985",
+   "entity_type": "village",
+   "hierarchy": "Mahendragarh(Sub-District) / Mahendragarh(District) / Haryana(State)",
+   "kind": "exact name",
+   "title": "Bawana(52)"
+  },
+  "Bazar Sita Ram": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289936"
+   ],
+   "code": "1289936",
+   "entity_type": "ward",
+   "hierarchy": "North Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Bazar Sita Ram"
+  },
+  "Begum Pur (Ct)": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:63946"
+   ],
+   "code": "63946",
+   "entity_type": "village",
+   "hierarchy": "Malviya Nagar(Sub-District) / South(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Begum Pur (Ct)"
+  },
+  "Belagavi": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "district:527",
+    "sub_district:5438",
+    "village:938220",
+    "village:607716",
+    "local_body:251824"
+   ],
+   "code": "527",
+   "entity_type": "district",
+   "hierarchy": "Karnataka(State)",
+   "kind": "exact name",
+   "title": "Belagavi"
+  },
+  "Bengaluru Urban": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "district:525"
+   ],
+   "code": "525",
+   "entity_type": "district",
+   "hierarchy": "Karnataka(State)",
+   "kind": "exact name",
+   "title": "Bengaluru Urban"
+  },
+  "Bharthal": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:961371"
+   ],
+   "code": "961371",
+   "entity_type": "village",
+   "hierarchy": "Bijwasan(Sub-District) / South West(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Bharthal"
+  },
+  "Bicholim": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:5612",
+    "village:945831",
+    "local_body:252075"
+   ],
+   "code": "5612",
+   "entity_type": "sub_district",
+   "hierarchy": "North Goa(District) / Goa(State)",
+   "kind": "exact name",
+   "title": "Bicholim"
+  },
+  "Bicholim (M CI) - Ward No 13": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:3055173"
+   ],
+   "code": "3055173",
+   "entity_type": "ward",
+   "hierarchy": "Bicholim(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Bicholim (M CI) - Ward No 13"
+  },
+  "Bicholim (M Cl) - Ward No.10": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:74921"
+   ],
+   "code": "74921",
+   "entity_type": "ward",
+   "hierarchy": "Bicholim(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Bicholim (M Cl) - Ward No.10"
+  },
+  "Bicholim (M Cl) - Ward No.6": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:68191"
+   ],
+   "code": "68191",
+   "entity_type": "ward",
+   "hierarchy": "Bicholim(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Bicholim (M Cl) - Ward No.6"
+  },
+  "Bihar": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:146360",
+    "village:153897",
+    "village:149458",
+    "village:154255",
+    "village:154421",
+    "state:10"
+   ],
+   "code": "146360",
+   "entity_type": "village",
+   "hierarchy": "Farrukhabad(Sub-District) / Farrukhabad(District) / Uttar Pradesh(State)",
+   "kind": "exact name",
+   "title": "Bihar"
+  },
+  "Bijwasan": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:7580",
+    "village:961372",
+    "ward:1290001"
+   ],
+   "code": "7580",
+   "entity_type": "sub_district",
+   "hierarchy": "South West(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Bijwasan"
+  },
+  "Bindapur": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:934114",
+    "village:961313",
+    "ward:1289982"
+   ],
+   "code": "934114",
+   "entity_type": "village",
+   "hierarchy": "Wazirabad St(Sub-District) / Gurugram(District) / Haryana(State)",
+   "kind": "exact name",
+   "title": "Bindapur (93)"
+  },
+  "Burari": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:7569",
+    "village:63957",
+    "ward:1289856"
+   ],
+   "code": "7569",
+   "entity_type": "sub_district",
+   "hierarchy": "North(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Burari"
+  },
+  "Canacona": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:5619",
+    "village:627024",
+    "local_body:252100"
+   ],
+   "code": "5619",
+   "entity_type": "sub_district",
+   "hierarchy": "Kushavati(District) / Goa(State)",
+   "kind": "exact name",
+   "title": "Canacona"
+  },
+  "Canacona (M CI) - Ward No. 12": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:3055176"
+   ],
+   "code": "3055176",
+   "entity_type": "ward",
+   "hierarchy": "Canacona(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Canacona (M CI) - Ward No. 12"
+  },
+  "Canacona (M Cl) - Ward No.4": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1629"
+   ],
+   "code": "1629",
+   "entity_type": "ward",
+   "hierarchy": "Canacona(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Canacona (M Cl) - Ward No.4"
+  },
+  "Canacona (M Cl) - Ward No.9": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1634"
+   ],
+   "code": "1634",
+   "entity_type": "ward",
+   "hierarchy": "Canacona(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Canacona (M Cl) - Ward No.9"
+  },
+  "Central": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "district:77"
+   ],
+   "code": "77",
+   "entity_type": "district",
+   "hierarchy": "Delhi(State)",
+   "kind": "exact name",
+   "title": "Central"
+  },
+  "Central North": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "district:796"
+   ],
+   "code": "796",
+   "entity_type": "district",
+   "hierarchy": "Delhi(State)",
+   "kind": "exact name",
+   "title": "Central North"
+  },
+  "Chak Chilla": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:961271"
+   ],
+   "code": "961271",
+   "entity_type": "village",
+   "hierarchy": "Kalkaji(Sub-District) / South East(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Chak Chilla"
+  },
+  "Chandni Chowk": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:7574",
+    "ward:1289933"
+   ],
+   "code": "7574",
+   "entity_type": "sub_district",
+   "hierarchy": "Old Delhi(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Chandni Chowk"
+  },
+  "Chattar Pur (Ct)": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:64073"
+   ],
+   "code": "64073",
+   "entity_type": "village",
+   "hierarchy": "Chhatarpur(Sub-District) / South(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Chattar Pur (Ct)"
+  },
+  "Chattisgarh": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "state:22",
+    "village:60654"
+   ],
+   "code": "22",
+   "entity_type": "state",
+   "hierarchy": null,
+   "kind": "fuzzy name",
+   "title": "Chhattisgarh"
+  },
+  "Chennai": {
+   "ambiguous": false,
+   "auto_fill": false,
+   "candidates": [
+    "village:617535"
+   ],
+   "code": "617535",
+   "entity_type": "village",
+   "hierarchy": "Bantval(Sub-District) / Dakshina Kannada(District) / Karnataka(State)",
+   "kind": "partial name",
+   "title": "Chennaithodi"
+  },
+  "Chhatarpur": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:7587",
+    "village:150079",
+    "village:123191",
+    "village:158621",
+    "village:214301",
+    "ward:1290023"
+   ],
+   "code": "7587",
+   "entity_type": "sub_district",
+   "hierarchy": "South(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Chhatarpur"
+  },
+  "Chirag Delhi": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:961391",
+    "ward:1290041"
+   ],
+   "code": "961391",
+   "entity_type": "village",
+   "hierarchy": "Malviya Nagar(Sub-District) / South(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Chirag Delhi"
+  },
+  "Chitaranjan Park": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1290040"
+   ],
+   "code": "1290040",
+   "entity_type": "ward",
+   "hierarchy": "South Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Chitaranjan Park"
+  },
+  "City Corporation Panaji": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "local_body:252071"
+   ],
+   "code": "252071",
+   "entity_type": "local_body",
+   "hierarchy": "Municipal Corporation / Goa(State)",
+   "kind": "exact name",
+   "title": "City Corporation Panaji"
+  },
+  "Colva": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:626897"
+   ],
+   "code": "626897",
+   "entity_type": "village",
+   "hierarchy": "Salcete(Sub-District) / South Goa(District) / Goa(State)",
+   "kind": "exact name",
+   "title": "Colva"
+  },
+  "Cuncolim": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:926704",
+    "local_body:252095"
+   ],
+   "code": "926704",
+   "entity_type": "village",
+   "hierarchy": "Salcete(Sub-District) / South Goa(District) / Goa(State)",
+   "kind": "exact name",
+   "title": "Cuncolim"
+  },
+  "Cuncolim (M Ci)- Ward No. 11": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1307283"
+   ],
+   "code": "1307283",
+   "entity_type": "ward",
+   "hierarchy": "Cuncolim(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Cuncolim (M Ci)- Ward No. 11"
+  },
+  "Cuncolim (M Cl) - Ward No.3": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1616"
+   ],
+   "code": "1616",
+   "entity_type": "ward",
+   "hierarchy": "Cuncolim(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Cuncolim (M Cl) - Ward No.3"
+  },
+  "Cuncolim (M Cl) - Ward No.8": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1621"
+   ],
+   "code": "1621",
+   "entity_type": "ward",
+   "hierarchy": "Cuncolim(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Cuncolim (M Cl) - Ward No.8"
+  },
+  "Curchorem Cacora": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "local_body:252096"
+   ],
+   "code": "252096",
+   "entity_type": "local_body",
+   "hierarchy": "Municipality / Goa(State)",
+   "kind": "exact name",
+   "title": "Curchorem Cacora"
+  },
+  "Curchorem Cacora (M Cl) - Ward No.1": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:37268"
+   ],
+   "code": "37268",
+   "entity_type": "ward",
+   "hierarchy": "Curchorem Cacora(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Curchorem Cacora (M Cl) - Ward No.1"
+  },
+  "Curchorem Cacora (M Cl) - Ward No.5": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:37375"
+   ],
+   "code": "37375",
+   "entity_type": "ward",
+   "hierarchy": "Curchorem Cacora(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Curchorem Cacora (M Cl) - Ward No.5"
+  },
+  "Curchorem Cacora (Mci) - Ward No.11": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:924820"
+   ],
+   "code": "924820",
+   "entity_type": "ward",
+   "hierarchy": "Curchorem Cacora(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Curchorem Cacora (Mci) - Ward No.11"
+  },
+  "DL": {
+   "ambiguous": false,
+   "auto_fill": false,
+   "candidates": [
+    "village:940504"
+   ],
+   "code": "940504",
+   "entity_type": "village",
+   "hierarchy": "Bansdih(Sub-District) / Ballia(District) / Uttar Pradesh(State)",
+   "kind": "partial name",
+   "title": "Dlrmr Urf Chakviliyam"
+  },
+  "Darjeeling": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "district:309",
+    "local_body:249946"
+   ],
+   "code": "309",
+   "entity_type": "district",
+   "hierarchy": "West Bengal(State)",
+   "kind": "exact name",
+   "title": "Darjeeling"
+  },
+  "Darya Pur Kalan (Ct)": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:63923"
+   ],
+   "code": "63923",
+   "entity_type": "village",
+   "hierarchy": "Bawana(Sub-District) / Outer North(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Darya Pur Kalan (Ct)"
+  },
+  "Daryaganj": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1290008"
+   ],
+   "code": "1290008",
+   "entity_type": "ward",
+   "hierarchy": "South Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Daryaganj"
+  },
+  "Delhi": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "state:7",
+    "village:961251",
+    "village:212739"
+   ],
+   "code": "7",
+   "entity_type": "state",
+   "hierarchy": null,
+   "kind": "exact name",
+   "title": "Delhi"
+  },
+  "Delhi Cantonment": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "sub_district:452"
+   ],
+   "code": "452",
+   "entity_type": "sub_district",
+   "hierarchy": "New Delhi(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Delhi Cantonment"
+  },
+  "Delhi Cantonment Board": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "cantonment_board:276403"
+   ],
+   "code": "276403",
+   "entity_type": "cantonment_board",
+   "hierarchy": null,
+   "kind": "exact name",
+   "title": "Delhi Cantonment Board"
+  },
+  "Delhi Cantt.": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:452",
+    "cantonment_board:276403"
+   ],
+   "code": "452",
+   "entity_type": "sub_district",
+   "hierarchy": "New Delhi(District) / Delhi(State)",
+   "kind": "normalized name",
+   "title": "Delhi Cantonment"
+  },
+  "Delhi cant": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:452",
+    "cantonment_board:276403"
+   ],
+   "code": "452",
+   "entity_type": "sub_district",
+   "hierarchy": "New Delhi(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Delhi Cantonment"
+  },
+  "Delhi cantt": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:452",
+    "cantonment_board:276403"
+   ],
+   "code": "452",
+   "entity_type": "sub_district",
+   "hierarchy": "New Delhi(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Delhi Cantonment"
+  },
+  "Deoli": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:7588",
+    "village:64076",
+    "village:164365",
+    "village:157996",
+    "village:120057",
+    "village:343702",
+    "ward:1290029"
+   ],
+   "code": "7588",
+   "entity_type": "sub_district",
+   "hierarchy": "South(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Deoli"
+  },
+  "Deorala": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:64044"
+   ],
+   "code": "64044",
+   "entity_type": "village",
+   "hierarchy": "Matiala(Sub-District) / South West(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Deorala"
+  },
+  "Dheerpur": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:961355",
+    "village:129948",
+    "village:130924",
+    "village:137816"
+   ],
+   "code": "961355",
+   "entity_type": "village",
+   "hierarchy": "Adarsh Nagar(Sub-District) / North(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Dheerpur"
+  },
+  "Dichaon Kalan": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:64004",
+    "ward:1289995"
+   ],
+   "code": "64004",
+   "entity_type": "village",
+   "hierarchy": "Najafgarh(Sub-District) / South West(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Dichaon Kalan"
+  },
+  "Dwarka": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:61513",
+    "sub_district:7592"
+   ],
+   "code": "61513",
+   "entity_type": "village",
+   "hierarchy": "Badhra(Sub-District) / Charkhi Dadri(District) / Haryana(State)",
+   "kind": "exact name",
+   "title": "Dwarka(31)"
+  },
+  "Dwarka-C": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1290000"
+   ],
+   "code": "1290000",
+   "entity_type": "ward",
+   "hierarchy": "South Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Dwarka-C"
+  },
+  "E.D.M.C": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "local_body:276400"
+   ],
+   "code": "276400",
+   "entity_type": "local_body",
+   "hierarchy": null,
+   "kind": "exact name",
+   "title": "East Delhi Municipal Corporation"
+  },
+  "EDMC": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "local_body:276400"
+   ],
+   "code": "276400",
+   "entity_type": "local_body",
+   "hierarchy": null,
+   "kind": "exact name",
+   "title": "East Delhi Municipal Corporation"
+  },
+  "East": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "district:78"
+   ],
+   "code": "78",
+   "entity_type": "district",
+   "hierarchy": "Delhi(State)",
+   "kind": "exact name",
+   "title": "East"
+  },
+  "East Delhi Municipal Corporation": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "local_body:276400"
+   ],
+   "code": "276400",
+   "entity_type": "local_body",
+   "hierarchy": null,
+   "kind": "exact name",
+   "title": "East Delhi Municipal Corporation"
+  },
+  "Ella": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:626714"
+   ],
+   "code": "626714",
+   "entity_type": "village",
+   "hierarchy": "Tiswadi(Sub-District) / North Goa(District) / Goa(State)",
+   "kind": "exact name",
+   "title": "Ella"
+  },
+  "Faridabad": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "district:60",
+    "sub_district:425",
+    "village:934092",
+    "village:194565",
+    "village:201056",
+    "local_body:248585"
+   ],
+   "code": "60",
+   "entity_type": "district",
+   "hierarchy": "Haryana(State)",
+   "kind": "exact name",
+   "title": "Faridabad"
+  },
+  "Fateh Pur Jat": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:63879"
+   ],
+   "code": "63879",
+   "entity_type": "village",
+   "hierarchy": "Narela(Sub-District) / Outer North(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Fateh Pur Jat"
+  },
+  "Female": null,
+  "Gandhi Nagar": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:439",
+    "ward:604263",
+    "ward:25187"
+   ],
+   "code": "439",
+   "entity_type": "sub_district",
+   "hierarchy": "East(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Gandhi Nagar"
+  },
+  "Garhi Rindhala": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:63934"
+   ],
+   "code": "63934",
+   "entity_type": "village",
+   "hierarchy": "Mundka(Sub-District) / Outer North(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Garhi Rindhala"
+  },
+  "Gharoli": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:63986",
+    "ward:1289791"
+   ],
+   "code": "63986",
+   "entity_type": "village",
+   "hierarchy": "Patparganj(Sub-District) / East(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Gharoli (Ct)"
+  },
+  "Ghaziabad": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "district:145",
+    "sub_district:739",
+    "local_body:248988"
+   ],
+   "code": "145",
+   "entity_type": "district",
+   "hierarchy": "Uttar Pradesh(State)",
+   "kind": "exact name",
+   "title": "Ghaziabad"
+  },
+  "Gheora (Ct)": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:63939"
+   ],
+   "code": "63939",
+   "entity_type": "village",
+   "hierarchy": "Mundka(Sub-District) / Outer North(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Gheora (Ct)"
+  },
+  "Ghonda Gujran Bangar": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:961321"
+   ],
+   "code": "961321",
+   "entity_type": "village",
+   "hierarchy": "Shahdara(Sub-District) / North East(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Ghonda Gujran Bangar"
+  },
+  "Goa": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "state:30"
+   ],
+   "code": "30",
+   "entity_type": "state",
+   "hierarchy": null,
+   "kind": "exact name",
+   "title": "Goa"
+  },
+  "Goela Khurd": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:64011"
+   ],
+   "code": "64011",
+   "entity_type": "village",
+   "hierarchy": "Matiala(Sub-District) / South West(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Goela Khurd"
+  },
+  "Gokalpur": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:62149",
+    "village:62548",
+    "village:63333",
+    "sub_district:7584",
+    "village:203879",
+    "village:175767",
+    "village:109267",
+    "village:109716"
+   ],
+   "code": "62149",
+   "entity_type": "village",
+   "hierarchy": "Ateli(Sub-District) / Mahendragarh(District) / Haryana(State)",
+   "kind": "exact name",
+   "title": "Gokalpur(26)"
+  },
+  "Gopal Nagar": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:199905",
+    "village:199941",
+    "village:131310",
+    "village:325997",
+    "village:327714",
+    "village:328086",
+    "village:311576",
+    "village:344357",
+    "village:344417",
+    "village:338410",
+    "village:342146",
+    "village:315906",
+    "ward:1289994"
+   ],
+   "code": "199905",
+   "entity_type": "village",
+   "hierarchy": "Bairia(Sub-District) / Ballia(District) / Uttar Pradesh(State)",
+   "kind": "exact name",
+   "title": "Gopal Nagar"
+  },
+  "Grand Total": null,
+  "Gurgaon": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:417",
+    "village:934184",
+    "village:128376",
+    "village:149503",
+    "village:116264",
+    "district:62",
+    "local_body:248576"
+   ],
+   "code": "417",
+   "entity_type": "sub_district",
+   "hierarchy": "Gurugram(District) / Haryana(State)",
+   "kind": "exact name",
+   "title": "Gurgaon"
+  },
+  "Gurugram": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "district:62",
+    "local_body:248576"
+   ],
+   "code": "62",
+   "entity_type": "district",
+   "hierarchy": "Haryana(State)",
+   "kind": "exact name",
+   "title": "Gurugram"
+  },
+  "Hareoli": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:63886"
+   ],
+   "code": "63886",
+   "entity_type": "village",
+   "hierarchy": "Bawana(Sub-District) / Outer North(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Hareoli"
+  },
+  "Hari Nagar-B": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1290050"
+   ],
+   "code": "1290050",
+   "entity_type": "ward",
+   "hierarchy": "South Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Hari Nagar-B"
+  },
+  "Hiran Kudna": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:961307"
+   ],
+   "code": "961307",
+   "entity_type": "village",
+   "hierarchy": "Mundka(Sub-District) / Outer North(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Hiran Kudna"
+  },
+  "Holambi Khurd": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:63894",
+    "ward:1289853"
+   ],
+   "code": "63894",
+   "entity_type": "village",
+   "hierarchy": "Narela(Sub-District) / Outer North(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Holambi Khurd"
+  },
+  "Howrah": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "district:313",
+    "local_body:250247"
+   ],
+   "code": "313",
+   "entity_type": "district",
+   "hierarchy": "West Bengal(State)",
+   "kind": "exact name",
+   "title": "Howrah"
+  },
+  "Hubballi-Dharwad": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "local_body:251893"
+   ],
+   "code": "251893",
+   "entity_type": "local_body",
+   "hierarchy": "City Corporation / Karnataka(State)",
+   "kind": "exact name",
+   "title": "Hubballi-Dharwad"
+  },
+  "Hyderabad": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "local_body:249218"
+   ],
+   "code": "249218",
+   "entity_type": "local_body",
+   "hierarchy": "Town Panchayat / Uttar Pradesh(State)",
+   "kind": "exact name",
+   "title": "Hyderabad"
+  },
+  "Ibrahim Pur (Ct)": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:63912"
+   ],
+   "code": "63912",
+   "entity_type": "village",
+   "hierarchy": "Burari(Sub-District) / North(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Ibrahim Pur (Ct)"
+  },
+  "India": null,
+  "Jaffrabad (Ct)": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:63981"
+   ],
+   "code": "63981",
+   "entity_type": "village",
+   "hierarchy": "Shahdara(Sub-District) / North East(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Jaffrabad (Ct)"
+  },
+  "Jait Pur (Ct)": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:64087"
+   ],
+   "code": "64087",
+   "entity_type": "village",
+   "hierarchy": "Badarpur(Sub-District) / South East(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Jait Pur (Ct)"
+  },
+  "Jaitpur": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:61901",
+    "village:58088",
+    "village:122693",
+    "village:161688",
+    "village:168064",
+    "village:192573",
+    "village:164256",
+    "village:127542",
+    "village:127632",
+    "village:120462",
+    "village:147837",
+    "village:125518",
+    "village:125657",
+    "village:175447",
+    "village:185338",
+    "village:188053",
+    "village:139665",
+    "village:202181",
+    "village:123366",
+    "village:154422",
+    "village:126502",
+    "village:123773",
+    "village:196755",
+    "village:115108",
+    "village:111068",
+    "village:144378",
+    "village:178253",
+    "village:138034",
+    "village:144003",
+    "village:116106"
+   ],
+   "code": "61901",
+   "entity_type": "village",
+   "hierarchy": "Jhajjar(Sub-District) / Jhajjar(District) / Haryana(State)",
+   "kind": "exact name",
+   "title": "Jaitpur(187)"
+  },
+  "Janakpuri": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "sub_district:7590"
+   ],
+   "code": "7590",
+   "entity_type": "sub_district",
+   "hierarchy": "West(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Janakpuri"
+  },
+  "Jangpura": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "sub_district:7572"
+   ],
+   "code": "7572",
+   "entity_type": "sub_district",
+   "hierarchy": "South East(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Jangpura"
+  },
+  "Jhangola": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:63875"
+   ],
+   "code": "63875",
+   "entity_type": "village",
+   "hierarchy": "Narela(Sub-District) / Outer North(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Jhangola"
+  },
+  "Jharoda": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:62358",
+    "ward:1289857"
+   ],
+   "code": "62358",
+   "entity_type": "village",
+   "hierarchy": "Nahar St(Sub-District) / Rewari(District) / Haryana(State)",
+   "kind": "exact name",
+   "title": "Jharoda (5)"
+  },
+  "Jiwan Pur Alias Johri Pur (Ct)": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:63972"
+   ],
+   "code": "63972",
+   "entity_type": "village",
+   "hierarchy": "Gokalpur(Sub-District) / North East(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Jiwan Pur Alias Johri Pur (Ct)"
+  },
+  "Kakrola": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:961364"
+   ],
+   "code": "961364",
+   "entity_type": "village",
+   "hierarchy": "Matiala(Sub-District) / South West(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Kakrola"
+  },
+  "Kalkaji": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:456",
+    "ward:1290043"
+   ],
+   "code": "456",
+   "entity_type": "sub_district",
+   "hierarchy": "South East(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Kalkaji"
+  },
+  "Kanjhawala (Ct)": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:63938"
+   ],
+   "code": "63938",
+   "entity_type": "village",
+   "hierarchy": "Mundka(Sub-District) / Outer North(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Kanjhawala (Ct)"
+  },
+  "Kanpur Nagar": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "district:157"
+   ],
+   "code": "157",
+   "entity_type": "district",
+   "hierarchy": "Uttar Pradesh(State)",
+   "kind": "exact name",
+   "title": "Kanpur Nagar"
+  },
+  "Kanti Nagar": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289811"
+   ],
+   "code": "1289811",
+   "entity_type": "ward",
+   "hierarchy": "East Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Kanti Nagar"
+  },
+  "Karawal Nagar": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:6083",
+    "village:63970"
+   ],
+   "code": "6083",
+   "entity_type": "sub_district",
+   "hierarchy": "North East(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Karawal Nagar"
+  },
+  "Kardam Puri": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289834"
+   ],
+   "code": "1289834",
+   "entity_type": "ward",
+   "hierarchy": "East Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Kardam Puri"
+  },
+  "Karol Bagh": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:447",
+    "ward:1289941"
+   ],
+   "code": "447",
+   "entity_type": "sub_district",
+   "hierarchy": "Central(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Karol Bagh"
+  },
+  "Katewara": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:63889"
+   ],
+   "code": "63889",
+   "entity_type": "village",
+   "hierarchy": "Bawana(Sub-District) / Outer North(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Katewara"
+  },
+  "Kerala": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "state:32"
+   ],
+   "code": "32",
+   "entity_type": "state",
+   "hierarchy": null,
+   "kind": "exact name",
+   "title": "Kerala"
+  },
+  "Khan Pur Dhani (Ct)": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:63974"
+   ],
+   "code": "63974",
+   "entity_type": "village",
+   "hierarchy": "Yamuna Vihar(Sub-District) / North East(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Khan Pur Dhani (Ct)"
+  },
+  "Khanpur": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:57515",
+    "village:60464",
+    "village:62793",
+    "village:59990",
+    "village:58841",
+    "village:59069",
+    "village:62261",
+    "village:57706",
+    "village:63088",
+    "village:61053",
+    "village:961408",
+    "village:124958",
+    "village:161422",
+    "village:163313",
+    "village:168422",
+    "village:192192",
+    "village:194028",
+    "village:194346",
+    "village:194417",
+    "village:194902",
+    "village:195666",
+    "village:172323",
+    "village:174106",
+    "village:155333",
+    "village:165581",
+    "village:129680",
+    "village:130143",
+    "village:130988",
+    "village:111533",
+    "village:112762"
+   ],
+   "code": "57515",
+   "entity_type": "village",
+   "hierarchy": "Saha St(Sub-District) / Ambala(District) / Haryana(State)",
+   "kind": "exact name",
+   "title": "Khanpur (190)"
+  },
+  "Kharkhari Rond": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:64025"
+   ],
+   "code": "64025",
+   "entity_type": "village",
+   "hierarchy": "Matiala(Sub-District) / South West(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Kharkhari Rond"
+  },
+  "Khichripur": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:961329"
+   ],
+   "code": "961329",
+   "entity_type": "village",
+   "hierarchy": "Patparganj(Sub-District) / East(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Khichripur"
+  },
+  "Kilokari": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:961275"
+   ],
+   "code": "961275",
+   "entity_type": "village",
+   "hierarchy": "Kalkaji(Sub-District) / South East(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Kilokari"
+  },
+  "Kirari": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:7594",
+    "village:116077"
+   ],
+   "code": "7594",
+   "entity_type": "sub_district",
+   "hierarchy": "North West(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Kirari"
+  },
+  "Kohat Enclave": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289917"
+   ],
+   "code": "1289917",
+   "entity_type": "ward",
+   "hierarchy": "North Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Kohat Enclave"
+  },
+  "Kolkata": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "district:315",
+    "local_body:250299"
+   ],
+   "code": "315",
+   "entity_type": "district",
+   "hierarchy": "West Bengal(State)",
+   "kind": "exact name",
+   "title": "Kolkata"
+  },
+  "Kotla Mubarakpur": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:961266",
+    "ward:1290013"
+   ],
+   "code": "961266",
+   "entity_type": "village",
+   "hierarchy": "Jangpura(Sub-District) / South East(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Kotla Mubarakpur"
+  },
+  "Lajpat Nagar": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1290010"
+   ],
+   "code": "1290010",
+   "entity_type": "ward",
+   "hierarchy": "South Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Lajpat Nagar"
+  },
+  "Libas Pur (Ct)": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:63914"
+   ],
+   "code": "63914",
+   "entity_type": "village",
+   "hierarchy": "Badli(Sub-District) / North(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Libas Pur (Ct)"
+  },
+  "Lucknow": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "district:162",
+    "local_body:249234",
+    "local_body:277269"
+   ],
+   "code": "162",
+   "entity_type": "district",
+   "hierarchy": "Uttar Pradesh(State)",
+   "kind": "exact name",
+   "title": "Lucknow"
+  },
+  "M.C.D.": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "local_body:276400",
+    "local_body:276401",
+    "local_body:276402"
+   ],
+   "code": "276400",
+   "entity_type": "local_body",
+   "hierarchy": null,
+   "kind": "exact name",
+   "title": "East Delhi Municipal Corporation"
+  },
+  "MCD": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "local_body:276400",
+    "local_body:276401",
+    "local_body:276402"
+   ],
+   "code": "276400",
+   "entity_type": "local_body",
+   "hierarchy": null,
+   "kind": "exact name",
+   "title": "East Delhi Municipal Corporation"
+  },
+  "Madanpur Khadar": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:961276"
+   ],
+   "code": "961276",
+   "entity_type": "village",
+   "hierarchy": "Kalkaji(Sub-District) / South East(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Madanpur Khadar"
+  },
+  "Madanpur Khadar West": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1290057"
+   ],
+   "code": "1290057",
+   "entity_type": "ward",
+   "hierarchy": "South Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Madanpur Khadar West"
+  },
+  "Maharashtra": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "state:27"
+   ],
+   "code": "27",
+   "entity_type": "state",
+   "hierarchy": null,
+   "kind": "exact name",
+   "title": "Maharashtra"
+  },
+  "Maharastra": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "state:27",
+    "village:312112",
+    "village:171574",
+    "village:176338",
+    "village:200275",
+    "village:176635"
+   ],
+   "code": "27",
+   "entity_type": "state",
+   "hierarchy": null,
+   "kind": "fuzzy name",
+   "title": "Maharashtra"
+  },
+  "Mahipalpur": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:961378",
+    "village:192419",
+    "village:147922",
+    "village:205346",
+    "village:150095",
+    "village:324974",
+    "ward:1290003"
+   ],
+   "code": "961378",
+   "entity_type": "village",
+   "hierarchy": "Bijwasan(Sub-District) / South West(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Mahipalpur"
+  },
+  "Male": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:601367",
+    "village:608392",
+    "village:123255",
+    "village:182576",
+    "village:306726",
+    "village:167309",
+    "village:197997",
+    "village:138870",
+    "village:197728",
+    "village:196243",
+    "village:197729",
+    "village:134638",
+    "village:608463",
+    "village:152280",
+    "village:204798",
+    "village:169523",
+    "village:209899",
+    "village:204689",
+    "village:138960",
+    "village:203000",
+    "village:208342",
+    "village:141046",
+    "village:141977",
+    "village:144189",
+    "village:155291",
+    "village:940026",
+    "village:63520",
+    "village:166174",
+    "village:166639",
+    "village:166173"
+   ],
+   "code": "601367",
+   "entity_type": "village",
+   "hierarchy": "Kukanoor(Sub-District) / Koppal(District) / Karnataka(State)",
+   "kind": "partial name",
+   "title": "Male Koppa"
+  },
+  "Malik Pur Kohi Alias Rang Puri (Ct)": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:64057"
+   ],
+   "code": "64057",
+   "entity_type": "village",
+   "hierarchy": "Bijwasan(Sub-District) / South West(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Malik Pur Kohi Alias Rang Puri (Ct)"
+  },
+  "Malviya Nagar": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:7589",
+    "ward:1290016"
+   ],
+   "code": "7589",
+   "entity_type": "sub_district",
+   "hierarchy": "South(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Malviya Nagar"
+  },
+  "Mangolpur Kalan": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:961289"
+   ],
+   "code": "961289",
+   "entity_type": "village",
+   "hierarchy": "Shakur Basti(Sub-District) / Central North(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Mangolpur Kalan"
+  },
+  "Mangolpuri-A": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289903"
+   ],
+   "code": "1289903",
+   "entity_type": "ward",
+   "hierarchy": "North Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Mangolpuri-A"
+  },
+  "Mapusa": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "local_body:252061"
+   ],
+   "code": "252061",
+   "entity_type": "local_body",
+   "hierarchy": "Municipality / Goa(State)",
+   "kind": "exact name",
+   "title": "Mapusa"
+  },
+  "Mapusa (M Ci) - Ward No. 14": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1307287"
+   ],
+   "code": "1307287",
+   "entity_type": "ward",
+   "hierarchy": "Mapusa(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Mapusa (M Ci) - Ward No. 14"
+  },
+  "Mapusa (M Ci) - Ward No. 20": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1307293"
+   ],
+   "code": "1307293",
+   "entity_type": "ward",
+   "hierarchy": "Mapusa(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Mapusa (M Ci) - Ward No. 20"
+  },
+  "Mapusa (M Cl) - Ward No.13": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1478"
+   ],
+   "code": "1478",
+   "entity_type": "ward",
+   "hierarchy": "Mapusa(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Mapusa (M Cl) - Ward No.13"
+  },
+  "Mapusa (M Cl) - Ward No.6": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1471"
+   ],
+   "code": "1471",
+   "entity_type": "ward",
+   "hierarchy": "Mapusa(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Mapusa (M Cl) - Ward No.6"
+  },
+  "Margao": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:945836",
+    "local_body:252087"
+   ],
+   "code": "945836",
+   "entity_type": "village",
+   "hierarchy": "Salcete(Sub-District) / South Goa(District) / Goa(State)",
+   "kind": "exact name",
+   "title": "Margao"
+  },
+  "Margao (M Cl) - Ward No.1": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1489"
+   ],
+   "code": "1489",
+   "entity_type": "ward",
+   "hierarchy": "Margao(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Margao (M Cl) - Ward No.1"
+  },
+  "Margao (M Cl) - Ward No.14": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1607"
+   ],
+   "code": "1607",
+   "entity_type": "ward",
+   "hierarchy": "Margao(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Margao (M Cl) - Ward No.14"
+  },
+  "Margao (M Cl) - Ward No.4": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1492"
+   ],
+   "code": "1492",
+   "entity_type": "ward",
+   "hierarchy": "Margao(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Margao (M Cl) - Ward No.4"
+  },
+  "Margao (M Cl) - Ward No.9": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1497"
+   ],
+   "code": "1497",
+   "entity_type": "ward",
+   "hierarchy": "Margao(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Margao (M Cl) - Ward No.9"
+  },
+  "Margao (Mci) - Ward No.18": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:6361"
+   ],
+   "code": "6361",
+   "entity_type": "ward",
+   "hierarchy": "Margao(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Margao (Mci) - Ward No.18"
+  },
+  "Matiala": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:7581",
+    "village:961366",
+    "village:119740",
+    "village:318386",
+    "village:331610",
+    "ward:1289990"
+   ],
+   "code": "7581",
+   "entity_type": "sub_district",
+   "hierarchy": "South West(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Matiala"
+  },
+  "Maujpur": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:63181",
+    "village:961333",
+    "village:121104",
+    "village:215875",
+    "ward:1289825"
+   ],
+   "code": "63181",
+   "entity_type": "village",
+   "hierarchy": "Nuh(Sub-District) / Nuh(District) / Haryana(State)",
+   "kind": "exact name",
+   "title": "Maujpur (140)"
+  },
+  "Medinipur": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:328487",
+    "village:310103",
+    "village:346961",
+    "district:317",
+    "district:318"
+   ],
+   "code": "328487",
+   "entity_type": "village",
+   "hierarchy": "Onda(Sub-District) / Bankura(District) / West Bengal(State)",
+   "kind": "exact name",
+   "title": "Medinipur"
+  },
+  "Mehrauli": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:6080",
+    "village:186294",
+    "village:150686",
+    "ward:1290021"
+   ],
+   "code": "6080",
+   "entity_type": "sub_district",
+   "hierarchy": "South(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Mehrauli"
+  },
+  "Mewat": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "district:604",
+    "sub_district:422",
+    "local_body:248581"
+   ],
+   "code": "604",
+   "entity_type": "district",
+   "hierarchy": "Haryana(State)",
+   "kind": "exact name",
+   "title": "Nuh"
+  },
+  "Model Town": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:432",
+    "ward:1289926"
+   ],
+   "code": "432",
+   "entity_type": "sub_district",
+   "hierarchy": "Central North(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Model Town"
+  },
+  "Mohammad Pur Majri (Ct)": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:63944"
+   ],
+   "code": "63944",
+   "entity_type": "village",
+   "hierarchy": "Mundka(Sub-District) / Outer North(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Mohammad Pur Majri (Ct)"
+  },
+  "Moira": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:626692"
+   ],
+   "code": "626692",
+   "entity_type": "village",
+   "hierarchy": "Bardez(Sub-District) / North Goa(District) / Goa(State)",
+   "kind": "exact name",
+   "title": "Moira (Ct)"
+  },
+  "Mormugao": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:5615",
+    "local_body:252084"
+   ],
+   "code": "5615",
+   "entity_type": "sub_district",
+   "hierarchy": "South Goa(District) / Goa(State)",
+   "kind": "exact name",
+   "title": "Mormugao"
+  },
+  "Mormugao (M Ci) - Ward No. 22": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1307300"
+   ],
+   "code": "1307300",
+   "entity_type": "ward",
+   "hierarchy": "Mormugao(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Mormugao (M Ci) - Ward No. 22"
+  },
+  "Mormugao (M Cl) - Ward No.10": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:37256"
+   ],
+   "code": "37256",
+   "entity_type": "ward",
+   "hierarchy": "Mormugao(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Mormugao (M Cl) - Ward No.10"
+  },
+  "Mormugao (M Cl) - Ward No.15": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:37261"
+   ],
+   "code": "37261",
+   "entity_type": "ward",
+   "hierarchy": "Mormugao(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Mormugao (M Cl) - Ward No.15"
+  },
+  "Mormugao (M Cl) - Ward No.2": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:37248"
+   ],
+   "code": "37248",
+   "entity_type": "ward",
+   "hierarchy": "Mormugao(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Mormugao (M Cl) - Ward No.2"
+  },
+  "Mormugao (M Cl) - Ward No.6": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:37252"
+   ],
+   "code": "37252",
+   "entity_type": "ward",
+   "hierarchy": "Mormugao(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Mormugao (M Cl) - Ward No.6"
+  },
+  "Mubarak Pur Dabas": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:63941",
+    "ward:1289893"
+   ],
+   "code": "63941",
+   "entity_type": "village",
+   "hierarchy": "Kirari(Sub-District) / North West(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Mubarak Pur Dabas (Ct)"
+  },
+  "Mukhmel Pur (Ct)": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:63911"
+   ],
+   "code": "63911",
+   "entity_type": "village",
+   "hierarchy": "Burari(Sub-District) / North(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Mukhmel Pur (Ct)"
+  },
+  "Mumbai": {
+   "ambiguous": false,
+   "auto_fill": false,
+   "candidates": [
+    "village:174477"
+   ],
+   "code": "174477",
+   "entity_type": "village",
+   "hierarchy": "Gonda(Sub-District) / Gonda(District) / Uttar Pradesh(State)",
+   "kind": "fuzzy name",
+   "title": "Lumbai"
+  },
+  "Mundka": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:7583",
+    "village:64001",
+    "ward:1289888"
+   ],
+   "code": "7583",
+   "entity_type": "sub_district",
+   "hierarchy": "Outer North(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Mundka"
+  },
+  "Municipal Corporation of Delhi": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "local_body:276400",
+    "local_body:276401",
+    "local_body:276402"
+   ],
+   "code": "276400",
+   "entity_type": "local_body",
+   "hierarchy": null,
+   "kind": "exact name",
+   "title": "East Delhi Municipal Corporation"
+  },
+  "Muradabad Pahari (Ct)": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:64055"
+   ],
+   "code": "64055",
+   "entity_type": "village",
+   "hierarchy": "Delhi Cantonment(Sub-District) / New Delhi(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Muradabad Pahari (Ct)"
+  },
+  "Mustafabad": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:59214",
+    "village:63711",
+    "village:63973",
+    "village:161336",
+    "village:161595",
+    "village:167152",
+    "village:168084",
+    "village:193850",
+    "village:193891",
+    "village:194333",
+    "village:195774",
+    "village:198163",
+    "village:198792",
+    "village:178768",
+    "village:181297",
+    "village:113421",
+    "village:113871",
+    "village:120570",
+    "village:166200",
+    "village:205696",
+    "village:206359",
+    "village:204662",
+    "village:140727",
+    "village:200128",
+    "village:200142",
+    "village:200314",
+    "village:201146",
+    "village:201893",
+    "village:202210",
+    "village:202577"
+   ],
+   "code": "59214",
+   "entity_type": "village",
+   "hierarchy": "Karnal(Sub-District) / Karnal(District) / Haryana(State)",
+   "kind": "exact name",
+   "title": "Mustafabad (119)"
+  },
+  "Mysore": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "district:545",
+    "sub_district:5572",
+    "local_body:252045"
+   ],
+   "code": "545",
+   "entity_type": "district",
+   "hierarchy": "Karnataka(State)",
+   "kind": "exact name",
+   "title": "Mysuru"
+  },
+  "Mysuru": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "district:545",
+    "sub_district:5572",
+    "local_body:252045"
+   ],
+   "code": "545",
+   "entity_type": "district",
+   "hierarchy": "Karnataka(State)",
+   "kind": "exact name",
+   "title": "Mysuru"
+  },
+  "N.D.M.C": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "local_body:276401"
+   ],
+   "code": "276401",
+   "entity_type": "local_body",
+   "hierarchy": null,
+   "kind": "exact name",
+   "title": "North Delhi Municipal Corporation"
+  },
+  "NA": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:316066",
+    "ward:66441",
+    "ward:66442",
+    "ward:66443",
+    "ward:66402",
+    "ward:66403",
+    "ward:66404",
+    "ward:66405",
+    "ward:66406",
+    "ward:66407",
+    "ward:14870",
+    "ward:14879",
+    "ward:14880",
+    "ward:14881",
+    "ward:14882",
+    "ward:14871",
+    "ward:14872",
+    "ward:14873",
+    "ward:14874",
+    "ward:14875",
+    "ward:14876",
+    "ward:14877",
+    "ward:14878",
+    "ward:14925",
+    "ward:14934",
+    "ward:14935",
+    "ward:14936",
+    "ward:14926",
+    "ward:14927",
+    "ward:14928"
+   ],
+   "code": "316066",
+   "entity_type": "village",
+   "hierarchy": "Murarai - I(Sub-District) / Birbhum(District) / West Bengal(State)",
+   "kind": "partial name",
+   "title": "Na-Ani Gangadda"
+  },
+  "NCT Delhi": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "local_body:276447"
+   ],
+   "code": "276447",
+   "entity_type": "local_body",
+   "hierarchy": null,
+   "kind": "partial name",
+   "title": "New Delhi Municipal Council"
+  },
+  "NCT of Delhi": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "state:7"
+   ],
+   "code": "7",
+   "entity_type": "state",
+   "hierarchy": null,
+   "kind": "normalized name",
+   "title": "Delhi"
+  },
+  "NDMC": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "local_body:276447"
+   ],
+   "code": "276447",
+   "entity_type": "local_body",
+   "hierarchy": null,
+   "kind": "exact name",
+   "title": "New Delhi Municipal Council"
+  },
+  "Najafgarh": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:451",
+    "village:961361",
+    "ward:1289996"
+   ],
+   "code": "451",
+   "entity_type": "sub_district",
+   "hierarchy": "South West(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Najafgarh"
+  },
+  "Nangal Dawat": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:961379"
+   ],
+   "code": "961379",
+   "entity_type": "village",
+   "hierarchy": "Bijwasan(Sub-District) / South West(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Nangal Dawat"
+  },
+  "Nangli Razapur": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:961335"
+   ],
+   "code": "961335",
+   "entity_type": "village",
+   "hierarchy": "Patparganj(Sub-District) / East(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Nangli Razapur"
+  },
+  "Nangloi": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289886"
+   ],
+   "code": "1289886",
+   "entity_type": "ward",
+   "hierarchy": "North Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Nangloi"
+  },
+  "Nangloi Jat": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:7595",
+    "village:63999",
+    "ward:1289898"
+   ],
+   "code": "7595",
+   "entity_type": "sub_district",
+   "hierarchy": "North West(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Nangloi Jat"
+  },
+  "Narela": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:430",
+    "village:961310",
+    "ward:1289850"
+   ],
+   "code": "430",
+   "entity_type": "sub_district",
+   "hierarchy": "Outer North(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Narela"
+  },
+  "Nehru Vihar": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289844"
+   ],
+   "code": "1289844",
+   "entity_type": "ward",
+   "hierarchy": "East Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Nehru Vihar"
+  },
+  "New Delhi": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "district:79"
+   ],
+   "code": "79",
+   "entity_type": "district",
+   "hierarchy": "Delhi(State)",
+   "kind": "exact name",
+   "title": "New Delhi"
+  },
+  "New Delhi Municipal Council": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "local_body:276447"
+   ],
+   "code": "276447",
+   "entity_type": "local_body",
+   "hierarchy": null,
+   "kind": "exact name",
+   "title": "New Delhi Municipal Council"
+  },
+  "Nilothi (Ct)": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:63998"
+   ],
+   "code": "63998",
+   "entity_type": "village",
+   "hierarchy": "Mundka(Sub-District) / Outer North(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Nilothi (Ct)"
+  },
+  "Nimri Colony": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289923"
+   ],
+   "code": "1289923",
+   "entity_type": "ward",
+   "hierarchy": "North Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Nimri Colony"
+  },
+  "No": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:210738",
+    "village:186297",
+    "village:186318",
+    "village:185461",
+    "village:188155",
+    "village:188156",
+    "village:176371",
+    "village:176372",
+    "village:176373",
+    "village:176485",
+    "village:176375",
+    "village:176382",
+    "village:176381",
+    "village:176348",
+    "village:176352",
+    "village:176365",
+    "village:176370",
+    "village:341577",
+    "village:185515",
+    "village:185514",
+    "village:903842",
+    "village:903843",
+    "village:903844",
+    "village:903845",
+    "village:903846",
+    "village:903847",
+    "village:135387",
+    "village:135397",
+    "village:942302",
+    "village:199991"
+   ],
+   "code": "210738",
+   "entity_type": "village",
+   "hierarchy": "Aurai(Sub-District) / Bhadohi(District) / Uttar Pradesh(State)",
+   "kind": "partial name",
+   "title": "Pure Bhikhari"
+  },
+  "North": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "district:80"
+   ],
+   "code": "80",
+   "entity_type": "district",
+   "hierarchy": "Delhi(State)",
+   "kind": "exact name",
+   "title": "North"
+  },
+  "North Delhi Municipal Corporation": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "local_body:276401"
+   ],
+   "code": "276401",
+   "entity_type": "local_body",
+   "hierarchy": null,
+   "kind": "exact name",
+   "title": "North Delhi Municipal Corporation"
+  },
+  "North East": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "district:81"
+   ],
+   "code": "81",
+   "entity_type": "district",
+   "hierarchy": "Delhi(State)",
+   "kind": "exact name",
+   "title": "North East"
+  },
+  "North West": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "district:82"
+   ],
+   "code": "82",
+   "entity_type": "district",
+   "hierarchy": "Delhi(State)",
+   "kind": "exact name",
+   "title": "North West"
+  },
+  "Northeast": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "district:81"
+   ],
+   "code": "81",
+   "entity_type": "district",
+   "hierarchy": "Delhi(State)",
+   "kind": "normalized name",
+   "title": "North East"
+  },
+  "Not stated": null,
+  "Nuh": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "district:604",
+    "sub_district:422",
+    "village:63147",
+    "local_body:248581"
+   ],
+   "code": "604",
+   "entity_type": "district",
+   "hierarchy": "Haryana(State)",
+   "kind": "exact name",
+   "title": "Nuh"
+  },
+  "Oidenpuri": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:961337"
+   ],
+   "code": "961337",
+   "entity_type": "village",
+   "hierarchy": "Shahdara(Sub-District) / North East(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Oidenpuri"
+  },
+  "Old Delhi": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "district:795"
+   ],
+   "code": "795",
+   "entity_type": "district",
+   "hierarchy": "Delhi(State)",
+   "kind": "exact name",
+   "title": "Old Delhi"
+  },
+  "Orissa": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "state:21"
+   ],
+   "code": "21",
+   "entity_type": "state",
+   "hierarchy": null,
+   "kind": "exact name",
+   "title": "Odisha"
+  },
+  "Others": null,
+  "Outer North": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "district:794"
+   ],
+   "code": "794",
+   "entity_type": "district",
+   "hierarchy": "Delhi(State)",
+   "kind": "exact name",
+   "title": "Outer North"
+  },
+  "Pale": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:602421",
+    "village:626764",
+    "village:626783",
+    "village:626878"
+   ],
+   "code": "602421",
+   "entity_type": "village",
+   "hierarchy": "Hubballi(Sub-District) / Dharwad(District) / Karnataka(State)",
+   "kind": "exact name",
+   "title": "Pale"
+  },
+  "Panaji (M Ci) - Ward No.17": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1450"
+   ],
+   "code": "1450",
+   "entity_type": "ward",
+   "hierarchy": "City Corporation Panaji(Municipal Corporation) / Goa(State)",
+   "kind": "exact name",
+   "title": "Panaji (M Ci) - Ward No.17"
+  },
+  "Panaji (M Ci) - Ward No.22": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1455"
+   ],
+   "code": "1455",
+   "entity_type": "ward",
+   "hierarchy": "City Corporation Panaji(Municipal Corporation) / Goa(State)",
+   "kind": "exact name",
+   "title": "Panaji (M Ci) - Ward No.22"
+  },
+  "Panaji (M Cl) - Ward No.13": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1446"
+   ],
+   "code": "1446",
+   "entity_type": "ward",
+   "hierarchy": "City Corporation Panaji(Municipal Corporation) / Goa(State)",
+   "kind": "exact name",
+   "title": "Panaji (M Cl) - Ward No.13"
+  },
+  "Panaji (M Cl) - Ward No.3": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1487"
+   ],
+   "code": "1487",
+   "entity_type": "ward",
+   "hierarchy": "City Corporation Panaji(Municipal Corporation) / Goa(State)",
+   "kind": "exact name",
+   "title": "Panaji (M Cl) - Ward No.3"
+  },
+  "Panaji (M Cl) - Ward No.8": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1441"
+   ],
+   "code": "1441",
+   "entity_type": "ward",
+   "hierarchy": "City Corporation Panaji(Municipal Corporation) / Goa(State)",
+   "kind": "exact name",
+   "title": "Panaji (M Cl) - Ward No.8"
+  },
+  "Panaji (Mci) - Ward No.26": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:932800"
+   ],
+   "code": "932800",
+   "entity_type": "ward",
+   "hierarchy": "City Corporation Panaji(Municipal Corporation) / Goa(State)",
+   "kind": "exact name",
+   "title": "Panaji (Mci) - Ward No.26"
+  },
+  "Pandav Nagar": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289801"
+   ],
+   "code": "1289801",
+   "entity_type": "ward",
+   "hierarchy": "East Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Pandav Nagar"
+  },
+  "Panipat": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "district:71",
+    "sub_district:375",
+    "local_body:248521"
+   ],
+   "code": "71",
+   "entity_type": "district",
+   "hierarchy": "Haryana(State)",
+   "kind": "exact name",
+   "title": "Panipat"
+  },
+  "Paprawat": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:64010"
+   ],
+   "code": "64010",
+   "entity_type": "village",
+   "hierarchy": "Matiala(Sub-District) / South West(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Paprawat"
+  },
+  "Patel Nagar": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:448",
+    "ward:25192"
+   ],
+   "code": "448",
+   "entity_type": "sub_district",
+   "hierarchy": "Central(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Patel Nagar"
+  },
+  "Patna": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:192788",
+    "village:172113",
+    "village:198295",
+    "village:164128",
+    "village:130874",
+    "village:179446",
+    "village:207811",
+    "village:191545",
+    "village:215150",
+    "village:196305",
+    "village:117253",
+    "village:132713",
+    "village:172673",
+    "village:177718",
+    "village:178115",
+    "village:138258",
+    "village:169682",
+    "village:119852",
+    "village:316485",
+    "village:309207",
+    "village:345188",
+    "village:345617",
+    "village:345902",
+    "village:341480",
+    "village:342064",
+    "village:315235",
+    "village:622095"
+   ],
+   "code": "192788",
+   "entity_type": "village",
+   "hierarchy": "Sagri(Sub-District) / Azamgarh(District) / Uttar Pradesh(State)",
+   "kind": "exact name",
+   "title": "Patna"
+  },
+  "Patparganj": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:7585",
+    "village:124925"
+   ],
+   "code": "7585",
+   "entity_type": "sub_district",
+   "hierarchy": "East(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Patparganj"
+  },
+  "Pernem": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:5609",
+    "village:626639",
+    "local_body:252057"
+   ],
+   "code": "5609",
+   "entity_type": "sub_district",
+   "hierarchy": "North Goa(District) / Goa(State)",
+   "kind": "exact name",
+   "title": "Pernem"
+  },
+  "Pernem (M Cl) - Ward No.10": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:37759"
+   ],
+   "code": "37759",
+   "entity_type": "ward",
+   "hierarchy": "Pernem(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Pernem (M Cl) - Ward No.10"
+  },
+  "Pernem (M Cl) - Ward No.6": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:37755"
+   ],
+   "code": "37755",
+   "entity_type": "ward",
+   "hierarchy": "Pernem(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Pernem (M Cl) - Ward No.6"
+  },
+  "Pindwala Khurd": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:64028"
+   ],
+   "code": "64028",
+   "entity_type": "village",
+   "hierarchy": "Matiala(Sub-District) / South West(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Pindwala Khurd"
+  },
+  "Ponda": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:5614",
+    "village:945835",
+    "local_body:252082"
+   ],
+   "code": "5614",
+   "entity_type": "sub_district",
+   "hierarchy": "South Goa(District) / Goa(State)",
+   "kind": "exact name",
+   "title": "Ponda"
+  },
+  "Ponda (M Cl) - Ward No.1": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:37237"
+   ],
+   "code": "37237",
+   "entity_type": "ward",
+   "hierarchy": "Ponda(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Ponda (M Cl) - Ward No.1"
+  },
+  "Ponda (M Cl) - Ward No.5": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:37241"
+   ],
+   "code": "37241",
+   "entity_type": "ward",
+   "hierarchy": "Ponda(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Ponda (M Cl) - Ward No.5"
+  },
+  "Ponda (Mci) - Ward No. 15": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1307304"
+   ],
+   "code": "1307304",
+   "entity_type": "ward",
+   "hierarchy": "Ponda(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Ponda (Mci) - Ward No. 15"
+  },
+  "Pondicherry": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "state:34"
+   ],
+   "code": "34",
+   "entity_type": "state",
+   "hierarchy": null,
+   "kind": "exact name",
+   "title": "Puducherry"
+  },
+  "Pooth Khurd": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:63921",
+    "ward:1289880"
+   ],
+   "code": "63921",
+   "entity_type": "village",
+   "hierarchy": "Bawana(Sub-District) / Outer North(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Pooth Khurd (Ct)"
+  },
+  "Posangipur": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:961349"
+   ],
+   "code": "961349",
+   "entity_type": "village",
+   "hierarchy": "Janakpuri(Sub-District) / West(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Posangipur"
+  },
+  "Prayagraj": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "district:120",
+    "local_body:249369"
+   ],
+   "code": "120",
+   "entity_type": "district",
+   "hierarchy": "Uttar Pradesh(State)",
+   "kind": "exact name",
+   "title": "Prayagraj"
+  },
+  "Punjabi Bagh": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289955"
+   ],
+   "code": "1289955",
+   "entity_type": "ward",
+   "hierarchy": "South Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Punjabi Bagh"
+  },
+  "Purba Bardhaman": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "district:306"
+   ],
+   "code": "306",
+   "entity_type": "district",
+   "hierarchy": "West Bengal(State)",
+   "kind": "exact name",
+   "title": "Purba Bardhaman"
+  },
+  "Qadi Pur (Ct)": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:63913"
+   ],
+   "code": "63913",
+   "entity_type": "village",
+   "hierarchy": "Burari(Sub-District) / North(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Qadi Pur (Ct)"
+  },
+  "Quepem": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:5617",
+    "village:945841",
+    "local_body:252097"
+   ],
+   "code": "5617",
+   "entity_type": "sub_district",
+   "hierarchy": "Kushavati(District) / Goa(State)",
+   "kind": "exact name",
+   "title": "Quepem"
+  },
+  "Quepem (M Cl) - Ward No.1": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:37381"
+   ],
+   "code": "37381",
+   "entity_type": "ward",
+   "hierarchy": "Quepem(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Quepem (M Cl) - Ward No.1"
+  },
+  "Quepem (M Cl) - Ward No.5": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:37385"
+   ],
+   "code": "37385",
+   "entity_type": "ward",
+   "hierarchy": "Quepem(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Quepem (M Cl) - Ward No.5"
+  },
+  "Quraish Nagar": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289938"
+   ],
+   "code": "1289938",
+   "entity_type": "ward",
+   "hierarchy": "North Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Quraish Nagar"
+  },
+  "Raghu Pur": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:64031"
+   ],
+   "code": "64031",
+   "entity_type": "village",
+   "hierarchy": "Matiala(Sub-District) / South West(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Raghu Pur"
+  },
+  "Raghubir Nagar": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289957"
+   ],
+   "code": "1289957",
+   "entity_type": "ward",
+   "hierarchy": "South Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Raghubir Nagar"
+  },
+  "Raja Garden": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289956"
+   ],
+   "code": "1289956",
+   "entity_type": "ward",
+   "hierarchy": "South Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Raja Garden"
+  },
+  "Rajokri (Ct)": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:64060"
+   ],
+   "code": "64060",
+   "entity_type": "village",
+   "hierarchy": "Mehrauli(Sub-District) / South(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Rajokri (Ct)"
+  },
+  "Rajouri Garden": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:449",
+    "ward:1289958"
+   ],
+   "code": "449",
+   "entity_type": "sub_district",
+   "hierarchy": "West(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Rajouri Garden"
+  },
+  "Ram Nagar": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:58595",
+    "village:122177",
+    "village:161552",
+    "village:161933",
+    "village:163325",
+    "village:148488",
+    "village:194704",
+    "village:199376",
+    "village:173258",
+    "village:164799",
+    "village:165537",
+    "village:129138",
+    "village:129823",
+    "village:179780",
+    "village:180885",
+    "village:181356",
+    "village:155982",
+    "village:190210",
+    "village:190694",
+    "village:191524",
+    "village:139838",
+    "village:151892",
+    "village:200120",
+    "village:200673",
+    "village:200901",
+    "village:201127",
+    "village:201192",
+    "village:202586",
+    "village:150130",
+    "village:160183"
+   ],
+   "code": "58595",
+   "entity_type": "village",
+   "hierarchy": "Thanesar(Sub-District) / Kurukshetra(District) / Haryana(State)",
+   "kind": "exact name",
+   "title": "Ram Nagar (98)"
+  },
+  "Ramesh Nagar": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289950"
+   ],
+   "code": "1289950",
+   "entity_type": "ward",
+   "hierarchy": "North Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Ramesh Nagar"
+  },
+  "Rampur": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:57266",
+    "village:57381",
+    "village:57539",
+    "village:62802",
+    "village:57131",
+    "village:59944",
+    "village:63076",
+    "village:124788",
+    "village:121942",
+    "village:122714",
+    "village:122764",
+    "village:122824",
+    "village:160864",
+    "village:161138",
+    "village:161967",
+    "village:162562",
+    "village:162780",
+    "village:163450",
+    "village:193146",
+    "village:193398",
+    "village:193439",
+    "village:193682",
+    "village:193881",
+    "village:193984",
+    "village:194114",
+    "village:194464",
+    "village:195310",
+    "village:195334",
+    "village:195511",
+    "village:195569"
+   ],
+   "code": "57266",
+   "entity_type": "village",
+   "hierarchy": "Naraingarh(Sub-District) / Ambala(District) / Haryana(State)",
+   "kind": "exact name",
+   "title": "Rampur (75)"
+  },
+  "Rani Khera": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:63940",
+    "village:139802",
+    "village:141091",
+    "village:143814",
+    "village:143880",
+    "village:144661",
+    "ward:1289885"
+   ],
+   "code": "63940",
+   "entity_type": "village",
+   "hierarchy": "Mundka(Sub-District) / Outer North(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Rani Khera (Ct)"
+  },
+  "Rewla Kham Pur": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:64014"
+   ],
+   "code": "64014",
+   "entity_type": "village",
+   "hierarchy": "Matiala(Sub-District) / South West(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Rewla Kham Pur"
+  },
+  "Rithala": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:961388",
+    "ward:1289877"
+   ],
+   "code": "961388",
+   "entity_type": "village",
+   "hierarchy": "Rohini(Sub-District) / North West(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Rithala"
+  },
+  "Rohini": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:6077",
+    "village:341402"
+   ],
+   "code": "6077",
+   "entity_type": "sub_district",
+   "hierarchy": "North West(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Rohini"
+  },
+  "Rohini-C": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289881"
+   ],
+   "code": "1289881",
+   "entity_type": "ward",
+   "hierarchy": "North Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Rohini-C"
+  },
+  "Rohini-E": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289902"
+   ],
+   "code": "1289902",
+   "entity_type": "ward",
+   "hierarchy": "North Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Rohini-E"
+  },
+  "Rohini-H": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289908"
+   ],
+   "code": "1289908",
+   "entity_type": "ward",
+   "hierarchy": "North Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Rohini-H"
+  },
+  "Rohtash Nagar": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289823"
+   ],
+   "code": "1289823",
+   "entity_type": "ward",
+   "hierarchy": "East Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Rohtash Nagar"
+  },
+  "Rural": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:620123",
+    "village:620024",
+    "village:613326",
+    "village:602372",
+    "village:616573",
+    "village:615696",
+    "village:617732",
+    "village:155246",
+    "village:600056",
+    "village:152785",
+    "village:598750",
+    "village:598844",
+    "village:623846",
+    "village:151638",
+    "village:156962",
+    "village:598122",
+    "village:617731",
+    "village:173305",
+    "village:598414",
+    "village:617689",
+    "village:619327",
+    "village:123619",
+    "village:206544",
+    "village:609737",
+    "district:526",
+    "village:602009",
+    "village:599100",
+    "village:112334",
+    "village:598499",
+    "village:609371"
+   ],
+   "code": "620123",
+   "entity_type": "village",
+   "hierarchy": "Afzalpur(Sub-District) / Kalaburagi(District) / Karnataka(State)",
+   "kind": "partial name",
+   "title": "Afzalpur (Rural)"
+  },
+  "S.D.M.C": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "local_body:276402"
+   ],
+   "code": "276402",
+   "entity_type": "local_body",
+   "hierarchy": null,
+   "kind": "exact name",
+   "title": "South Delhi Municipal Corporation"
+  },
+  "SDMC": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "local_body:276402"
+   ],
+   "code": "276402",
+   "entity_type": "local_body",
+   "hierarchy": null,
+   "kind": "exact name",
+   "title": "South Delhi Municipal Corporation"
+  },
+  "Saboli": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:961340",
+    "ward:1289839"
+   ],
+   "code": "961340",
+   "entity_type": "village",
+   "hierarchy": "Gokalpur(Sub-District) / North East(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Saboli"
+  },
+  "Sadar Bazar": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:7575",
+    "ward:1289929"
+   ],
+   "code": "7575",
+   "entity_type": "sub_district",
+   "hierarchy": "Old Delhi(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Sadar Bazar"
+  },
+  "Sadh Nagar": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1290006"
+   ],
+   "code": "1290006",
+   "entity_type": "ward",
+   "hierarchy": "South Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Sadh Nagar"
+  },
+  "Sagarpur-West": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289984"
+   ],
+   "code": "1289984",
+   "entity_type": "ward",
+   "hierarchy": "South Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Sagarpur-West"
+  },
+  "Sahbad Mohd": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:961380"
+   ],
+   "code": "961380",
+   "entity_type": "village",
+   "hierarchy": "Bijwasan(Sub-District) / South West(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Sahbad Mohd"
+  },
+  "Sainik Enclave": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289975"
+   ],
+   "code": "1289975",
+   "entity_type": "ward",
+   "hierarchy": "South Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Sainik Enclave"
+  },
+  "Sakdarpur": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:961341"
+   ],
+   "code": "961341",
+   "entity_type": "village",
+   "hierarchy": "Shahdara(Sub-District) / North East(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Sakdarpur"
+  },
+  "Samas Pur Khalsa": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:64018"
+   ],
+   "code": "64018",
+   "entity_type": "village",
+   "hierarchy": "Najafgarh(Sub-District) / South West(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Samas Pur Khalsa"
+  },
+  "Sangam Vihar-A": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1290030"
+   ],
+   "code": "1290030",
+   "entity_type": "ward",
+   "hierarchy": "South Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Sangam Vihar-A"
+  },
+  "Sangam Vihar-C": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1290036"
+   ],
+   "code": "1290036",
+   "entity_type": "ward",
+   "hierarchy": "South Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Sangam Vihar-C"
+  },
+  "Sanguem": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:5618",
+    "village:945842",
+    "local_body:252099"
+   ],
+   "code": "5618",
+   "entity_type": "sub_district",
+   "hierarchy": "Kushavati(District) / Goa(State)",
+   "kind": "exact name",
+   "title": "Sanguem"
+  },
+  "Sanguem (M Cl) - Ward No.2": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1625"
+   ],
+   "code": "1625",
+   "entity_type": "ward",
+   "hierarchy": "Sanguem(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Sanguem (M Cl) - Ward No.2"
+  },
+  "Sanguem (M Cl) - Ward No.7": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:37455"
+   ],
+   "code": "37455",
+   "entity_type": "ward",
+   "hierarchy": "Sanguem(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Sanguem (M Cl) - Ward No.7"
+  },
+  "Sankhali": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:332885",
+    "village:945832",
+    "local_body:252077"
+   ],
+   "code": "332885",
+   "entity_type": "village",
+   "hierarchy": "Panchla(Sub-District) / Howrah(District) / West Bengal(State)",
+   "kind": "exact name",
+   "title": "Sankhali"
+  },
+  "Sanquelim (M Cl) - Ward No.1": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1457"
+   ],
+   "code": "1457",
+   "entity_type": "ward",
+   "hierarchy": "Sankhali(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Sanquelim (M Cl) - Ward No.1"
+  },
+  "Sanquelim (M Cl) - Ward No.4": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1460"
+   ],
+   "code": "1460",
+   "entity_type": "ward",
+   "hierarchy": "Sankhali(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Sanquelim (M Cl) - Ward No.4"
+  },
+  "Sanquelim (M Cl) - Ward No.9": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1465"
+   ],
+   "code": "1465",
+   "entity_type": "ward",
+   "hierarchy": "Sankhali(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Sanquelim (M Cl) - Ward No.9"
+  },
+  "Sant Nagar": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289859"
+   ],
+   "code": "1289859",
+   "entity_type": "ward",
+   "hierarchy": "North Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Sant Nagar"
+  },
+  "Sarai Sahji": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:961401",
+    "village:961400"
+   ],
+   "code": "961401",
+   "entity_type": "village",
+   "hierarchy": "Malviya Nagar(Sub-District) / South(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Sarai Sahji"
+  },
+  "Sarup Nagar": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289868"
+   ],
+   "code": "1289868",
+   "entity_type": "ward",
+   "hierarchy": "North Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Sarup Nagar"
+  },
+  "Sawan Park": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289922"
+   ],
+   "code": "1289922",
+   "entity_type": "ward",
+   "hierarchy": "North Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Sawan Park"
+  },
+  "Shadipur": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:57557",
+    "village:60185",
+    "village:58744",
+    "village:59423",
+    "village:62383",
+    "village:62439",
+    "village:934397",
+    "village:57865",
+    "village:63171",
+    "village:961286",
+    "village:121720",
+    "village:167045",
+    "village:167256",
+    "village:111907",
+    "village:112071",
+    "village:112714",
+    "village:114192",
+    "village:128001",
+    "village:129011",
+    "village:153747",
+    "village:117840",
+    "village:150281",
+    "village:137603",
+    "village:169900",
+    "village:620385"
+   ],
+   "code": "57557",
+   "entity_type": "village",
+   "hierarchy": "Saha St(Sub-District) / Ambala(District) / Haryana(State)",
+   "kind": "exact name",
+   "title": "Shadipur (19)"
+  },
+  "Shahbad Daulatpur": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:961344"
+   ],
+   "code": "961344",
+   "entity_type": "village",
+   "hierarchy": "Bawana(Sub-District) / Outer North(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Shahbad Daulatpur"
+  },
+  "Shahdara": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:437",
+    "village:942802",
+    "village:110904",
+    "ward:1289816"
+   ],
+   "code": "437",
+   "entity_type": "sub_district",
+   "hierarchy": "North East(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Shahdara"
+  },
+  "Shahur Pur": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:64064"
+   ],
+   "code": "64064",
+   "entity_type": "village",
+   "hierarchy": "Chhatarpur(Sub-District) / South(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Shahur Pur"
+  },
+  "Shakur Basti": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "sub_district:7578"
+   ],
+   "code": "7578",
+   "entity_type": "sub_district",
+   "hierarchy": "Central North(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Shakur Basti"
+  },
+  "Shakur Pur": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289918"
+   ],
+   "code": "1289918",
+   "entity_type": "ward",
+   "hierarchy": "North Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Shakur Pur"
+  },
+  "Shalimar Bagh": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "sub_district:7579"
+   ],
+   "code": "7579",
+   "entity_type": "sub_district",
+   "hierarchy": "Central North(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Shalimar Bagh"
+  },
+  "Shalimar Bagh -North": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289911"
+   ],
+   "code": "1289911",
+   "entity_type": "ward",
+   "hierarchy": "North Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Shalimar Bagh -North"
+  },
+  "Shanjar Pur(Un-Inhabited)": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:63949"
+   ],
+   "code": "63949",
+   "entity_type": "village",
+   "hierarchy": "Adarsh Nagar(Sub-District) / North(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Shanjar Pur(Un-Inhabited)"
+  },
+  "Shiv Vihar": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289841"
+   ],
+   "code": "1289841",
+   "entity_type": "ward",
+   "hierarchy": "East Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Shiv Vihar"
+  },
+  "Sidharth Nagar": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1290009"
+   ],
+   "code": "1290009",
+   "entity_type": "ward",
+   "hierarchy": "South Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Sidharth Nagar"
+  },
+  "Singhu": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:63868"
+   ],
+   "code": "63868",
+   "entity_type": "village",
+   "hierarchy": "Narela(Sub-District) / Outer North(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Singhu"
+  },
+  "South": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "district:83"
+   ],
+   "code": "83",
+   "entity_type": "district",
+   "hierarchy": "Delhi(State)",
+   "kind": "exact name",
+   "title": "South"
+  },
+  "South Delhi Municipal Corporation": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "local_body:276402"
+   ],
+   "code": "276402",
+   "entity_type": "local_body",
+   "hierarchy": null,
+   "kind": "exact name",
+   "title": "South Delhi Municipal Corporation"
+  },
+  "South East": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "district:670"
+   ],
+   "code": "670",
+   "entity_type": "district",
+   "hierarchy": "Delhi(State)",
+   "kind": "exact name",
+   "title": "South East"
+  },
+  "South West": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "district:84"
+   ],
+   "code": "84",
+   "entity_type": "district",
+   "hierarchy": "Delhi(State)",
+   "kind": "exact name",
+   "title": "South West"
+  },
+  "Sri Ram Colony": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289849"
+   ],
+   "code": "1289849",
+   "entity_type": "ward",
+   "hierarchy": "East Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Sri Ram Colony"
+  },
+  "Subhash Mohalla": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289833"
+   ],
+   "code": "1289833",
+   "entity_type": "ward",
+   "hierarchy": "East Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Subhash Mohalla"
+  },
+  "Sultanpuri-C": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289897"
+   ],
+   "code": "1289897",
+   "entity_type": "ward",
+   "hierarchy": "North Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Sultanpuri-C"
+  },
+  "Sunder Nagri": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289818"
+   ],
+   "code": "1289818",
+   "entity_type": "ward",
+   "hierarchy": "East Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Sunder Nagri"
+  },
+  "Sunger Pur Delhi": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:63877"
+   ],
+   "code": "63877",
+   "entity_type": "village",
+   "hierarchy": "Narela(Sub-District) / Outer North(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Sunger Pur Delhi"
+  },
+  "Taj Pur Kalan": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:63871"
+   ],
+   "code": "63871",
+   "entity_type": "village",
+   "hierarchy": "Narela(Sub-District) / Outer North(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Taj Pur Kalan"
+  },
+  "Tamilnadu": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "state:33"
+   ],
+   "code": "33",
+   "entity_type": "state",
+   "hierarchy": null,
+   "kind": "normalized name",
+   "title": "Tamil Nadu"
+  },
+  "Tehri Daulatpur": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:63899"
+   ],
+   "code": "63899",
+   "entity_type": "village",
+   "hierarchy": "Narela(Sub-District) / Outer North(District) / Delhi(State)",
+   "kind": "normalized name",
+   "title": "Tehri Daulat Pur (Un-Inhabited)"
+  },
+  "Telengana": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "state:36",
+    "village:341460",
+    "village:144230"
+   ],
+   "code": "36",
+   "entity_type": "state",
+   "hierarchy": null,
+   "kind": "fuzzy name",
+   "title": "Telangana"
+  },
+  "Tigri (Ct)": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:64079"
+   ],
+   "code": "64079",
+   "entity_type": "village",
+   "hierarchy": "Deoli(Sub-District) / South(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Tigri (Ct)"
+  },
+  "Tilak Nagar": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289966"
+   ],
+   "code": "1289966",
+   "entity_type": "ward",
+   "hierarchy": "South Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Tilak Nagar"
+  },
+  "Timarpur": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:63917",
+    "village:120907",
+    "ward:1289861"
+   ],
+   "code": "63917",
+   "entity_type": "village",
+   "hierarchy": "Adarsh Nagar(Sub-District) / North(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Timarpur"
+  },
+  "Total": null,
+  "Tughlakabad": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1290046"
+   ],
+   "code": "1290046",
+   "entity_type": "ward",
+   "hierarchy": "South Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Tughlakabad"
+  },
+  "Tughlakabad Extension": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1290035"
+   ],
+   "code": "1290035",
+   "entity_type": "ward",
+   "hierarchy": "South Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Tughlakabad Extension"
+  },
+  "Tuglakabad": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "village:961264"
+   ],
+   "code": "961264",
+   "entity_type": "village",
+   "hierarchy": "Badarpur(Sub-District) / South East(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Tuglakabad"
+  },
+  "Up Nagar": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:200858",
+    "village:335395",
+    "village:166401",
+    "village:166191",
+    "sub_district:6869",
+    "local_body:301243",
+    "ward:3253317",
+    "village:210537"
+   ],
+   "code": "200858",
+   "entity_type": "village",
+   "hierarchy": "Badlapur(Sub-District) / Jaunpur(District) / Uttar Pradesh(State)",
+   "kind": "partial name",
+   "title": "Ram Nagar Updhan"
+  },
+  "Urban": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "district:525",
+    "sub_district:7079",
+    "village:941857",
+    "village:941860",
+    "village:137006",
+    "village:941862",
+    "village:941866",
+    "village:941868",
+    "village:941853",
+    "village:941855",
+    "ward:24621",
+    "ward:24630",
+    "ward:24631",
+    "ward:24632",
+    "ward:24633",
+    "ward:24634",
+    "ward:24635",
+    "ward:24636",
+    "ward:24637",
+    "ward:24638",
+    "ward:24639",
+    "ward:24622",
+    "ward:24640",
+    "ward:24623",
+    "ward:24624",
+    "ward:24625",
+    "ward:24626",
+    "ward:24627",
+    "ward:24628",
+    "ward:24629"
+   ],
+   "code": "525",
+   "entity_type": "district",
+   "hierarchy": "Karnataka(State)",
+   "kind": "partial name",
+   "title": "Bengaluru Urban"
+  },
+  "Uttaranchal": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "state:5"
+   ],
+   "code": "5",
+   "entity_type": "state",
+   "hierarchy": null,
+   "kind": "exact name",
+   "title": "Uttarakhand"
+  },
+  "Uttrakhand": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "state:5"
+   ],
+   "code": "5",
+   "entity_type": "state",
+   "hierarchy": null,
+   "kind": "fuzzy name",
+   "title": "Uttarakhand"
+  },
+  "Valpoi": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:945833",
+    "local_body:252079"
+   ],
+   "code": "945833",
+   "entity_type": "village",
+   "hierarchy": "Satari(Sub-District) / North Goa(District) / Goa(State)",
+   "kind": "exact name",
+   "title": "Valpoi"
+  },
+  "Valpoi (M Cl) - Ward No.2": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:74923"
+   ],
+   "code": "74923",
+   "entity_type": "ward",
+   "hierarchy": "Valpoi(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Valpoi (M Cl) - Ward No.2"
+  },
+  "Valpoi (M Cl) - Ward No.7": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:74928"
+   ],
+   "code": "74928",
+   "entity_type": "ward",
+   "hierarchy": "Valpoi(Municipality) / Goa(State)",
+   "kind": "exact name",
+   "title": "Valpoi (M Cl) - Ward No.7"
+  },
+  "Vijay Vihar": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289875"
+   ],
+   "code": "1289875",
+   "entity_type": "ward",
+   "hierarchy": "North Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Vijay Vihar"
+  },
+  "Vikas Nagar": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289976"
+   ],
+   "code": "1289976",
+   "entity_type": "ward",
+   "hierarchy": "South Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Vikas Nagar"
+  },
+  "Vikaspuri": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:7591",
+    "ward:1289973"
+   ],
+   "code": "7591",
+   "entity_type": "sub_district",
+   "hierarchy": "West(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Vikaspuri"
+  },
+  "Vishwas Nagar": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:7586",
+    "ward:1289802"
+   ],
+   "code": "7586",
+   "entity_type": "sub_district",
+   "hierarchy": "East(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Vishwas Nagar"
+  },
+  "Vivek Vihar": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289814"
+   ],
+   "code": "1289814",
+   "entity_type": "ward",
+   "hierarchy": "East Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Vivek Vihar"
+  },
+  "Ward": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "ward:3320991",
+    "ward:3321092",
+    "ward:3321015",
+    "ward:3321268",
+    "ward:3320953",
+    "ward:3068765",
+    "ward:3321150",
+    "ward:3321262",
+    "ward:3321251",
+    "ward:3321218",
+    "ward:3320946",
+    "ward:3320927",
+    "ward:1295915",
+    "ward:1295916",
+    "ward:1295939",
+    "ward:1295919",
+    "ward:3321246",
+    "ward:1294036",
+    "ward:1294045",
+    "ward:1294046",
+    "ward:1294047",
+    "ward:1294048",
+    "ward:1294049",
+    "ward:1294050",
+    "ward:1294051",
+    "ward:1294037",
+    "ward:1294038",
+    "ward:1294039",
+    "ward:1294040",
+    "ward:1294041"
+   ],
+   "code": "3320991",
+   "entity_type": "ward",
+   "hierarchy": "Bengaluru Central City Corporation(Gba)(City Corporation) / Karnataka(State)",
+   "kind": "partial name",
+   "title": "BHEL Ward"
+  },
+  "Ward No. 4": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1293212"
+   ],
+   "code": "1293212",
+   "entity_type": "ward",
+   "hierarchy": "Delhi Cantonment Board(Cantonment Board)",
+   "kind": "exact name",
+   "title": "Ward No. 4"
+  },
+  "Ward No. 5": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1293213"
+   ],
+   "code": "1293213",
+   "entity_type": "ward",
+   "hierarchy": "Delhi Cantonment Board(Cantonment Board)",
+   "kind": "exact name",
+   "title": "Ward No. 5"
+  },
+  "Wazir Pur": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289921"
+   ],
+   "code": "1289921",
+   "entity_type": "ward",
+   "hierarchy": "North Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Wazir Pur"
+  },
+  "Welcome Colony": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "ward:1289824"
+   ],
+   "code": "1289824",
+   "entity_type": "ward",
+   "hierarchy": "East Delhi Municipal Corporation(Local Body)",
+   "kind": "exact name",
+   "title": "Welcome Colony"
+  },
+  "West": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "district:85"
+   ],
+   "code": "85",
+   "entity_type": "district",
+   "hierarchy": "Delhi(State)",
+   "kind": "exact name",
+   "title": "West"
+  },
+  "West Bangal": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "state:19"
+   ],
+   "code": "19",
+   "entity_type": "state",
+   "hierarchy": null,
+   "kind": "fuzzy name",
+   "title": "West Bengal"
+  },
+  "Yakutpur": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:961299",
+    "village:122573",
+    "village:202405",
+    "village:115219"
+   ],
+   "code": "961299",
+   "entity_type": "village",
+   "hierarchy": "Shalimar Bagh(Sub-District) / Central North(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Yakutpur"
+  },
+  "Yamuna Vihar": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "sub_district:6082",
+    "ward:1289830"
+   ],
+   "code": "6082",
+   "entity_type": "sub_district",
+   "hierarchy": "North East(District) / Delhi(State)",
+   "kind": "exact name",
+   "title": "Yamuna Vihar"
+  },
+  "Yes": {
+   "ambiguous": true,
+   "auto_fill": false,
+   "candidates": [
+    "village:615066",
+    "village:624394",
+    "ward:3321153",
+    "village:603460",
+    "village:622163",
+    "village:939467",
+    "village:625557",
+    "village:624529",
+    "village:604993",
+    "village:939448"
+   ],
+   "code": "615066",
+   "entity_type": "village",
+   "hierarchy": "Sakleshpur(Sub-District) / Hassan(District) / Karnataka(State)",
+   "kind": "partial name",
+   "title": "Yeslur"
+  },
+  "ndmc": {
+   "ambiguous": false,
+   "auto_fill": true,
+   "candidates": [
+    "local_body:276447"
+   ],
+   "code": "276447",
+   "entity_type": "local_body",
+   "hierarchy": null,
+   "kind": "exact name",
+   "title": "New Delhi Municipal Council"
+  }
+ },
+ "states": [
+  "6",
+  "7",
+  "9",
+  "19",
+  "29",
+  "30"
+ ]
+}

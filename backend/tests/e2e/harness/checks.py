@@ -9,6 +9,10 @@
   Kruti Dev / Chanakya residue (Latin-1 letters) is left in text cells.
 * ``hindi_glyphs``: no digit or Latin letter is glued inside a Hindi word
   (``सं2या`` is a missing glyph-map entry, not text).
+* ``lgd_codes``: for an LGD village export, matched as one column with the
+  Auto scope (which must find the export's state), every village name in the
+  catalogue matches its own Village Code, auto-filled or (for repeated names)
+  among the candidates offered for review.
 """
 from __future__ import annotations
 
@@ -136,8 +140,35 @@ def check_hindi_glyphs(case, books: list[Book]) -> None:
     assert not glued, f"digits/Latin glued inside Hindi words ({len(glued)}): {glued[:10]}"
 
 
+# -- lgd_codes ------------------------------------------------------------
+def check_lgd_codes(case, books: list[Book]) -> None:
+    from app.services.classification.lgd_matching import match_lgd_column
+
+    assert len(books) == 1, f"one LGD export should give one workbook, got {len(books)}"
+    grid = [list(row) for row in books[0].fingerprint]
+    header = [str(h or "").strip().casefold() for h in grid[0]]
+    code_col = header.index("village code")
+    name_col = header.index("village name (in english)")
+    rows = [(str(r[name_col]).strip(), _norm(str(r[code_col]))) for r in grid[1:] if any(r)]
+    # As Classify does: the whole column, with the Auto scope.
+    result = match_lgd_column([name for name, _ in rows])
+    assert result["scope"]["states"] == ["30"], result["scope"]
+    matches = result["matches"]
+    wrong = []
+    for name, code in rows:
+        m = matches.get(name) or {}
+        offered = {_norm(str(c.get("code"))) for c in m.get("candidates") or []}
+        ok = (m.get("auto_fill") and _norm(str(m.get("code"))) == code) or (
+            m.get("ambiguous") and code in offered
+        )
+        if not ok:
+            wrong.append((name, code, m.get("code"), m.get("kind")))
+    assert not wrong, f"{len(wrong)} villages did not match their LGD code: {wrong[:10]}"
+
+
 CHECKS = {
     "csv_fidelity": check_csv_fidelity,
+    "lgd_codes": check_lgd_codes,
     "hindi_converted": check_hindi_converted,
     "hindi_glyphs": check_hindi_glyphs,
 }

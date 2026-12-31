@@ -480,7 +480,10 @@ async def match_lgd(
 ):
     """Match geography labels to LGD codes via the explorer Directory.search cascade.
 
-    No LLM and no Settings standard — uses the bundled hierarchy_lgd.json index.
+    No LLM and no Settings standard — uses the bundled per-state LGD index (backend/data/lgd/).
+    With ``scope`` the values are matched as one column within the chosen (or,
+    for ``auto``, detected) states, and the response adds ``scope`` and
+    ``available_states``.
     """
     from app.services.classification import lgd_matching as _lgd
 
@@ -489,14 +492,18 @@ async def match_lgd(
     if not isinstance(values, list):
         raise HTTPException(400, "values must be a list of strings")
 
+    scope = data.get("scope")
+
     def _run():
-        return _lgd.match_lgd_values(values)
+        if scope is None:
+            return {"matches": _lgd.match_lgd_values(values)}
+        return _lgd.match_lgd_column(values, scope)
 
     try:
-        matches = await asyncio.to_thread(_run)
+        result = await asyncio.to_thread(_run)
     except FileNotFoundError as e:
         raise HTTPException(503, str(e)) from e
-    return {"matches": matches, "llm_used": False}
+    return {**result, "llm_used": False}
 
 
 @router.post("/api/catalogue/nco-aliases")
