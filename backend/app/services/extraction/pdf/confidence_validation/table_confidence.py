@@ -138,6 +138,29 @@ def _count_fat_rects_in_bbox(
             fat += 1
     return fat
 
+def _looks_like_labelled_numeric_grid(df: pd.DataFrame) -> bool:
+    """True when each row has a text label in column 0 and numbers elsewhere.
+
+    Requires at least two rows and two value columns; at least 90% of the
+    value cells must be numeric.
+    """
+    n_rows, n_cols = int(df.shape[0]), int(df.shape[1])
+    if n_rows < 2 or n_cols < 3:
+        return False
+    values = 0
+    numeric = 0
+    for i in range(n_rows):
+        cells = [_cell_str(v) for v in df.iloc[i].tolist()]
+        label = cells[0]
+        if not label or _is_numeric_cell(label) or not re.search(r"[A-Za-z]{3,}", label):
+            return False
+        for c in cells[1:]:
+            values += 1
+            if c and _is_numeric_cell(c):
+                numeric += 1
+    return values > 0 and numeric >= values * 0.9
+
+
 def _local_chart_caption(page: Any, bbox: Optional[List[float]]) -> bool:
     if page is None or not bbox or len(bbox) < 4:
         return False
@@ -204,6 +227,12 @@ def looks_like_chart_candidate(
         body_fill = filled / total
     except Exception:
         body_fill = 1.0
+
+    # Every row named in the stub column and the rest filled with numbers:
+    # a statistical table, even when its headers are years (2011-12, …) that
+    # read like chart value labels. Charts misread as grids have no row labels.
+    if _looks_like_labelled_numeric_grid(cleaned):
+        return False, ""
 
     if n_cols < 8 and n_rows >= 3:
         # Compact grids are almost never chart false-positives. Highlighted
